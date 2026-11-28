@@ -161,10 +161,11 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Notes (done 2026-11-26):** both take `{ now, zone, quietHours: { start, end } }`; times are `HH:mm` or `HH:mm:ss` (the shape of PostgreSQL `time`). `nextQuietHoursEnd` is the next wall-clock occurrence of `end` after `now`, so callers check `isInQuietHours` first. `localDateOf` and the new `addLocalDays` are shared from `time/zone.ts` (not part of the package API). Boundary and DST choices are in features/notifications.md "Assumptions".
 - **Ctx:** features/notifications.md "Rules". **Deps:** P0-05b
 
-#### [ ] P0-05d `core-schemas` base + `core-api-client`
+#### [x] P0-05d `core-schemas` base + `core-api-client`
 - **Files:** `packages/core-schemas/src/{common.ts,errors.ts,health.ts}`, `packages/core-api-client/src/**`
 - **Do:** branded id helpers (error and health response schemas already exist since P0-03b/P0-03c); client with typed `get/post/patch/delete`, zod-parsed responses, `ApiError` union, injectable auth strategy (cookie / bearer).
 - **Done:** client tests with a fake `fetch` (success, API error, network error, schema mismatch).
+- **Notes (done 2026-11-28):** ids are declared with `idSchema('DeadlineId')`. The client returns results instead of throwing, so the P0-07a data layer has to unwrap them for TanStack Query; its behaviour and assumptions are in ARCHITECTURE.md §10.
 - **Ctx:** ARCHITECTURE.md §8, §10. **Deps:** P0-01c
 
 ### P0-06 Authentication backend

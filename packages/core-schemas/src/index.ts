@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { idSchema } from './common.ts';
+export type { Id } from './common.ts';
 export { errorResponseSchema, validationIssueSchema } from './errors.ts';
 export type { ErrorResponse, ValidationIssue } from './errors.ts';
 export { livenessResponseSchema, readinessResponseSchema } from './health.ts';
