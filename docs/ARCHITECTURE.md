@@ -198,6 +198,13 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 | Push | native push would be a third channel (`expo`) in `notification_preference`; pipeline unchanged |
 | Data hooks | when Expo starts, TanStack Query hooks move from `apps/web/src/features/*/hooks` to `packages/feature-*` |
 
+`core-api-client`: `createApiClient({ baseUrl, auth, fetch })` offers `get/post/patch/delete`, parses every body with the schema the caller passes (`z.undefined()` for 204) and returns `{ ok: true, data }` or `{ ok: false, error }` with `error.kind`: `network` (no response), `api` (the error body of §8 + status) or `invalid-response` (anything else, including proxy error pages). `auth` is `cookieAuth` or `bearerAuth(getToken)`; only a failing `getToken` rejects.
+
+Assumptions:
+- Web and API share one origin (ADR 0010), so cookie auth sends `credentials: 'same-origin'`; a dev setup on two ports needs a proxy, not CORS.
+- Every non-GET request is sent as `application/json`, with `{}` when there is nothing to send (Fastify rejects an empty JSON body).
+- `fetch` is injected and typed structurally, because `core-*` packages build without DOM or Node typings. Request cancellation (`AbortSignal`) is not supported yet.
+
 ## 11. Dependencies (with reasons)
 
 | Package | Where | Reason |
@@ -208,7 +215,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 | `@eslint/js`, `typescript-eslint` | core-config | shared flat ESLint config (recommended + `strictTypeChecked`) |
 | `@types/node` | core-config, backend (dev) | Node typings for tooling and the backend only (never in runtime `core-*`) |
 | `@testcontainers/postgresql` | backend (dev) | integration tests against real PostgreSQL (one container per run, one database per test file). Its optional native install scripts (`cpu-features`, `ssh2`, `protobufjs`) are denied in `pnpm-workspace.yaml` |
-| `zod` | core-schemas, backend, web | boundary validation, type derivation |
+| `zod` | core-schemas, core-api-client, backend, web | boundary validation, type derivation |
 | `fastify`, `@fastify/type-provider-zod` | backend | HTTP server, schema-validated routes. The provider declares `@fastify/swagger` and `openapi-types` as required peers (type-only use), so pnpm installs them too; accepted — both are small and from the fastify org |
 | `@fastify/cookie` | backend | session cookie parsing/setting |
 | `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal |
