@@ -1,5 +1,7 @@
 export { isInQuietHours, nextQuietHoursEnd } from './quiet-hours/quiet-hours.ts';
 export type { QuietHours, QuietHoursQuery } from './quiet-hours/quiet-hours.ts';
+export { planDeadlineReminders } from './reminders/reminders.ts';
+export type { DeadlineReminderQuery, PlannedReminder } from './reminders/reminders.ts';
 export { startOfLocalDay, startOfLocalMonth, toUtcInstant } from './time/zone.ts';
 export type { LocalDateTime, ZonedInstant } from './time/zone.ts';
 

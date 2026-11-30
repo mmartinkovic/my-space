@@ -432,7 +432,7 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Ctx:** features/settings-and-system.md "Settings" (School row), DESIGN.md §2 (Subject colours). **Deps:** P2-01b
 
 ### P2-02 Deadline reminders
-#### [ ] P2-02a Reminder rules
+#### [x] P2-02a Reminder rules
 - **Files:** `packages/core-domain/src/reminders/**`
 - **Done:** unit tests: offsets, past skip, DST, override, empty array.
 - **Ctx:** features/deadlines.md "Rules", "Edge cases". **Deps:** P0-05b
