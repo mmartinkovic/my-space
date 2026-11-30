@@ -22,6 +22,7 @@ import { createAuthEventWriter } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
 import { createCredentialRepository } from './credential.repository.ts';
 import { hashRecoveryCode, normalizeRecoveryCode } from './recovery-codes.ts';
+import { hashSetupToken, resetAuth } from './reset.ts';
 import { createSessionRepository } from './session.repository.ts';
 import { createSessionService, hashSessionToken } from './session.service.ts';
 import { createSetupRepository } from './setup.repository.ts';
@@ -34,12 +35,16 @@ const setupToken = 'S'.repeat(43);
 const now = new Date('2026-03-01T12:00:00Z');
 const clock = () => now;
 
-const createApp = ({ withToken = true }: { readonly withToken?: boolean } = {}) =>
+const createApp = ({
+  enabled = true,
+  withEnvToken = true,
+}: { readonly enabled?: boolean; readonly withEnvToken?: boolean } = {}) =>
   buildTestApp({
     sessions: createSessionService({ repository: createSessionRepository(db), clock }),
-    setup: withToken
+    setup: enabled
       ? {
-          setupToken,
+          enabled: true,
+          envSetupToken: withEnvToken ? setupToken : undefined,
           repository: createSetupRepository(db),
           webauthn: createWebAuthnService({
             appOrigin: testAppOrigin,
@@ -51,7 +56,7 @@ const createApp = ({ withToken = true }: { readonly withToken?: boolean } = {}) 
           authEvents: createAuthEventWriter(db),
           clock,
         }
-      : { setupToken: undefined },
+      : { enabled: false },
   });
 
 let app = createApp();
@@ -62,7 +67,9 @@ beforeEach(async () => {
   await db.delete(webauthnChallenge);
   await db.delete(session);
   await db.delete(authEvent);
-  await db.update(appSettings).set({ webauthnUserHandle: null });
+  await db
+    .update(appSettings)
+    .set({ webauthnUserHandle: null, setupTokenHash: null, setupTokenExpiresAt: null });
   app = createApp();
 });
 
@@ -82,8 +89,8 @@ const post = (path: 'options' | 'verify', payload: Record<string, unknown>) =>
     payload,
   });
 
-const requestOptions = async () => {
-  const response = await post('options', { setupToken });
+const requestOptions = async (token = setupToken) => {
+  const response = await post('options', { setupToken: token });
   expect(response.statusCode).toBe(200);
   return registrationOptionsSchema.parse(response.json());
 };
@@ -214,9 +221,12 @@ describe('POST /api/auth/setup/*', () => {
     expect(await db.select().from(webauthnCredential)).toHaveLength(1);
   });
 
-  it('answers 404 when SETUP_TOKEN is not configured', async () => {
+  it.each([
+    ['setup is disabled (no api role)', { enabled: false }],
+    ['neither SETUP_TOKEN nor a reset token exists', { withEnvToken: false }],
+  ])('answers 404 when %s', async (_case, appOptions) => {
     await app.close();
-    app = createApp({ withToken: false });
+    app = createApp(appOptions);
     const response = await post('options', { setupToken });
     expect(response.statusCode).toBe(404);
     expect(errorCodeOf(response)).toBe('setup-unavailable');
@@ -271,5 +281,112 @@ describe('POST /api/auth/setup/*', () => {
     expect(response.statusCode).toBe(400);
     expect(errorCodeOf(response)).toBe('validation');
     expect(await db.select().from(webauthnChallenge)).toHaveLength(1);
+  });
+});
+
+describe('POST /api/auth/setup/* after auth:reset', () => {
+  const minutes = (count: number) => count * 60 * 1000;
+
+  /** Runs `auth:reset` as if `ago` milliseconds before the request clock. */
+  const reset = async (ago = 0) =>
+    (await resetAuth({ db, now: new Date(now.getTime() - ago) })).setupToken;
+
+  const setupWith = async ({
+    token,
+    origin = testAppOrigin,
+  }: {
+    readonly token: string;
+    readonly origin?: string;
+  }) => {
+    const options = await requestOptions(token);
+    return post('verify', {
+      setupToken: token,
+      nickname: 'New phone',
+      response: createTestAuthenticator().register({ options, origin }),
+    });
+  };
+
+  const storedSetupToken = async () => {
+    const [settings] = await db
+      .select({
+        setupTokenHash: appSettings.setupTokenHash,
+        setupTokenExpiresAt: appSettings.setupTokenExpiresAt,
+      })
+      .from(appSettings)
+      .where(eq(appSettings.id, 1));
+    return settings;
+  };
+
+  it('opens setup with the reset token, without SETUP_TOKEN, and clears the token', async () => {
+    expect((await completeSetup()).statusCode).toBe(200);
+    const resetToken = await reset();
+    await app.close();
+    app = createApp({ withEnvToken: false });
+
+    const response = await setupWith({ token: resetToken });
+
+    expect(response.statusCode).toBe(200);
+    expect(setupVerifyResponseSchema.parse(response.json()).recoveryCodes).toHaveLength(10);
+    expect(await db.select().from(webauthnCredential)).toEqual([
+      expect.objectContaining({ nickname: 'New phone' }),
+    ]);
+    expect(await storedSetupToken()).toEqual({ setupTokenHash: null, setupTokenExpiresAt: null });
+    expect(response.cookies.find((entry) => entry.name === sessionCookieName)?.value).toBeDefined();
+  });
+
+  it('closes setup again once the reset token was used', async () => {
+    const resetToken = await reset();
+    expect((await setupWith({ token: resetToken })).statusCode).toBe(200);
+
+    for (const token of [resetToken, setupToken]) {
+      const response = await post('options', { setupToken: token });
+      expect(response.statusCode).toBe(404);
+      expect(errorCodeOf(response)).toBe('setup-unavailable');
+    }
+  });
+
+  it.each([
+    ['expired 1 minute ago', minutes(16)],
+    ['expiring at this instant', minutes(15)],
+  ])('rejects a reset token %s with 401', async (_case, ago) => {
+    const resetToken = await reset(ago);
+    const response = await post('options', { setupToken: resetToken });
+    expect(response.statusCode).toBe(401);
+    expect(errorCodeOf(response)).toBe('invalid-setup-token');
+  });
+
+  it.each([
+    ['valid', 0],
+    ['expired', minutes(16)],
+  ])('rejects SETUP_TOKEN while a %s reset token is stored', async (_case, ago) => {
+    await reset(ago);
+    const response = await post('options', { setupToken });
+    expect(response.statusCode).toBe(401);
+    expect(errorCodeOf(response)).toBe('invalid-setup-token');
+  });
+
+  it('rejects the token of an earlier reset', async () => {
+    const earlierToken = await reset(minutes(1));
+    const options = await requestOptions(earlierToken);
+    const laterToken = await reset();
+
+    const verify = await post('verify', {
+      setupToken: earlierToken,
+      nickname: 'iPhone',
+      response: createTestAuthenticator().register({ options, origin: testAppOrigin }),
+    });
+    expect(verify.statusCode).toBe(401);
+    expect(errorCodeOf(verify)).toBe('invalid-setup-token');
+    expect(await db.select().from(webauthnCredential)).toEqual([]);
+    expect((await setupWith({ token: laterToken })).statusCode).toBe(200);
+  });
+
+  it('keeps the reset token after a failed verification', async () => {
+    const resetToken = await reset();
+    const failed = await setupWith({ token: resetToken, origin: 'https://evil.example.test' });
+    expect(failed.statusCode).toBe(400);
+    expect((await storedSetupToken())?.setupTokenHash).toEqual(hashSetupToken(resetToken));
+
+    expect((await setupWith({ token: resetToken })).statusCode).toBe(200);
   });
 });

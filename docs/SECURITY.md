@@ -35,7 +35,7 @@ Single-user app, publicly reachable from the internet, hosted on a home server. 
 
 ## 3. Authentication design
 See [ADR 0005](decisions/0005-auth-passkeys.md). Flows:
-1. **Setup** (once): `POST /api/auth/setup/options` with `SETUP_TOKEN` → registration ceremony → verify → store credential → generate 10 recovery codes (shown once) → full session.
+1. **Setup** (once, again after `auth:reset`): `POST /api/auth/setup/options` with `SETUP_TOKEN` (first setup) or the reset token → registration ceremony → verify → store credential → generate 10 recovery codes (shown once) → full session.
 2. **Login**: `POST /api/auth/login/options` (discoverable credentials, no username) → `POST /api/auth/login/verify` → new session (old session rotated).
 3. **Step-up**: same assertion flow with existing session → `elevated_until = now + 10 min`.
 4. **Recovery**: `POST /api/auth/recovery` with a code → `recovery` session (15 min) → register new passkey → full session; Telegram alert.
@@ -67,6 +67,13 @@ Implementation (P0-06f2): the recovery passkey routes in `recovery.routes.ts`. T
 Implementation (P0-06f3): `POST /api/auth/recovery-codes` in `recovery.routes.ts` (no body). It needs a full session (a recovery session → 403 `recovery-session`) and an open step-up window (else 403 `step-up-required`, nothing changes). It generates 10 new codes and, in one transaction, deletes every stored code — used and unused — and inserts the new hashes (`issueRecoveryCodes`), so every earlier code answers 400 `invalid-recovery-code` from then on. Then it writes `auth_event` `recovery_codes_regenerated` (no detail), sends a `recovery_codes_regenerated` security alert through the same hook as a code use (a failing sender is logged, never fails the request) and answers 200 `{ recoveryCodes }` (`recoveryCodesResponseSchema`, the shape of the setup answer) — the only place the new codes appear; they are never logged.
 
 Implementation (P0-06g1): `apps/backend/src/modules/auth/reset.ts`, CLI command `auth:reset` in `src/cli.ts`. `resetAuth({ db, now })` runs one transaction that first locks the `app_settings` row (`SELECT … FOR UPDATE`, the lock setup and passkey deletion take; a missing row aborts before anything is deleted), then deletes every WebAuthn challenge, session (full and recovery), passkey and recovery code, stores `SHA-256(token)` of a new token (32 random bytes, base64url, 43 characters) in `app_settings.setup_token_hash` with `setup_token_expires_at = now + 15 min` — replacing the token of an earlier reset — and writes `auth_event` `auth_reset` (ip and user agent NULL, detail `removed N passkeys, N recovery codes, N sessions`). Any failure rolls everything back. `webauthn_user_handle` stays. The CLI prints the counts, the token, its expiry and the next step (`<APP_ORIGIN>/setup`); the token appears only in that output, never in a log or in the database. Setup accepts the token from P0-06g2 on.
+
+Implementation (P0-06g2): `setup.routes.ts` + `setup.repository.ts`. The setup routes are registered in every `api` process, with or without `SETUP_TOKEN` (a worker-only process answers 404 `setup-unavailable`). Each request is checked in this order: a passkey exists → 404 `setup-unavailable`; a reset token is stored → the given token must match it (`timingSafeEqual` over the SHA-256 digests) and `setup_token_expires_at` must be later than now, else 401 `invalid-setup-token` — the env `SETUP_TOKEN` is not consulted at all, also not when the stored token has expired; no reset token stored → the env `SETUP_TOKEN` decides (unset → 404 `setup-unavailable`, wrong → 401). Verify repeats the whole check inside its transaction after locking the `app_settings` row (the lock `auth:reset` takes), so a reset during the ceremony invalidates the replaced token (401, nothing written); on success the same transaction stores the passkey and recovery codes and sets `setup_token_hash` / `setup_token_expires_at` back to NULL, so the reset token works for exactly one completed setup. A failed verification (bad passkey, wrong challenge) leaves the reset token stored for another attempt within its 15 minutes.
+
+### Assumptions (P0-06g2, 2026-11-30)
+- An expired reset token answers 401 like a wrong one, not 404: setup is still pending, and the operator runs `auth:reset` again. A token is valid strictly before `setup_token_expires_at`.
+- `SETUP_TOKEN` unset no longer disables the setup routes (replaces the P0-06c1 assumption below): they answer 404 until `auth:reset` stores a token, so recovering from a lockout needs no change to `.env`.
+- The `setup_completed` audit entry does not say which token opened setup; the preceding `auth_reset` entry shows that a reset happened.
 
 ### Assumptions (P0-06g1, 2026-11-30)
 - The reset runs whether or not a passkey exists, so it also works when a first setup never completed.
@@ -146,7 +153,7 @@ Single user → authorization = "has a valid full session". Enforced by a Fastif
 | Public route | Protection |
 |---|---|
 | `GET /api/health/live`, `/api/health/ready` | no data returned |
-| `POST /api/auth/setup/*` | `SETUP_TOKEN` + zero credentials |
+| `POST /api/auth/setup/*` | zero credentials + reset token from `auth:reset` (15 min) or, while none is stored, `SETUP_TOKEN` |
 | `POST /api/auth/login/*`, `POST /api/auth/recovery` | rate limit |
 | `POST /api/telegram/webhook` | secret header + chat allowlist |
 | `GET /ical/{feed}/{token}.ics` | token |

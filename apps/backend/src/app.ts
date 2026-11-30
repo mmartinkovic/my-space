@@ -33,7 +33,7 @@ export type BuildAppOptions = {
   readonly readinessChecks: readonly ReadinessCheck[];
   /** Resolves session cookies for the global auth hook. */
   readonly sessions: SessionService;
-  /** First-passkey setup; `{ setupToken: undefined }` disables it. */
+  /** First-passkey setup; `{ enabled: false }` disables it (no `api` role, the routes answer 404). */
   readonly setup: SetupOptions;
   /**
    * Passkey login, logout, step-up and the sessions list; `undefined` leaves them unregistered

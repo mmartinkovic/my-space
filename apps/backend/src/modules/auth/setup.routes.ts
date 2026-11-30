@@ -1,5 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod';
+import { assertNever } from '@projectu/core-domain';
 import {
   registrationOptionsSchema,
   setupOptionsRequestSchema,
@@ -11,21 +11,23 @@ import { writeSessionCookie } from '../../plugins/auth.ts';
 import type { AuthEventWriter } from './auth-event.ts';
 import { generateRecoveryCodes } from './recovery-codes.ts';
 import type { SessionService } from './session.service.ts';
-import type { SetupRepository } from './setup.repository.ts';
+import type { SetupAccess, SetupRepository, SetupTokenCheck } from './setup.repository.ts';
 import type { WebAuthnService } from './webauthn.service.ts';
 
-/** Without `SETUP_TOKEN` setup is disabled and needs no dependencies. */
+/** Disabled setup (no `api` role) needs no dependencies; its routes answer 404. */
 export type SetupOptions =
-  | { readonly setupToken: undefined }
+  | { readonly enabled: false }
   | {
-      readonly setupToken: string;
+      readonly enabled: true;
+      /** Env `SETUP_TOKEN`: opens the very first setup; `undefined` = only a reset token can. */
+      readonly envSetupToken: string | undefined;
       readonly repository: SetupRepository;
       readonly webauthn: WebAuthnService;
       readonly authEvents: AuthEventWriter;
       readonly clock: () => Date;
     };
 
-type EnabledSetup = Extract<SetupOptions, { readonly setupToken: string }>;
+type EnabledSetup = Extract<SetupOptions, { readonly enabled: true }>;
 
 export type SetupRoutesOptions = {
   readonly setup: SetupOptions;
@@ -35,31 +37,41 @@ export type SetupRoutesOptions = {
 const setupUnavailable = (): AppError =>
   new AppError({ kind: 'not-found', code: 'setup-unavailable', message: 'Setup is not available' });
 
-const sha256 = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest();
-
-/** Constant-time comparison; hashing first gives both sides the same length. */
-const isSetupToken = ({ expected, given }: { readonly expected: string; readonly given: string }) =>
-  timingSafeEqual(sha256(expected), sha256(given));
-
-/**
- * Both setup routes are public (SECURITY.md §4) and open only while no passkey exists and
- * `SETUP_TOKEN` is configured (else 404); a wrong token gets 401.
- */
-const assertSetupOpen = async (setup: SetupOptions, setupToken: string): Promise<EnabledSetup> => {
-  if (setup.setupToken === undefined || (await setup.repository.hasCredentials())) {
-    throw setupUnavailable();
+const accessError = (access: Exclude<SetupAccess, 'open'>): AppError => {
+  switch (access) {
+    case 'closed':
+      return setupUnavailable();
+    case 'invalid-token':
+      return new AppError({
+        kind: 'unauthorized',
+        code: 'invalid-setup-token',
+        message: 'Invalid setup token',
+      });
+    default:
+      return assertNever(access);
   }
-  if (!isSetupToken({ expected: setup.setupToken, given: setupToken })) {
-    throw new AppError({
-      kind: 'unauthorized',
-      code: 'invalid-setup-token',
-      message: 'Invalid setup token',
-    });
-  }
-  return setup;
 };
 
-/** First passkey + recovery codes (SECURITY.md §3 (1)); ends with a full session. */
+/**
+ * Both setup routes are public (SECURITY.md §4). Setup is open only while no passkey exists and
+ * a token can open it (else 404); a wrong or expired token gets 401.
+ */
+const assertSetupOpen = async (
+  setup: SetupOptions,
+  given: string,
+): Promise<{ readonly setup: EnabledSetup; readonly token: SetupTokenCheck }> => {
+  if (!setup.enabled) {
+    throw setupUnavailable();
+  }
+  const token = { given, envToken: setup.envSetupToken, now: setup.clock() };
+  const access = await setup.repository.access(token);
+  if (access !== 'open') {
+    throw accessError(access);
+  }
+  return { setup, token };
+};
+
+/** First passkey + recovery codes (SECURITY.md §3 (1, 5)); ends with a full session. */
 export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
   app,
   { setup, sessions },
@@ -74,8 +86,10 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
       },
     },
     async (request) => {
-      const { repository, webauthn, clock } = await assertSetupOpen(setup, request.body.setupToken);
-      const now = clock();
+      const {
+        setup: { repository, webauthn },
+        token: { now },
+      } = await assertSetupOpen(setup, request.body.setupToken);
       return webauthn.registrationOptions({
         userHandle: await repository.userHandle(now),
         // Setup is open only while no passkey exists.
@@ -96,8 +110,11 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
     },
     async (request, reply) => {
       const { setupToken, nickname, response } = request.body;
-      const { repository, webauthn, authEvents, clock } = await assertSetupOpen(setup, setupToken);
-      const verified = await webauthn.verifyRegistration({ response, nickname, now: clock() });
+      const {
+        setup: { repository, webauthn, authEvents },
+        token,
+      } = await assertSetupOpen(setup, setupToken);
+      const verified = await webauthn.verifyRegistration({ response, nickname, now: token.now });
       if (verified.sessionId !== null) {
         // A registration challenge of a signed-in ceremony (recovery) never completes setup.
         throw new AppError({
@@ -111,13 +128,14 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
       const outcome = await repository.complete({
         credential: verified.credential,
         recoveryCodeHashes: codeHashes,
+        token,
       });
-      if (outcome === 'already-set-up') {
-        throw setupUnavailable();
+      if (outcome !== 'completed') {
+        throw accessError(outcome);
       }
 
       const userAgent = request.headers['user-agent'];
-      const { token } = await sessions.create({
+      const { token: sessionToken } = await sessions.create({
         scope: 'full',
         clientKind: 'web',
         userAgent: userAgent ?? '',
@@ -130,7 +148,7 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
         detail: verified.credential.nickname,
       });
       request.log.info('setup completed: first passkey registered');
-      writeSessionCookie(reply, token);
+      writeSessionCookie(reply, sessionToken);
       return { recoveryCodes: [...displayCodes] };
     },
   );

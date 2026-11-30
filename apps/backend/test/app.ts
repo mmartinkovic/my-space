@@ -15,7 +15,7 @@ export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
     appOrigin: testAppOrigin,
     readinessChecks: [],
     sessions: createTestSessions().sessions,
-    setup: { setupToken: undefined },
+    setup: { enabled: false },
     login: undefined,
     passkeys: undefined,
     recovery: undefined,
