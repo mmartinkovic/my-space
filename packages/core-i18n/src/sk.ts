@@ -33,6 +33,12 @@ export const sk = {
       ),
   },
   auth: {
+    login: {
+      title: 'Prihlásenie',
+      submit: 'Prihlásiť sa cez passkey',
+      pending: 'Čakám na passkey…',
+      recoveryLink: 'Nemáš prístup k passkey? Použi kód na obnovu',
+    },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */
       ceremony: {

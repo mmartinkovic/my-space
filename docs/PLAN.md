@@ -339,11 +339,11 @@ Split on 2026-11-30 (size rule) into c1–c4: the original scope (three pages, t
 - **Notes (done 2026-11-30):** `@simplewebauthn/browser` 14.0.0; the web app also depends on `zod` directly (`z.undefined()` for 204 answers). `passkey-ceremony.ts`: `createPasskey` / `getPasskey` → `CeremonyResult` (`{ ok, response }` or `{ ok: false, error: CeremonyFailure }`, `kind: 'ceremony'`, `reason`, browser error as `cause`); `NotAllowedError` (dismissed or timed out — WebAuthn does not say which) and an aborted ceremony are `cancelled`, a missing WebAuthn API or an authenticator without resident keys / user verification / a supported algorithm is `unsupported`; a browser result that fails the core-schemas response schema is `failed`. `auth-flows.ts`: `createAuthFlows({ api, ceremonies })` → `AuthFlows` (`login()`, `setup({ setupToken, nickname })` → `{ recoveryCodes }`, `recover(code)`, `registerRecoveryPasskey(nickname)`), each a `FlowResult` whose error is `AuthFailure = ApiError | CeremonyFailure`; pages use the `authFlows` instance (web API client + browser WebAuthn), tests build their own. `auth-error.ts`: `authErrorMessage(error, locale)`; the codes with their own text are `authApiErrorCodes` (dictionary `auth.errors.api`, keyed by the API code), any other code and `invalid-response` get `auth.errors.unexpected`, `network` its own text. A 401 has the generic `unauthorized` text; c4 decides by the code when to go back to step 1.
 - **Ctx:** features/auth.md, SECURITY.md §3. **Deps:** P0-07b, P0-06f
 
-#### [ ] P0-07c2 Login page
+#### [x] P0-07c2 Login page
 - **Files:** `apps/web/src/app/login/page.tsx`, `apps/web/src/features/auth/login-form.tsx` + test, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** "Sign in with a passkey" button running the `login` flow → `/`; pending state; error text; link to `/recovery`.
 - **Done:** component test: success navigates home, a cancelled ceremony and an API error show their texts, the button is disabled while pending.
-- **Ctx:** features/auth.md. **Deps:** P0-07c1
+- **Notes (done 2026-11-30):** `LoginForm({ locale, login? })` (client) defaults to `authFlows.login`; tests pass a fake flow. State `idle` / `pending` / `failed` (message from `authErrorMessage`); on success `router.replace('/')` and the button stays disabled (pending label) until the navigation; the error is a `role="alert"` paragraph and is cleared by the next attempt. `/login` is a server page (locale from `getRequestLocale`, title `auth.login.title · My Space`). Texts under `auth.login` (`title`, `submit`, `pending`, `recoveryLink`). Sending signed-out visitors to `/login` is P0-07e.- **Ctx:** features/auth.md. **Deps:** P0-07c1
 
 #### [ ] P0-07c3 Setup page & recovery codes
 - **Files:** `apps/web/src/app/setup/page.tsx`, `apps/web/src/features/auth/{setup-form.tsx,recovery-codes.tsx}` + tests, `packages/core-i18n/src/{sk,en}.ts`
@@ -362,6 +362,14 @@ Split on 2026-11-30 (size rule) into c1–c4: the original scope (three pages, t
 - **Do:** passkeys list/add/rename/remove, recovery codes count/regenerate, sessions revoke, recent `auth_event`s; step-up prompt UX.
 - **Done:** component test: step-up prompt appears on a step-up-required error.
 - **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07c
+
+#### [ ] P0-07e Auth guard
+Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P0-07c2).
+- **Files:** `apps/web/src/proxy.ts` + test, `apps/web/src/providers/query-provider.tsx`, `apps/web/src/features/auth/**` (guard helper + test), `docs/SECURITY.md` §5
+- **Do:** the proxy redirects page requests without the `__Host-session` cookie to `/login` (public pages `/login`, `/setup`, `/recovery` excluded; the cookie is only checked for presence — the backend stays the authority); an API `unauthorized` error from any query or mutation sends the client to `/login`, except on the public pages themselves.
+- **Done:** proxy test: a protected page without the cookie → redirect to `/login`, with the cookie → passes, public pages pass without it; unit test: a 401 from a query triggers the redirect, other errors do not.
+- **Assumption:** a visitor with a stale or revoked cookie reaches the page and is sent to `/login` by the first 401; `/login` does not redirect signed-in visitors away (that would need a session-check endpoint).
+- **Ctx:** SECURITY.md §4, §5. **Deps:** P0-07c
 
 ### P0-08 PWA basics
 #### [ ] P0-08a Manifest & icons

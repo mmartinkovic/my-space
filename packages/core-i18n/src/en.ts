@@ -22,6 +22,12 @@ export const en = {
     minutes: ({ count }) => withNumber(count, pluralEn(count, { one: 'minute', other: 'minutes' })),
   },
   auth: {
+    login: {
+      title: 'Sign in',
+      submit: 'Sign in with a passkey',
+      pending: 'Waiting for the passkey…',
+      recoveryLink: 'No access to your passkey? Use a recovery code',
+    },
     errors: {
       ceremony: {
         unsupported: 'This browser or device does not support passkeys.',
