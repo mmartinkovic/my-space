@@ -36,6 +36,7 @@ packages/core-api-client typed fetch client over core-schemas
 | Unit tests | `pnpm test` (single package: `pnpm --filter @projectu/<pkg> test`) |
 | Integration tests | `pnpm test:integration` (needs Docker Desktop running) — files `*.int.test.ts`, DB via `createTestDatabase()` from `apps/backend/test/db.ts` |
 | Backend CLI | `node src/cli.ts <command>` in `apps/backend` (in production: `docker compose run --rm backend node src/cli.ts <command>`); commands so far: `db:migrate`, `auth:reset` |
+| Regenerate PWA icons | `pnpm --filter @projectu/web icons` (after changing `apps/web/public/icons/icon.svg`; commit the PNGs) |
 | DB generate migration | `pnpm --filter @projectu/backend db:generate` |
 | DB migrate | `pnpm --filter @projectu/backend db:migrate` |
 | Local Postgres | `docker compose -f compose.dev.yaml up -d --wait postgres` (Docker Desktop running) |
