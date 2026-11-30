@@ -134,3 +134,32 @@ describe('createSessionService.authenticate', () => {
     expect(await service.authenticate(token)).toBeUndefined();
   });
 });
+
+describe('createSessionService.revoke*', () => {
+  it('revokes the session of a token and ignores unknown or malformed tokens', async () => {
+    const { service, repository } = setup();
+    const kept = await createFull(service);
+    const revoked = await createFull(service);
+
+    await service.revokeByToken('not a token');
+    await service.revokeByToken('A'.repeat(43));
+    expect(repository.rows.size).toBe(2);
+
+    await service.revokeByToken(revoked.token);
+    expect(await service.authenticate(revoked.token)).toBeUndefined();
+    expect(await service.authenticate(kept.token)).toMatchObject({ session: kept.session });
+  });
+
+  it('revokes one session by id or all of them', async () => {
+    const { service } = setup();
+    const first = await createFull(service);
+    const second = await createFull(service);
+    const third = await createFull(service);
+
+    await service.revoke(first.session.id);
+    expect(await service.authenticate(first.token)).toBeUndefined();
+    expect(await service.revokeAll()).toBe(2);
+    expect(await service.authenticate(second.token)).toBeUndefined();
+    expect(await service.authenticate(third.token)).toBeUndefined();
+  });
+});

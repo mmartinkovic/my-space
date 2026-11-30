@@ -34,6 +34,16 @@ const database = createDatabase({
 
 const clock = () => new Date();
 
+const isApi = config.backendRoles.includes('api');
+const authEvents = createAuthEventWriter(database.db);
+const webauthn = createWebAuthnService({
+  appOrigin: config.appOrigin,
+  rpId: config.webauthnRpId,
+  rpName: config.webauthnRpName,
+  challenges: createChallengeRepository(database.db),
+  credentials: createCredentialRepository(database.db),
+});
+
 const app = buildApp({
   logger: createLoggerOptions(config),
   trustProxyCidrs: config.trustProxyCidrs,
@@ -43,23 +53,18 @@ const app = buildApp({
     repository: createSessionRepository(database.db),
     clock,
   }),
-  // Setup is an API module: a worker-only process answers its routes with 404.
+  // Auth flows are an API module: a worker-only process answers their routes with 404 / 401.
   setup:
-    config.setupToken === undefined || !config.backendRoles.includes('api')
+    config.setupToken === undefined || !isApi
       ? { setupToken: undefined }
       : {
           setupToken: config.setupToken,
           repository: createSetupRepository(database.db),
-          webauthn: createWebAuthnService({
-            appOrigin: config.appOrigin,
-            rpId: config.webauthnRpId,
-            rpName: config.webauthnRpName,
-            challenges: createChallengeRepository(database.db),
-            credentials: createCredentialRepository(database.db),
-          }),
-          authEvents: createAuthEventWriter(database.db),
+          webauthn,
+          authEvents,
           clock,
         },
+  login: isApi ? { webauthn, authEvents, clock } : undefined,
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
@@ -89,7 +94,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 // The HTTP server runs in every role: `/api/health/*` serves the container healthcheck.
-// API modules are switched on by the `api` role (setup above), the pg-boss worker by `worker`.
+// API modules are switched on by the `api` role (auth flows above), the pg-boss worker by `worker`.
 app.log.info({ roles: config.backendRoles }, 'starting backend');
 await jobs?.start();
 await app.listen({ host: config.backendHost, port: config.backendPort });

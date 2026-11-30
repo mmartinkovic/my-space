@@ -19,6 +19,11 @@ export type SessionRepository = {
     readonly lastSeenAt: Date;
     readonly expiresAt: Date;
   }) => Promise<void>;
+  /** Deletes the session with this token hash, if any. */
+  readonly deleteByTokenHash: (tokenHash: Buffer) => Promise<void>;
+  readonly deleteById: (id: string) => Promise<void>;
+  /** Deletes every session; returns how many there were. */
+  readonly deleteAll: () => Promise<number>;
 };
 
 export const createSessionRepository = (db: Database): SessionRepository => ({
@@ -41,5 +46,18 @@ export const createSessionRepository = (db: Database): SessionRepository => ({
 
   extend: async ({ id, lastSeenAt, expiresAt }) => {
     await db.update(session).set({ lastSeenAt, expiresAt }).where(eq(session.id, id));
+  },
+
+  deleteByTokenHash: async (tokenHash) => {
+    await db.delete(session).where(eq(session.tokenHash, tokenHash));
+  },
+
+  deleteById: async (id) => {
+    await db.delete(session).where(eq(session.id, id));
+  },
+
+  deleteAll: async () => {
+    const deleted = await db.delete(session).returning({ id: session.id });
+    return deleted.length;
   },
 });

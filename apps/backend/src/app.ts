@@ -5,6 +5,8 @@ import {
 } from '@fastify/type-provider-zod';
 import Fastify from 'fastify';
 import type { LoggerOptions } from './logger.ts';
+import { loginRoutes, type LoginOptions } from './modules/auth/login.routes.ts';
+import { logoutRoutes } from './modules/auth/logout.routes.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
@@ -29,6 +31,8 @@ export type BuildAppOptions = {
   readonly sessions: SessionService;
   /** First-passkey setup; `{ setupToken: undefined }` disables it. */
   readonly setup: SetupOptions;
+  /** Passkey login and logout; `undefined` leaves both unregistered (no `api` role). */
+  readonly login: LoginOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -41,6 +45,7 @@ export const buildApp = ({
   readinessChecks,
   sessions,
   setup,
+  login,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -58,6 +63,10 @@ export const buildApp = ({
     checkTimeoutMs: readinessCheckTimeoutMs,
   });
   app.register(setupRoutes, { setup, sessions });
+  if (login !== undefined) {
+    app.register(loginRoutes, { ...login, sessions });
+    app.register(logoutRoutes, { sessions, authEvents: login.authEvents });
+  }
   return app;
 };
 

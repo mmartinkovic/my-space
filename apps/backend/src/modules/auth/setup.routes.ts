@@ -7,10 +7,10 @@ import {
   setupVerifyResponseSchema,
 } from '@projectu/core-schemas';
 import { AppError } from '../../errors.ts';
-import { sessionCookieName, sessionCookieOptions } from '../../plugins/auth.ts';
+import { writeSessionCookie } from '../../plugins/auth.ts';
 import type { AuthEventWriter } from './auth-event.ts';
 import { generateRecoveryCodes } from './recovery-codes.ts';
-import { fullSessionLifetimeMs, type SessionService } from './session.service.ts';
+import type { SessionService } from './session.service.ts';
 import type { SetupRepository } from './setup.repository.ts';
 import type { WebAuthnService } from './webauthn.service.ts';
 
@@ -130,13 +130,7 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
         detail: verified.credential.nickname,
       });
       request.log.info('setup completed: first passkey registered');
-      reply.header(
-        'set-cookie',
-        app.serializeCookie(sessionCookieName, token, {
-          ...sessionCookieOptions,
-          maxAge: fullSessionLifetimeMs / 1000,
-        }),
-      );
+      writeSessionCookie(reply, token);
       return { recoveryCodes: [...displayCodes] };
     },
   );

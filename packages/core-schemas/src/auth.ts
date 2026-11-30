@@ -54,6 +54,24 @@ export const registrationResponseSchema = z.object({
   }),
 });
 
+/**
+ * `PublicKeyCredential.toJSON()` of `navigator.credentials.get()` (WebAuthn L3
+ * `AuthenticationResponseJSON`); the server verifies its contents.
+ */
+export const authenticationResponseSchema = z.object({
+  id: z.base64url(),
+  rawId: z.base64url(),
+  type: credentialTypeSchema,
+  response: z.object({
+    clientDataJSON: z.base64url(),
+    authenticatorData: z.base64url(),
+    signature: z.base64url(),
+    userHandle: z.base64url().exactOptional(),
+  }),
+  authenticatorAttachment: z.enum(['platform', 'cross-platform']).exactOptional(),
+  clientExtensionResults: z.object({}),
+});
+
 const requirementSchema = z.enum(['discouraged', 'preferred', 'required']);
 
 /**
@@ -88,6 +106,20 @@ export const registrationOptionsSchema = z.object({
   extensions: z.object({ credProps: z.boolean().exactOptional() }).exactOptional(),
 });
 
+/**
+ * Options for `navigator.credentials.get()` (WebAuthn L3 `PublicKeyCredentialRequestOptionsJSON`),
+ * as the server generates them: no `allowCredentials`, the authenticator offers discoverable passkeys.
+ */
+export const authenticationOptionsSchema = z.object({
+  challenge: z.base64url(),
+  timeout: z.int().exactOptional(),
+  rpId: z.string().exactOptional(),
+  userVerification: requirementSchema.exactOptional(),
+});
+
+/** `POST /api/auth/login/verify` — finishes the assertion started by `POST /api/auth/login/options`. */
+export const loginVerifyRequestSchema = z.object({ response: authenticationResponseSchema });
+
 /** `POST /api/auth/setup/options` — starts registering the first passkey. */
 export const setupOptionsRequestSchema = z.object({ setupToken: setupTokenSchema });
 
@@ -105,6 +137,9 @@ export const setupVerifyResponseSchema = z.object({
 
 export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
+export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
+export type AuthenticationOptions = z.infer<typeof authenticationOptionsSchema>;
+export type LoginVerifyRequest = z.input<typeof loginVerifyRequestSchema>;
 export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
 export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
 export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;

@@ -47,6 +47,11 @@ export type SessionService = {
   }) => Promise<IssuedSession>;
   /** Resolves a client token to its live session; `undefined` for unknown, expired or malformed tokens. */
   readonly authenticate: (token: string) => Promise<AuthenticatedSession | undefined>;
+  /** Deletes the session a client token belongs to; unknown or malformed tokens are ignored. */
+  readonly revokeByToken: (token: string) => Promise<void>;
+  readonly revoke: (sessionId: string) => Promise<void>;
+  /** Deletes every session ("log out everywhere"); returns how many there were. */
+  readonly revokeAll: () => Promise<number>;
 };
 
 export type SessionServiceOptions = {
@@ -97,4 +102,14 @@ export const createSessionService = ({
     await repository.extend({ id: session.id, lastSeenAt: now, expiresAt });
     return { session: { ...session, lastSeenAt: now, expiresAt }, renewed: true };
   },
+
+  revokeByToken: async (token) => {
+    if (tokenPattern.test(token)) {
+      await repository.deleteByTokenHash(hashSessionToken(token));
+    }
+  },
+
+  revoke: (sessionId) => repository.deleteById(sessionId),
+
+  revokeAll: () => repository.deleteAll(),
 });

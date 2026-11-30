@@ -40,6 +40,23 @@ export const createInMemorySessionRepository = (): SessionRepository & {
       }
       return Promise.resolve();
     },
+    deleteByTokenHash: (tokenHash) => {
+      for (const row of rows.values()) {
+        if (row.tokenHash.equals(tokenHash)) {
+          rows.delete(row.id);
+        }
+      }
+      return Promise.resolve();
+    },
+    deleteById: (id) => {
+      rows.delete(id);
+      return Promise.resolve();
+    },
+    deleteAll: () => {
+      const count = rows.size;
+      rows.clear();
+      return Promise.resolve(count);
+    },
   };
 };
 

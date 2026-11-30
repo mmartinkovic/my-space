@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 export {
+  authenticationOptionsSchema,
+  authenticationResponseSchema,
   authenticatorTransports,
+  loginVerifyRequestSchema,
   passkeyNicknameSchema,
   registrationOptionsSchema,
   registrationResponseSchema,
@@ -10,7 +13,10 @@ export {
   setupVerifyResponseSchema,
 } from './auth.ts';
 export type {
+  AuthenticationOptions,
+  AuthenticationResponse,
   AuthenticatorTransport,
+  LoginVerifyRequest,
   RegistrationOptions,
   RegistrationResponse,
   SetupOptionsRequest,
