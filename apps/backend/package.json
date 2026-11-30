@@ -19,6 +19,7 @@
     "@fastify/type-provider-zod": "1.0.3",
     "@projectu/core-domain": "workspace:*",
     "@projectu/core-schemas": "workspace:*",
+    "@simplewebauthn/server": "14.1.0",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "pg": "8.23.1",

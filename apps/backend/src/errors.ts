@@ -13,6 +13,7 @@ export type AppErrorDetail =
     }
   | {
       readonly kind:
+        | 'bad-request'
         | 'not-found'
         | 'unauthorized'
         | 'forbidden'
@@ -39,6 +40,7 @@ export class AppError extends Error {
 export const statusForKind = (kind: AppErrorKind): number => {
   switch (kind) {
     case 'validation':
+    case 'bad-request':
       return 400;
     case 'unauthorized':
       return 401;

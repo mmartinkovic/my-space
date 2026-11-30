@@ -46,6 +46,13 @@ Challenges are single-use, 5-minute TTL, stored server-side. `expectedOrigin = A
 
 Implementation (P0-06c1): `apps/backend/src/modules/auth/challenge.repository.ts` issues 32 random bytes per ceremony and consumes them with a single `DELETE … RETURNING` matched on challenge + kind, so a challenge is gone after the first verification attempt (success or failure) and of two concurrent attempts only one gets it; an expired row is deleted too and treated like an unknown one. `recovery-codes.ts` generates the codes from `crypto.randomBytes` (10 bytes → 16 RFC 4648 base32 characters, shown as `XXXX-XXXX-XXXX-XXXX`), normalises input (drops whitespace and `-`, upper-cases, then requires exactly 16 base32 characters) and stores only `SHA-256(normalised code)`; a new batch replaces the old one in one transaction. Config: `WEBAUTHN_RP_ID` must be the host of `APP_ORIGIN` or a parent domain of it (`localhost` in dev), `SETUP_TOKEN` is optional and, when set, at least 43 characters of `[A-Za-z0-9_-]`.
 
+Implementation (P0-06c2): `apps/backend/src/modules/auth/webauthn.service.ts` wraps `@simplewebauthn/server`. Registration options use a challenge from the challenge repository, `residentKey: 'required'`, `userVerification: 'required'`, attestation `none`, only ES256 and RS256, and a timeout equal to the 5-minute challenge lifetime. Verification reads the challenge from `clientDataJSON` (zod-parsed), consumes it **before** checking anything else (unknown/consumed/expired → 400 `challenge-expired`), then verifies with `expectedOrigin = APP_ORIGIN`, `expectedRPID = WEBAUTHN_RP_ID`, user presence + verification required and the same two algorithms; every other rejection → 400 `passkey-verification-failed` (the library's reason stays in the error `cause`, never in the response). Tests use the software ES256 authenticator in `apps/backend/test/webauthn-authenticator.ts`.
+
+### Assumptions (P0-06c2, 2026-11-30)
+- The passkey's `user.name` and `user.displayName` are `WEBAUTHN_RP_NAME`: the app has one owner and the label must not carry personal data.
+- `user.id` is `app_settings.webauthn_user_handle` (32 random bytes from `generateUserHandle()`); P0-06c3 decides when it is generated and stored.
+- Transports are stored as reported by the browser (empty array when absent); the request schema in P0-06c3 restricts their values.
+
 ### Assumptions (P0-06c1, 2026-11-30)
 - Issuing a challenge first deletes all expired challenges, which keeps `webauthn_challenge` small without a cleanup job.
 - A verification attempt for the wrong ceremony kind does not match (and does not delete) a challenge of the other kind.
