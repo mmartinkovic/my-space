@@ -22,6 +22,12 @@ export const appSettings = pgTable(
     bigMatchExtraTopCount: smallint().notNull().default(4),
     /** NULL until the setup flow registers the first passkey. */
     webauthnUserHandle: bytea(),
+    /**
+     * SHA-256 of the one-time setup token printed by the CLI `auth:reset`; NULL when no reset
+     * token is pending. Set together with `setupTokenExpiresAt`.
+     */
+    setupTokenHash: bytea(),
+    setupTokenExpiresAt: instant(),
     updatedAt: instant().notNull().defaultNow(),
   },
   (table) => [
@@ -37,6 +43,10 @@ export const appSettings = pgTable(
     check(
       'app_settings_big_match_count_check',
       sql`${table.bigMatchExtraTopCount} BETWEEN 0 AND 10`,
+    ),
+    check(
+      'app_settings_setup_token_check',
+      sql`(${table.setupTokenHash} IS NULL) = (${table.setupTokenExpiresAt} IS NULL)`,
     ),
   ],
 );

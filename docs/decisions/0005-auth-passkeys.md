@@ -20,4 +20,4 @@ Single user, app reachable from the internet, used from iPhone PWA and desktop. 
 
 ## Consequences
 - + Phishing-resistant, no passwords stored.
-- − Losing all passkeys **and** recovery codes = lockout; last resort is SSH + CLI `pnpm --filter @projectu/backend auth:reset` (documented in SECURITY.md), which requires server access.
+- − Losing all passkeys **and** recovery codes = lockout; last resort is SSH + CLI `docker compose run --rm backend node src/cli.ts auth:reset` (documented in SECURITY.md), which requires server access.

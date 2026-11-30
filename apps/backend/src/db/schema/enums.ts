@@ -23,4 +23,5 @@ export const authEventKindEnum = pgEnum('auth_event_kind', [
   'recovery_codes_regenerated',
   'session_revoked',
   'ical_token_rotated',
+  'auth_reset',
 ]);
