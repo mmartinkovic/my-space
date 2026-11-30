@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { idSchema } from './common.ts';
 
 /** Passkey label chosen by the owner (`webauthn_credential.nickname`). */
 export const passkeyNicknameSchema = z.string().trim().min(1).max(60);
+
+/** `webauthn_credential.id`: the server's id of a passkey (not the WebAuthn credential ID). */
+export const passkeyIdSchema = idSchema('PasskeyId');
 
 /** `SETUP_TOKEN` as typed by the owner; compared in constant time by the server. */
 const setupTokenSchema = z.string().min(1).max(256);
@@ -141,6 +145,30 @@ export const setupVerifyResponseSchema = z.object({
   recoveryCodes: z.array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/)).length(10),
 });
 
+/** A registered passkey as the settings screen shows it; timestamps are ISO 8601 UTC. */
+export const passkeySchema = z.object({
+  id: passkeyIdSchema,
+  nickname: z.string(),
+  /** `multiDevice` = synced passkey (e.g. iCloud Keychain), `singleDevice` = bound to one device. */
+  deviceType: z.enum(['singleDevice', 'multiDevice']),
+  backedUp: z.boolean(),
+  createdAt: z.iso.datetime(),
+  /** `null` = never used since registration. */
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+
+/** `GET /api/auth/passkeys` — oldest first. */
+export const passkeyListResponseSchema = z.object({ passkeys: z.array(passkeySchema) });
+
+/** `POST /api/auth/passkeys/verify` — finishes the registration started by `POST /api/auth/passkeys/options`. */
+export const passkeyAddVerifyRequestSchema = z.object({
+  nickname: passkeyNicknameSchema,
+  response: registrationResponseSchema,
+});
+
+/** `PATCH /api/auth/passkeys/:id` — renames a passkey. */
+export const passkeyRenameRequestSchema = z.object({ nickname: passkeyNicknameSchema });
+
 export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
@@ -151,3 +179,8 @@ export type StepUpResponse = z.infer<typeof stepUpResponseSchema>;
 export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
 export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
 export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;
+export type PasskeyId = z.infer<typeof passkeyIdSchema>;
+export type Passkey = z.infer<typeof passkeySchema>;
+export type PasskeyListResponse = z.infer<typeof passkeyListResponseSchema>;
+export type PasskeyAddVerifyRequest = z.input<typeof passkeyAddVerifyRequestSchema>;
+export type PasskeyRenameRequest = z.input<typeof passkeyRenameRequestSchema>;
