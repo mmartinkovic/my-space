@@ -49,6 +49,7 @@ const createTestApp = async () => {
 
 const appErrorDetails: readonly AppErrorDetail[] = [
   { kind: 'validation', message: 'Bad dates', issues: [{ path: 'from', message: 'After to' }] },
+  { kind: 'bad-request', message: 'Restart the ceremony', code: 'challenge-expired' },
   { kind: 'unauthorized', message: 'Sign in first' },
   { kind: 'forbidden', message: 'Step-up required', code: 'step-up-required' },
   { kind: 'not-found', message: 'No such deadline' },
@@ -100,6 +101,7 @@ describe('error responses', () => {
 
   it.each([
     ['validation', 400, 'validation'],
+    ['bad-request', 400, 'challenge-expired'],
     ['unauthorized', 401, 'unauthorized'],
     ['forbidden', 403, 'step-up-required'],
     ['not-found', 404, 'not-found'],

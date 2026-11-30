@@ -174,7 +174,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 
 ## 8. Error handling
 
-- Typed errors: `AppError` discriminated union (`kind: 'not-found' | 'validation' | 'unauthorized' | 'forbidden' | 'conflict' | 'rate-limited' | 'upstream-unavailable'`) mapped to HTTP status in one Fastify error handler; response body `{ error: { code, message, issues? } }` (`errorResponseSchema` in `core-schemas`) without stack traces. `code` defaults to the kind (`not-found`, `validation`, …) or a specific code (`last-passkey`); framework client errors map to `bad-request`, `payload-too-large`, `unsupported-media-type`; everything unexpected becomes `internal` (500) and is logged with details.
+- Typed errors: `AppError` discriminated union (`kind: 'not-found' | 'validation' | 'bad-request' | 'unauthorized' | 'forbidden' | 'conflict' | 'rate-limited' | 'upstream-unavailable'`) mapped to HTTP status in one Fastify error handler; response body `{ error: { code, message, issues? } }` (`errorResponseSchema` in `core-schemas`) without stack traces. `code` defaults to the kind (`not-found`, `validation`, …) or a specific code (`last-passkey`, 400 `challenge-expired` / `passkey-verification-failed` of kind `bad-request`); framework client errors map to `bad-request`, `payload-too-large`, `unsupported-media-type`; everything unexpected becomes `internal` (500) and is logged with details.
 - Every `catch` either handles (with a log entry including context) or rethrows with `cause`. No empty catch.
 - Integrations return `Result<T, IntegrationError>`; sync jobs throw to let pg-boss retry.
 - Unhandled rejections / uncaught exceptions → log fatal, exit (Docker restarts the container).
@@ -222,7 +222,7 @@ Assumptions:
 | `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal (in-memory store; used through `createRateLimit()` in one global hook, SECURITY.md §6) |
 | `drizzle-orm`, `drizzle-kit` (dev), `pg` | backend | query layer, migrations, driver (ADR 0003) |
 | `pg-boss` | backend | jobs (ADR 0004); 12.40.0. Its required peer `@opentelemetry/api` (tracing API only, a no-op without an SDK) is installed with it — accepted, no SDK is added |
-| `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005) |
+| `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005); server 14.1.0 |
 | `web-push` | backend | VAPID + payload encryption (ADR 0006) |
 | `@date-fns/tz` | core-domain | zone offsets from the runtime's `Intl` data for DST-safe zone math (ADR 0011) |
 | `next`, `react`, `react-dom` | web | UI framework (given) |
