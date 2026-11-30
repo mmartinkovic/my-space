@@ -176,8 +176,8 @@ Set by Caddy for all responses unless noted:
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`
 - `Cross-Origin-Opener-Policy: same-origin`
-- HTML (Next.js middleware): `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflare-dns.com https://dns.google; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` (style `unsafe-inline` reviewed in P0-07b; drop if Tailwind build allows)
-- Service worker script: `Cache-Control: no-cache, no-store, must-revalidate`
+- HTML (Next.js proxy, `apps/web/src/proxy.ts`): `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflare-dns.com https://dns.google; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`; development adds `'unsafe-eval'` to `script-src`. Style `'unsafe-inline'` was reviewed in P0-07b and stays: the Tailwind CSS is an external file, but Next.js's built-in not-found and error pages render inline `style` attributes and a `<style>` element without a nonce. Scripts stay nonce-only, so the remaining risk is CSS injection, not script execution.
+- Service worker script: `Cache-Control: no-cache, no-store, must-revalidate` (Next.js proxy)
 - API: `Cache-Control: no-store`; iCal: `private, max-age=900`
 
 ## 6. Rate limits (`@fastify/rate-limit`, in-memory store, key = client IP from trusted proxy)

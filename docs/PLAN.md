@@ -322,10 +322,11 @@ Split on 2026-11-30 (size rule) into a1–a3. "Deps: P0-07a" elsewhere means all
 - **Notes (done 2026-11-30):** `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.0.1. Registry `navItems` + `isActivePath` in `src/features/shell/nav-items.ts`; a feature enables its item there when its page ships. `AppNav` (client, `usePathname`, active link gets `aria-current="page"` and `text-accent`) returns `null` without enabled items; `AppShell` wraps every page from the root layout. The nav is first in the DOM and `sticky`, moved below the content on phones with `order-last` (bottom safe-area padding), a 224 px side rail from `md`. Component tests are `*.test.tsx` with `// @vitest-environment jsdom`; the web Vitest config compiles JSX with the automatic runtime because tsconfig keeps `jsx: preserve`.
 - **Ctx:** DESIGN.md §2–4. **Deps:** P0-07a2
 
-#### [ ] P0-07b CSP middleware & headers
-- **Files:** `apps/web/src/middleware.ts`, tests
+#### [x] P0-07b CSP middleware & headers
+- **Files:** `apps/web/src/proxy.ts` (Next.js 16 renamed `middleware.ts` to `proxy.ts`), `apps/web/src/lib/csp.ts`, tests
 - **Do:** nonce-based CSP per SECURITY.md §5; service worker script served `no-cache`.
 - **Done:** test calls the middleware and asserts the CSP header and nonce.
+- **Notes (done 2026-11-30):** `proxy` in `src/proxy.ts` sets a fresh nonce (`createNonce`, 16 bytes from WebCrypto) per page request and puts `buildContentSecurityPolicy` (`src/lib/csp.ts`) on both the request (Next.js reads the nonce from it and stamps its scripts) and the response; development adds `'unsafe-eval'` (React rebuilds server error stacks with `eval`). `/sw.js` (`serviceWorkerPath`) gets `Cache-Control: no-cache, no-store, must-revalidate` — verified on `next start` that it survives static file serving. The matcher skips `/api/`, `_next/static/`, `_next/image`, `/icons/`, `/favicon*` and link prefetches; matcher tests use `unstable_doesMiddlewareMatch` from `next/experimental/testing/server`. Style `'unsafe-inline'` stays (SECURITY.md §5).
 - **Ctx:** SECURITY.md §5. **Deps:** P0-07a
 
 #### [ ] P0-07c Auth pages
