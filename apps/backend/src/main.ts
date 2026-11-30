@@ -6,6 +6,7 @@ import { createJobRunner, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
 import { createAuthEventWriter } from './modules/auth/auth-event.ts';
 import { createChallengeRepository } from './modules/auth/challenge.repository.ts';
+import { createCredentialRepository } from './modules/auth/credential.repository.ts';
 import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
@@ -54,6 +55,7 @@ const app = buildApp({
             rpId: config.webauthnRpId,
             rpName: config.webauthnRpName,
             challenges: createChallengeRepository(database.db),
+            credentials: createCredentialRepository(database.db),
           }),
           authEvents: createAuthEventWriter(database.db),
           clock,

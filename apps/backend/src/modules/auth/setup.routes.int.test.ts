@@ -20,6 +20,7 @@ import {
 import { sessionCookieName } from '../../plugins/auth.ts';
 import { createAuthEventWriter } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
+import { createCredentialRepository } from './credential.repository.ts';
 import { hashRecoveryCode, normalizeRecoveryCode } from './recovery-codes.ts';
 import { createSessionRepository } from './session.repository.ts';
 import { createSessionService, hashSessionToken } from './session.service.ts';
@@ -45,6 +46,7 @@ const createApp = ({ withToken = true }: { readonly withToken?: boolean } = {}) 
             rpId: new URL(testAppOrigin).hostname,
             rpName: 'Dashboard',
             challenges: createChallengeRepository(db),
+            credentials: createCredentialRepository(db),
           }),
           authEvents: createAuthEventWriter(db),
           clock,
