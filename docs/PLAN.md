@@ -291,10 +291,11 @@ Split on 2026-11-30 (size rule) into a1–a3. "Deps: P0-07a" elsewhere means all
 - **Ctx:** ARCHITECTURE.md §7 (Service worker row). **Deps:** P0-08a, P0-07b
 
 ### P0-09 Jobs & integration foundation
-#### [ ] P0-09a pg-boss & job registry
+#### [x] P0-09a pg-boss & job registry
 - **Files:** `apps/backend/src/jobs/{boss.ts,registry.ts}`, tests
 - **Do:** pg-boss started in the worker role; typed job names + cron (UTC) registry; stopped on shutdown.
 - **Done:** integration test: a registered job is executed.
+- **Notes (done 2026-11-30):** `pg-boss` 12.40.0 (own pool of 3, schema `pgboss` created/migrated by pg-boss, LISTEN/NOTIFY off). `JobName` is the union of `jobNames` (ARCHITECTURE.md §4 table); a `JobDefinition` = `{ name, cronUtc?, queue?, handler }`, handler gets `{ jobId, data: unknown, signal }` and throws to fail. Queue defaults: 3 retries, exponential backoff from 30 s (`retryDelayMax` is rejected by pg-boss without backoff, so it is not exposed). `createJobRunner({ connectionString, definitions, log, stopTimeoutMs })` → `start/send/stop`; `start` creates/updates each queue, schedules crons with `tz: 'UTC'`, removes schedules no longer in the registry and logs every run (`job completed` / `job failed` with attempt and duration). `main.ts` starts it only for the `worker` role with `definitions: []` (modules add theirs from P0-09b); one `onClose` hook stops the runner (7 s grace) before the DB pool closes.
 - **Ctx:** ADR 0004, ARCHITECTURE.md §4 (job table). **Deps:** P0-04b
 
 #### [ ] P0-09b System tables, cleanup, heartbeat
