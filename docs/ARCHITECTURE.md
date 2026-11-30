@@ -226,6 +226,6 @@ Assumptions:
 | `@date-fns/tz` | core-domain | zone offsets from the runtime's `Intl` data for DST-safe zone math (ADR 0011) |
 | `next`, `react`, `react-dom` | web | UI framework (given) |
 | `@tanstack/react-query` | web | server-state caching, retries, focus refetch; portable to Expo |
-| `tailwindcss` (dev) | web | styling without a component library |
+| `tailwindcss`, `@tailwindcss/postcss` (dev) | web | styling without a component library; v4 is configured in CSS (`src/app/globals.css`) and runs as a PostCSS plugin in the Next.js build. Its native engine ships as prebuilt per-platform optional packages without install scripts |
 
 Deliberately **not** added: Telegram SDK, HTTP client libs (native `fetch`), chart library (hand-written SVG charts — bar/line/donut are small), i18n library, iCal library (RFC 5545 subset hand-written with tests), helmet (headers set in Caddy + small hook), Redis.

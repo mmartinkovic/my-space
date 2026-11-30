@@ -220,11 +220,28 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Done:** DESIGN.md contrast table verified; icon mark inside the maskable safe zone.
 - **Ctx:** —. **Deps:** —
 
-#### [ ] P0-07a App shell, i18n, data layer
-- **Files:** `apps/web/src/app/{layout.tsx,page.tsx}`, `apps/web/src/{i18n,lib,providers}/**`, Tailwind config
-- **Do:** Tailwind with the DESIGN.md tokens as CSS custom properties (light + dark) and the system font stack, mobile-first nav (Dashboard, Calendar, School, Inbox, Budget, F1, Tools, Settings — unimplemented items hidden, no dummy content), dark mode via `prefers-color-scheme`, locale from settings / `Accept-Language`, TanStack Query provider, API client instance.
+#### P0-07a App shell, i18n, data layer
+Split on 2026-11-30 (size rule) into a1–a3. "Deps: P0-07a" elsewhere means all three are merged.
+
+#### [x] P0-07a1 Tailwind, design tokens, base layout
+- **Files:** `apps/web/{package.json,postcss.config.js}`, `apps/web/src/app/{globals.css,layout.tsx,page.tsx}`, `apps/web/src/lib/app-name.ts`, ARCHITECTURE.md §11
+- **Do:** Tailwind v4 (CSS-first config in `globals.css`) with the DESIGN.md tokens as CSS custom properties (light + dark via `prefers-color-scheme`), mapped into the Tailwind theme together with the type, spacing and radius scales; system font stack; base styles (focus ring, reduced motion, `label` utility); home page shows the wordmark only (no dummy content).
+- **Done:** `pnpm build` green; the page renders with the tokens in light and dark mode.
+- **Notes (done 2026-11-30):** Tailwind 4.3.5. Raw tokens are `--bg`, `--surface`, … on `:root` (dark values under `prefers-color-scheme: dark`), mapped by `@theme inline` to the utilities `bg-bg`, `text-text`, `text-muted`, `bg-fill`, `text-on-fill`, `bg-soft`, `border-border`, …; Tailwind's default colours, fonts, sizes, weights, radii and tracking are cleared. Scales: `text-xs`…`text-2xl` = 11…28 px, `font-normal|semibold|title|bold` = 400/600/650/700, `rounded-sm|md|lg` = 6/12/16 px, `tracking-tight|label`, `label` utility; spacing keeps Tailwind's 4 px step and numbers use the built-in `tabular-nums`. `appName` (`My Space`) lives in `src/lib/app-name.ts`. `theme-color` meta tags stay in P0-08a.
+- **Ctx:** DESIGN.md §2–4, §6. **Deps:** P0-07x
+
+#### [ ] P0-07a2 Locale & data layer
+- **Files:** `apps/web/src/{i18n,lib,providers}/**`, `apps/web/src/app/layout.tsx`, `apps/web/next.config.ts` (dev `/api` rewrite, `transpilePackages`), `apps/web/{package.json,vitest.config.ts}`, ARCHITECTURE.md §10
+- **Do:** locale negotiated from `Accept-Language` (`sk` | `en`, default `sk`) and set on `<html lang>`; API client instance (`cookieAuth`, same origin); `unwrap` helper turning an `ApiResult` error into a thrown error for TanStack Query; `QueryClientProvider` (stale 60 s, refetch on focus); dev rewrite `/api/*` → backend.
+- **Done:** unit tests: locale negotiation (q-values, regions, unknown → `sk`), `unwrap` (data, each `ApiError` kind).
+- **Assumption:** the saved locale (`app_settings.locale`) wins over `Accept-Language` once a settings endpoint exists; until then only `Accept-Language` decides.
+- **Ctx:** ADR 0008, ARCHITECTURE.md §7 (Client row), §10. **Deps:** P0-07a1, P0-05a, P0-05d
+
+#### [ ] P0-07a3 Navigation
+- **Files:** `apps/web/src/features/shell/**`, `apps/web/src/app/layout.tsx`, `apps/web/{package.json,vitest.config.ts}`, ARCHITECTURE.md §11
+- **Do:** nav item registry (Dashboard, Calendar, School, Inbox, Budget, F1, Tools, Settings) with an `enabled` flag — all disabled until their feature ships, and the nav is not rendered while empty; mobile-first nav (bottom bar on phones, side rail on desktop), active item in `accent`; component-test tooling (`@testing-library/react`, `jsdom`).
 - **Done:** component test: nav renders only enabled items, in sk and en.
-- **Ctx:** ADR 0008, ARCHITECTURE.md §7 (Client row), DESIGN.md §2–4. **Deps:** P0-05a, P0-05d, P0-07x
+- **Ctx:** DESIGN.md §2–4. **Deps:** P0-07a2
 
 #### [ ] P0-07b CSP middleware & headers
 - **Files:** `apps/web/src/middleware.ts`, tests
