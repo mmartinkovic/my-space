@@ -77,7 +77,8 @@ apps/backend/src/
   modules/<module>/       # routes.ts, service.ts, repository.ts, jobs.ts
      auth, settings, notifications, push, telegram, brief, weather,
      sports (unified events, spoiler), football, f1, ical, deadlines, inbox, budget, tools, system
-  jobs/registry.ts        # pg-boss job names, cron schedules, handlers
+  jobs/registry.ts        # pg-boss job names, cron schedules (UTC), queue retry options
+  jobs/boss.ts            # pg-boss lifecycle (worker role only): queues, schedules, handlers
 ```
 Layering inside a module: `routes → service → repository/integration`. Business rules are called from `@projectu/core-domain`; services orchestrate I/O around them.
 
@@ -220,7 +221,7 @@ Assumptions:
 | `@fastify/cookie` | backend | session cookie parsing/setting |
 | `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal (in-memory store; used through `createRateLimit()` in one global hook, SECURITY.md §6) |
 | `drizzle-orm`, `drizzle-kit` (dev), `pg` | backend | query layer, migrations, driver (ADR 0003) |
-| `pg-boss` | backend | jobs (ADR 0004) |
+| `pg-boss` | backend | jobs (ADR 0004); 12.40.0. Its required peer `@opentelemetry/api` (tracing API only, a no-op without an SDK) is installed with it — accepted, no SDK is added |
 | `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005) |
 | `web-push` | backend | VAPID + payload encryption (ADR 0006) |
 | `@date-fns/tz` | core-domain | zone offsets from the runtime's `Intl` data for DST-safe zone math (ADR 0011) |

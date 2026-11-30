@@ -2,12 +2,15 @@ import { buildApp } from './app.ts';
 import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
+import { createJobRunner, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
 import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
+/** Leaves room within the shutdown limit for closing the HTTP server and the DB pool. */
+const jobStopTimeoutMs = 7_000;
 
 const result = loadConfig(process.env);
 if (!result.ok) {
@@ -34,7 +37,22 @@ const app = buildApp({
     clock: () => new Date(),
   }),
 });
-app.addHook('onClose', () => database.close());
+
+const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
+  ? createJobRunner({
+      connectionString: config.databaseUrl,
+      // Job definitions are added by the modules that own them (from P0-09b).
+      definitions: [],
+      log: app.log,
+      stopTimeoutMs: jobStopTimeoutMs,
+    })
+  : undefined;
+
+// One hook so the order is fixed: running jobs finish before the pool they use is closed.
+app.addHook('onClose', async () => {
+  await jobs?.stop();
+  await database.close();
+});
 
 const shutdown = createShutdownHandler({
   close: () => app.close(),
@@ -47,6 +65,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 // The HTTP server runs in every role: `/api/health/*` serves the container healthcheck.
-// Role-specific parts plug in here: API modules (from P0-06c) and the pg-boss worker (P0-09a).
+// Role-specific parts plug in here: API modules (from P0-06c) and the pg-boss worker above.
 app.log.info({ roles: config.backendRoles }, 'starting backend');
+await jobs?.start();
 await app.listen({ host: config.backendHost, port: config.backendPort });
