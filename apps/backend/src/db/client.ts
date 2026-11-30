@@ -23,3 +23,5 @@ export const createDatabase = ({ url, maxConnections, onPoolError }: DatabaseOpt
 
 export type DatabaseHandle = ReturnType<typeof createDatabase>;
 export type Database = DatabaseHandle['db'];
+/** The client inside `db.transaction(…)`, for writes that must join a caller's transaction. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];

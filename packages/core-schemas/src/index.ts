@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+export {
+  authenticatorTransports,
+  passkeyNicknameSchema,
+  registrationOptionsSchema,
+  registrationResponseSchema,
+  setupOptionsRequestSchema,
+  setupVerifyRequestSchema,
+  setupVerifyResponseSchema,
+} from './auth.ts';
+export type {
+  AuthenticatorTransport,
+  RegistrationOptions,
+  RegistrationResponse,
+  SetupOptionsRequest,
+  SetupVerifyRequest,
+  SetupVerifyResponse,
+} from './auth.ts';
 export { idSchema } from './common.ts';
 export type { Id } from './common.ts';
 export { errorResponseSchema, validationIssueSchema } from './errors.ts';

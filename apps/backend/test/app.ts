@@ -4,7 +4,7 @@ import { createTestSessions } from './sessions.ts';
 /** `APP_ORIGIN` of test apps; state-changing test requests send it as `Origin`. */
 export const testAppOrigin = 'https://app.example.test';
 
-/** The production app with test defaults: no logging, no proxy, no readiness checks. */
+/** The production app with test defaults: no logging, no proxy, no readiness checks, no setup. */
 export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
   buildApp({
     logger: false,
@@ -12,5 +12,6 @@ export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
     appOrigin: testAppOrigin,
     readinessChecks: [],
     sessions: createTestSessions().sessions,
+    setup: { setupToken: undefined },
     ...options,
   });

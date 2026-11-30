@@ -5,12 +5,14 @@ import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 
 const minuteMs = 60_000;
 
-/** The production app plus probe routes in every rate-limit group; requests are anonymous. */
+/**
+ * The production app plus probe routes in the rate-limit groups that have no route yet (setup is
+ * real); requests are anonymous.
+ */
 const createApp = () => {
   const app = buildTestApp();
   app.get('/api/probe', () => ({}));
   app.post('/api/auth/login/options', () => ({}));
-  app.post('/api/auth/setup/options', () => ({}));
   app.post('/api/auth/recovery', () => ({}));
   app.post('/api/telegram/webhook', () => ({}));
   app.get('/ical/:feed/:token', () => ({}));

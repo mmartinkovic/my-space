@@ -4,8 +4,12 @@ import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
 import { createJobRunner, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
+import { createAuthEventWriter } from './modules/auth/auth-event.ts';
+import { createChallengeRepository } from './modules/auth/challenge.repository.ts';
 import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
+import { createSetupRepository } from './modules/auth/setup.repository.ts';
+import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -27,6 +31,8 @@ const database = createDatabase({
   },
 });
 
+const clock = () => new Date();
+
 const app = buildApp({
   logger: createLoggerOptions(config),
   trustProxyCidrs: config.trustProxyCidrs,
@@ -34,8 +40,24 @@ const app = buildApp({
   readinessChecks: [databaseReadinessCheck(database.pool)],
   sessions: createSessionService({
     repository: createSessionRepository(database.db),
-    clock: () => new Date(),
+    clock,
   }),
+  // Setup is an API module: a worker-only process answers its routes with 404.
+  setup:
+    config.setupToken === undefined || !config.backendRoles.includes('api')
+      ? { setupToken: undefined }
+      : {
+          setupToken: config.setupToken,
+          repository: createSetupRepository(database.db),
+          webauthn: createWebAuthnService({
+            appOrigin: config.appOrigin,
+            rpId: config.webauthnRpId,
+            rpName: config.webauthnRpName,
+            challenges: createChallengeRepository(database.db),
+          }),
+          authEvents: createAuthEventWriter(database.db),
+          clock,
+        },
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
@@ -65,7 +87,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 // The HTTP server runs in every role: `/api/health/*` serves the container healthcheck.
-// Role-specific parts plug in here: API modules (from P0-06c) and the pg-boss worker above.
+// API modules are switched on by the `api` role (setup above), the pg-boss worker by `worker`.
 app.log.info({ roles: config.backendRoles }, 'starting backend');
 await jobs?.start();
 await app.listen({ host: config.backendHost, port: config.backendPort });
