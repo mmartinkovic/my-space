@@ -3,6 +3,8 @@ import { pluralSk } from './plural.ts';
 
 type Count = { count: number };
 
+type Max = { max: number };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -38,6 +40,35 @@ export const sk = {
       submit: 'Prihlásiť sa cez passkey',
       pending: 'Čakám na passkey…',
       recoveryLink: 'Nemáš prístup k passkey? Použi kód na obnovu',
+    },
+    setup: {
+      title: 'Nastavenie',
+      intro: 'Zadaj token na nastavenie zo servera a vytvor si prvý passkey.',
+      tokenLabel: 'Token na nastavenie',
+      tokenHint: 'SETUP_TOKEN zo súboru .env alebo token, ktorý vypísal príkaz auth:reset.',
+      nicknameLabel: 'Názov passkey',
+      nicknameHint: 'Napríklad iPhone alebo Notebook.',
+      submit: 'Vytvoriť passkey',
+      pending: 'Čakám na passkey…',
+      validation: {
+        tokenRequired: 'Zadaj token na nastavenie.',
+        nicknameRequired: 'Zadaj názov passkey.',
+        tooLong: ({ max }: Max) =>
+          `Najviac ${withNumber(max, pluralSk(max, { one: 'znak', few: 'znaky', many: 'znaku', other: 'znakov' }))}.`,
+      },
+    },
+    /** The batch of recovery codes, shown once after setup and after regeneration. */
+    recoveryCodes: {
+      title: 'Kódy na obnovu',
+      intro:
+        'Ulož si tieto kódy na bezpečné miesto. Každý funguje len raz a zobrazia sa iba teraz.',
+      copy: 'Kopírovať',
+      copied: 'Skopírované.',
+      copyFailed: 'Kopírovanie zlyhalo. Stiahni si kódy alebo si ich opíš.',
+      download: 'Stiahnuť (.txt)',
+      fileHeading: 'kódy na obnovu. Každý funguje len raz.',
+      confirm: 'Kódy mám uložené',
+      continue: 'Pokračovať',
     },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */

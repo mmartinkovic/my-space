@@ -28,6 +28,33 @@ export const en = {
       pending: 'Waiting for the passkey…',
       recoveryLink: 'No access to your passkey? Use a recovery code',
     },
+    setup: {
+      title: 'Setup',
+      intro: 'Enter the setup token from the server and create your first passkey.',
+      tokenLabel: 'Setup token',
+      tokenHint: 'SETUP_TOKEN from the .env file, or the token printed by auth:reset.',
+      nicknameLabel: 'Passkey name',
+      nicknameHint: 'For example iPhone or Laptop.',
+      submit: 'Create passkey',
+      pending: 'Waiting for the passkey…',
+      validation: {
+        tokenRequired: 'Enter the setup token.',
+        nicknameRequired: 'Enter a name for the passkey.',
+        tooLong: ({ max }) =>
+          `At most ${withNumber(max, pluralEn(max, { one: 'character', other: 'characters' }))}.`,
+      },
+    },
+    recoveryCodes: {
+      title: 'Recovery codes',
+      intro: 'Save these codes somewhere safe. Each one works once, and they are shown only now.',
+      copy: 'Copy',
+      copied: 'Copied.',
+      copyFailed: 'Copying failed. Download the codes or write them down.',
+      download: 'Download (.txt)',
+      fileHeading: 'recovery codes. Each one works once.',
+      confirm: 'I have saved the codes',
+      continue: 'Continue',
+    },
     errors: {
       ceremony: {
         unsupported: 'This browser or device does not support passkeys.',
