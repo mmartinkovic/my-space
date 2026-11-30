@@ -42,7 +42,7 @@ const unreachablePasskeys: PasskeyOptions = {
 };
 
 /**
- * The production app (with login, logout, step-up and passkey management) plus two protected
+ * The production app (with login, logout, step-up, sessions and passkeys) plus two protected
  * probe routes. `onRoute` is attached before any route exists, so it sees every route — the
  * plugins of `buildApp` load only at `ready()`.
  */
@@ -94,6 +94,8 @@ describe('route enumeration', () => {
         'POST /api/auth/passkeys/verify',
         'PATCH /api/auth/passkeys/:id',
         'DELETE /api/auth/passkeys/:id',
+        'GET /api/auth/sessions',
+        'DELETE /api/auth/sessions/:id',
       ]),
     );
     for (const route of protectedRoutes) {
