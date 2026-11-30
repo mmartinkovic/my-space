@@ -1,4 +1,8 @@
-import { errorResponseSchema, registrationOptionsSchema } from '@projectu/core-schemas';
+import {
+  errorResponseSchema,
+  recoveryCodesResponseSchema,
+  registrationOptionsSchema,
+} from '@projectu/core-schemas';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -468,5 +472,108 @@ describe('POST /api/auth/recovery/passkey/*', () => {
     expect(errorCodeOf(response)).toBe('passkey-already-registered');
     expect(await storedCredentialCount()).toBe(1);
     expect(await db.select().from(session)).toEqual([]);
+  });
+});
+
+/** A full session's cookie header; `steppedUp` opens its step-up window. */
+const fullSessionCookie = async ({ steppedUp }: { readonly steppedUp: boolean }) => {
+  const issued = await sessions.create({
+    scope: 'full',
+    clientKind: 'web',
+    userAgent: 'laptop',
+    ip: '127.0.0.1',
+  });
+  if (steppedUp) {
+    await sessions.elevate(issued.session.id);
+  }
+  return `${sessionCookieName}=${issued.token}`;
+};
+
+const regenerate = (cookie: string) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/auth/recovery-codes',
+    headers: { origin: testAppOrigin, 'user-agent': 'vitest-browser', cookie },
+  });
+
+const storedCodeHashes = async () =>
+  (await db.select({ codeHash: recoveryCode.codeHash }).from(recoveryCode)).map(({ codeHash }) =>
+    codeHash.toString('hex'),
+  );
+
+describe('POST /api/auth/recovery-codes', () => {
+  it('replaces the old batch with 10 new codes once the session is stepped up', async () => {
+    const cookie = await fullSessionCookie({ steppedUp: true });
+
+    const response = await regenerate(cookie);
+
+    expect(response.statusCode).toBe(200);
+    const { recoveryCodes: newCodes } = recoveryCodesResponseSchema.parse(response.json());
+    expect(new Set(newCodes).size).toBe(10);
+    expect(newCodes).not.toEqual(expect.arrayContaining([firstCode()]));
+    const expectedHashes = newCodes.map((code) => {
+      const normalized = normalizeRecoveryCode(code);
+      if (normalized === undefined) {
+        throw new Error(`not a recovery code: ${code}`);
+      }
+      return hashRecoveryCode(normalized).toString('hex');
+    });
+    expect((await storedCodeHashes()).sort()).toEqual(expectedHashes.sort());
+    expect(await auditTrail()).toEqual([{ kind: 'recovery_codes_regenerated', detail: null }]);
+    expect(sentAlerts).toEqual([{ kind: 'recovery_codes_regenerated', ip: '127.0.0.1', at: now }]);
+  });
+
+  it('invalidates the old codes and lets a new code sign in', async () => {
+    const response = await regenerate(await fullSessionCookie({ steppedUp: true }));
+    const [newCode] = recoveryCodesResponseSchema.parse(response.json()).recoveryCodes;
+
+    const oldCode = await recover({ code: firstCode() });
+    const fresh = await recover({ code: newCode ?? '' });
+
+    expect(oldCode.statusCode).toBe(400);
+    expect(errorCodeOf(oldCode)).toBe('invalid-recovery-code');
+    expect(fresh.statusCode).toBe(204);
+  });
+
+  it('also drops codes that were already used', async () => {
+    expect((await recover({ code: firstCode() })).statusCode).toBe(204);
+
+    const response = await regenerate(await fullSessionCookie({ steppedUp: true }));
+
+    expect(response.statusCode).toBe(200);
+    const rows = await db.select().from(recoveryCode);
+    expect(rows).toHaveLength(10);
+    expect(rows.every((row) => row.usedAt === null)).toBe(true);
+  });
+
+  it('requires step-up and keeps the old codes without it', async () => {
+    const before = await storedCodeHashes();
+
+    const response = await regenerate(await fullSessionCookie({ steppedUp: false }));
+
+    expect(response.statusCode).toBe(403);
+    expect(errorCodeOf(response)).toBe('step-up-required');
+    expect(await storedCodeHashes()).toEqual(before);
+    expect(await auditTrail()).toEqual([]);
+    expect(sentAlerts).toEqual([]);
+  });
+
+  it('refuses a recovery session', async () => {
+    const cookie = await recoveryCookie();
+
+    const response = await regenerate(cookie);
+
+    expect(response.statusCode).toBe(403);
+    expect(errorCodeOf(response)).toBe('recovery-session');
+  });
+
+  it('returns the new codes even when the security alert cannot be sent', async () => {
+    await app.close();
+    app = createApp(() => Promise.reject(new Error('telegram down')));
+
+    const response = await regenerate(await fullSessionCookie({ steppedUp: true }));
+
+    expect(response.statusCode).toBe(200);
+    expect(await auditTrail()).toEqual([{ kind: 'recovery_codes_regenerated', detail: null }]);
   });
 });
