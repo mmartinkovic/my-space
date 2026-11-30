@@ -3,6 +3,7 @@ import type { HTTPMethods, RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 import { createTestSessions } from '../../test/sessions.ts';
+import type { PasskeyOptions } from '../modules/auth/credentials.routes.ts';
 import type { LoginOptions } from '../modules/auth/login.routes.ts';
 import {
   fullSessionLifetimeMs,
@@ -26,12 +27,31 @@ const unreachableLogin: LoginOptions = {
   clock: () => new Date(),
 };
 
+/** Passkey management dependencies that are never called, for the same reason. */
+const unreachablePasskeys: PasskeyOptions = {
+  ...unreachableLogin,
+  credentials: {
+    findByCredentialId: notReached,
+    recordUse: notReached,
+    list: notReached,
+    userHandle: notReached,
+    add: notReached,
+    rename: notReached,
+    remove: notReached,
+  },
+};
+
 /**
- * The production app (with login, logout and step-up) plus two protected probe routes. `onRoute` is attached before any route
- * exists, so it sees every route — the plugins of `buildApp` load only at `ready()`.
+ * The production app (with login, logout, step-up and passkey management) plus two protected
+ * probe routes. `onRoute` is attached before any route exists, so it sees every route — the
+ * plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
-  const app = buildTestApp({ sessions: testSessions.sessions, login: unreachableLogin });
+  const app = buildTestApp({
+    sessions: testSessions.sessions,
+    login: unreachableLogin,
+    passkeys: unreachablePasskeys,
+  });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
   }
@@ -69,6 +89,11 @@ describe('route enumeration', () => {
         'POST /api/auth/logout/everywhere',
         'POST /api/auth/step-up/options',
         'POST /api/auth/step-up/verify',
+        'GET /api/auth/passkeys',
+        'POST /api/auth/passkeys/options',
+        'POST /api/auth/passkeys/verify',
+        'PATCH /api/auth/passkeys/:id',
+        'DELETE /api/auth/passkeys/:id',
       ]),
     );
     for (const route of protectedRoutes) {

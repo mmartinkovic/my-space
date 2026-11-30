@@ -47,7 +47,7 @@ const createInMemoryChallenges = (): ChallengeRepository => {
 /** Same contract as the PostgreSQL repository (covered by its integration test). */
 const createInMemoryCredentials = () => {
   let rows: CredentialRow[] = [];
-  const repository: CredentialRepository = {
+  const repository: Pick<CredentialRepository, 'findByCredentialId' | 'recordUse'> = {
     findByCredentialId: (credentialId) =>
       Promise.resolve(rows.find((row) => row.credentialId.equals(credentialId))),
     recordUse: ({ id, signCount, backedUp, now: usedAt }) => {

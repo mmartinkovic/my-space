@@ -36,12 +36,13 @@ const clock = () => new Date();
 
 const isApi = config.backendRoles.includes('api');
 const authEvents = createAuthEventWriter(database.db);
+const credentials = createCredentialRepository(database.db);
 const webauthn = createWebAuthnService({
   appOrigin: config.appOrigin,
   rpId: config.webauthnRpId,
   rpName: config.webauthnRpName,
   challenges: createChallengeRepository(database.db),
-  credentials: createCredentialRepository(database.db),
+  credentials,
 });
 
 const app = buildApp({
@@ -65,6 +66,7 @@ const app = buildApp({
           clock,
         },
   login: isApi ? { webauthn, authEvents, clock } : undefined,
+  passkeys: isApi ? { webauthn, credentials, authEvents, clock } : undefined,
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')

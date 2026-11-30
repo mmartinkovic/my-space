@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   authenticationResponseSchema,
   passkeyNicknameSchema,
+  passkeySchema,
   registrationResponseSchema,
   setupVerifyResponseSchema,
   stepUpResponseSchema,
@@ -92,6 +93,29 @@ describe('stepUpResponseSchema', () => {
 
   it.each(['2026-03-01T13:10:00+01:00', '2026-03-01', 'soon'])('rejects %j', (elevatedUntil) => {
     expect(stepUpResponseSchema.safeParse({ elevatedUntil }).success).toBe(false);
+  });
+});
+
+describe('passkeySchema', () => {
+  const passkey = {
+    id: '0192f3a4-5b6c-7d8e-9f01-23456789abcd',
+    nickname: 'iPhone',
+    deviceType: 'multiDevice',
+    backedUp: true,
+    createdAt: '2026-03-01T12:00:00.000Z',
+    lastUsedAt: null,
+  };
+
+  it('accepts a passkey that was never used', () => {
+    expect(passkeySchema.safeParse(passkey).success).toBe(true);
+  });
+
+  it.each([
+    ['an id that is not a UUID', { id: 'abc' }],
+    ['an unknown device type', { deviceType: 'phone' }],
+    ['a timestamp with an offset', { lastUsedAt: '2026-03-01T13:00:00+01:00' }],
+  ])('rejects %s', (_name, change) => {
+    expect(passkeySchema.safeParse({ ...passkey, ...change }).success).toBe(false);
   });
 });
 

@@ -182,7 +182,8 @@ export const createWebAuthnService = ({
   readonly rpId: string;
   readonly rpName: string;
   readonly challenges: ChallengeRepository;
-  readonly credentials: CredentialRepository;
+  /** Only the lookup and the counter update; managing passkeys is not the ceremony's business. */
+  readonly credentials: Pick<CredentialRepository, 'findByCredentialId' | 'recordUse'>;
 }): WebAuthnService => ({
   registrationOptions: async ({ userHandle, excludeCredentialIds, sessionId, now }) => {
     const challenge = await challenges.issue({ kind: 'registration', sessionId, now });
