@@ -201,6 +201,8 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 
 `core-api-client`: `createApiClient({ baseUrl, auth, fetch })` offers `get/post/patch/delete`, parses every body with the schema the caller passes (`z.undefined()` for 204) and returns `{ ok: true, data }` or `{ ok: false, error }` with `error.kind`: `network` (no response), `api` (the error body of §8 + status) or `invalid-response` (anything else, including proxy error pages). `auth` is `cookieAuth` or `bearerAuth(getToken)`; only a failing `getToken` rejects.
 
+Web data layer (`apps/web/src`): `lib/api-client.ts` exports the one `apiClient` (`baseUrl: ''`, `cookieAuth`, global `fetch`); `lib/unwrap.ts` turns an `ApiResult` promise into its data or throws `ApiRequestError` (carrying the `ApiError` as `error`), so query and mutation functions read `() => unwrap(apiClient.get(path, { schema }))`; `providers/query-provider.tsx` holds the `QueryClient` (stale 60 s, refetch on focus, §7) and wraps the root layout. The UI locale comes from `i18n/negotiate-locale.ts` (`Accept-Language`, highest-weighted supported language, regions ignored, default `sk`) and is set on `<html lang>`; reading the request header makes every page dynamically rendered. In development `next.config.ts` rewrites `/api/*` to the backend at `http://127.0.0.1:4000`; in production Caddy routes it.
+
 Assumptions:
 - Web and API share one origin (ADR 0010), so cookie auth sends `credentials: 'same-origin'`; a dev setup on two ports needs a proxy, not CORS.
 - Every non-GET request is sent as `application/json`, with `{}` when there is nothing to send (Fastify rejects an empty JSON body).

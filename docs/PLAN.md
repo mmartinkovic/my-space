@@ -306,11 +306,12 @@ Split on 2026-11-30 (size rule) into a1–a3. "Deps: P0-07a" elsewhere means all
 - **Notes (done 2026-11-30):** Tailwind 4.3.5. Raw tokens are `--bg`, `--surface`, … on `:root` (dark values under `prefers-color-scheme: dark`), mapped by `@theme inline` to the utilities `bg-bg`, `text-text`, `text-muted`, `bg-fill`, `text-on-fill`, `bg-soft`, `border-border`, …; Tailwind's default colours, fonts, sizes, weights, radii and tracking are cleared. Scales: `text-xs`…`text-2xl` = 11…28 px, `font-normal|semibold|title|bold` = 400/600/650/700, `rounded-sm|md|lg` = 6/12/16 px, `tracking-tight|label`, `label` utility; spacing keeps Tailwind's 4 px step and numbers use the built-in `tabular-nums`. `appName` (`My Space`) lives in `src/lib/app-name.ts`. `theme-color` meta tags stay in P0-08a.
 - **Ctx:** DESIGN.md §2–4, §6. **Deps:** P0-07x
 
-#### [ ] P0-07a2 Locale & data layer
+#### [x] P0-07a2 Locale & data layer
 - **Files:** `apps/web/src/{i18n,lib,providers}/**`, `apps/web/src/app/layout.tsx`, `apps/web/next.config.ts` (dev `/api` rewrite, `transpilePackages`), `apps/web/{package.json,vitest.config.ts}`, ARCHITECTURE.md §10
 - **Do:** locale negotiated from `Accept-Language` (`sk` | `en`, default `sk`) and set on `<html lang>`; API client instance (`cookieAuth`, same origin); `unwrap` helper turning an `ApiResult` error into a thrown error for TanStack Query; `QueryClientProvider` (stale 60 s, refetch on focus); dev rewrite `/api/*` → backend.
 - **Done:** unit tests: locale negotiation (q-values, regions, unknown → `sk`), `unwrap` (data, each `ApiError` kind).
 - **Assumption:** the saved locale (`app_settings.locale`) wins over `Accept-Language` once a settings endpoint exists; until then only `Accept-Language` decides.
+- **Notes (done 2026-11-30):** `@tanstack/react-query` 5.108.4. `negotiateLocale(header | null)` in `src/i18n/negotiate-locale.ts` (malformed or `q=0` entries ignored, ties keep header order, `*` matches nothing); `getRequestLocale()` in `src/i18n/request-locale.ts` reads the header via `next/headers`, so the root layout is async and pages render dynamically. `apiClient` in `src/lib/api-client.ts`; `unwrap(promise)` + `ApiRequestError` in `src/lib/unwrap.ts`; `QueryProvider` in `src/providers/query-provider.tsx`. The dev rewrite targets the fixed `http://127.0.0.1:4000` (the `.env.example` defaults), only when `NODE_ENV=development`. The web app gained a `test` script and depends on `core-api-client`, `core-schemas` and `core-domain` (`assertNever`), all in `transpilePackages`. `agentRules: false` stops `next dev` from writing `apps/web/AGENTS.md`.
 - **Ctx:** ADR 0008, ARCHITECTURE.md §7 (Client row), §10. **Deps:** P0-07a1, P0-05a, P0-05d
 
 #### [ ] P0-07a3 Navigation
