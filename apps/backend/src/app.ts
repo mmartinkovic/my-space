@@ -5,7 +5,9 @@ import {
 } from '@fastify/type-provider-zod';
 import Fastify from 'fastify';
 import type { LoggerOptions } from './logger.ts';
+import type { SessionService } from './modules/auth/session.service.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
+import { registerAuth } from './plugins/auth.ts';
 import { registerErrorHandling } from './plugins/error-handler.ts';
 
 export type BuildAppOptions = {
@@ -18,12 +20,19 @@ export type BuildAppOptions = {
   readonly trustProxyCidrs: readonly string[];
   /** Dependencies `/api/health/ready` verifies. */
   readonly readinessChecks: readonly ReadinessCheck[];
+  /** Resolves session cookies for the global auth hook. */
+  readonly sessions: SessionService;
 };
 
 const readinessCheckTimeoutMs = 2000;
 
 /** Composition root of the HTTP app; later tasks register their plugins and routes here. */
-export const buildApp = ({ logger, trustProxyCidrs, readinessChecks }: BuildAppOptions) => {
+export const buildApp = ({
+  logger,
+  trustProxyCidrs,
+  readinessChecks,
+  sessions,
+}: BuildAppOptions) => {
   const app = Fastify({
     logger,
     trustProxy: trustProxyCidrs.length > 0 ? [...trustProxyCidrs] : false,
@@ -31,6 +40,7 @@ export const buildApp = ({ logger, trustProxyCidrs, readinessChecks }: BuildAppO
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
+  registerAuth(app, { sessions });
   app.register(healthRoutes, {
     checks: readinessChecks,
     checkTimeoutMs: readinessCheckTimeoutMs,

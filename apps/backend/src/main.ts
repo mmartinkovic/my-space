@@ -3,6 +3,8 @@ import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
 import { createLoggerOptions } from './logger.ts';
+import { createSessionRepository } from './modules/auth/session.repository.ts';
+import { createSessionService } from './modules/auth/session.service.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -26,6 +28,10 @@ const app = buildApp({
   logger: createLoggerOptions(config),
   trustProxyCidrs: config.trustProxyCidrs,
   readinessChecks: [databaseReadinessCheck(database.pool)],
+  sessions: createSessionService({
+    repository: createSessionRepository(database.db),
+    clock: () => new Date(),
+  }),
 });
 app.addHook('onClose', () => database.close());
 
@@ -40,6 +46,6 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 }
 
 // The HTTP server runs in every role: `/api/health/*` serves the container healthcheck.
-// Role-specific parts plug in here: API modules (from P0-06a) and the pg-boss worker (P0-09a).
+// Role-specific parts plug in here: API modules (from P0-06c) and the pg-boss worker (P0-09a).
 app.log.info({ roles: config.backendRoles }, 'starting backend');
 await app.listen({ host: config.backendHost, port: config.backendPort });
