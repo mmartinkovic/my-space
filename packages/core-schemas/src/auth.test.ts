@@ -4,6 +4,7 @@ import {
   passkeyNicknameSchema,
   registrationResponseSchema,
   setupVerifyResponseSchema,
+  stepUpResponseSchema,
 } from './auth.ts';
 
 const registrationResponse = (transports: readonly string[]) => ({
@@ -79,6 +80,18 @@ describe('authenticationResponseSchema', () => {
     ['a credential type other than public-key', { type: 'password' }],
   ])('rejects %s', (_name, change) => {
     expect(authenticationResponseSchema.safeParse({ ...assertion, ...change }).success).toBe(false);
+  });
+});
+
+describe('stepUpResponseSchema', () => {
+  it('accepts a UTC ISO 8601 timestamp', () => {
+    expect(
+      stepUpResponseSchema.safeParse({ elevatedUntil: '2026-03-01T12:10:00.000Z' }).success,
+    ).toBe(true);
+  });
+
+  it.each(['2026-03-01T13:10:00+01:00', '2026-03-01', 'soon'])('rejects %j', (elevatedUntil) => {
+    expect(stepUpResponseSchema.safeParse({ elevatedUntil }).success).toBe(false);
   });
 });
 

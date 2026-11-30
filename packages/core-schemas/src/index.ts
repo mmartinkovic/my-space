@@ -11,6 +11,8 @@ export {
   setupOptionsRequestSchema,
   setupVerifyRequestSchema,
   setupVerifyResponseSchema,
+  stepUpResponseSchema,
+  stepUpVerifyRequestSchema,
 } from './auth.ts';
 export type {
   AuthenticationOptions,
@@ -22,6 +24,8 @@ export type {
   SetupOptionsRequest,
   SetupVerifyRequest,
   SetupVerifyResponse,
+  StepUpResponse,
+  StepUpVerifyRequest,
 } from './auth.ts';
 export { idSchema } from './common.ts';
 export type { Id } from './common.ts';

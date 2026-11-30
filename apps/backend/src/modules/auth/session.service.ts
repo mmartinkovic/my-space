@@ -13,6 +13,8 @@ export const fullSessionLifetimeMs = 30 * dayMs;
 export const recoverySessionLifetimeMs = 15 * minuteMs;
 /** A full session is extended at most once per this interval, so requests rarely write. */
 export const sessionRenewalIntervalMs = 60 * minuteMs;
+/** How long a step-up keeps sensitive actions unlocked (SECURITY.md §3 (3)). */
+export const stepUpLifetimeMs = 10 * minuteMs;
 
 const lifetimeMs = (scope: SessionScope): number =>
   scope === 'full' ? fullSessionLifetimeMs : recoverySessionLifetimeMs;
@@ -47,6 +49,8 @@ export type SessionService = {
   }) => Promise<IssuedSession>;
   /** Resolves a client token to its live session; `undefined` for unknown, expired or malformed tokens. */
   readonly authenticate: (token: string) => Promise<AuthenticatedSession | undefined>;
+  /** Opens the session's step-up window for `stepUpLifetimeMs` from now; returns its end. */
+  readonly elevate: (sessionId: string) => Promise<Date>;
   /** Deletes the session a client token belongs to; unknown or malformed tokens are ignored. */
   readonly revokeByToken: (token: string) => Promise<void>;
   readonly revoke: (sessionId: string) => Promise<void>;
@@ -101,6 +105,12 @@ export const createSessionService = ({
     const expiresAt = new Date(now.getTime() + fullSessionLifetimeMs);
     await repository.extend({ id: session.id, lastSeenAt: now, expiresAt });
     return { session: { ...session, lastSeenAt: now, expiresAt }, renewed: true };
+  },
+
+  elevate: async (sessionId) => {
+    const elevatedUntil = new Date(clock().getTime() + stepUpLifetimeMs);
+    await repository.elevate({ id: sessionId, elevatedUntil });
+    return elevatedUntil;
   },
 
   revokeByToken: async (token) => {

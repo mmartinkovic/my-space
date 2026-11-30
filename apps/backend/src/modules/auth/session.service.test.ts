@@ -6,6 +6,7 @@ import {
   hashSessionToken,
   recoverySessionLifetimeMs,
   sessionRenewalIntervalMs,
+  stepUpLifetimeMs,
 } from './session.service.ts';
 
 const start = new Date('2026-03-01T12:00:00Z');
@@ -132,6 +133,22 @@ describe('createSessionService.authenticate', () => {
     expect(await service.authenticate(token)).toEqual({ session, renewed: false });
     advance(1);
     expect(await service.authenticate(token)).toBeUndefined();
+  });
+});
+
+describe('createSessionService.elevate', () => {
+  it('opens the step-up window of one session for 10 minutes from now', async () => {
+    const { service, repository, advance } = setup();
+    const elevated = await createFull(service);
+    const other = await createFull(service);
+    advance(5000);
+
+    const elevatedUntil = await service.elevate(elevated.session.id);
+
+    expect(elevatedUntil).toEqual(new Date(start.getTime() + 5000 + stepUpLifetimeMs));
+    expect(stepUpLifetimeMs).toBe(10 * 60_000);
+    expect(repository.rows.get(elevated.session.id)?.elevatedUntil).toEqual(elevatedUntil);
+    expect(repository.rows.get(other.session.id)?.elevatedUntil).toBeNull();
   });
 });
 

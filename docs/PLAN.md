@@ -224,11 +224,27 @@ Split (2026-11-30) by the size rule into d1–d2.
 - **Notes (done 2026-11-30):** routes: `POST /api/auth/login/options` (no body) → `authenticationOptionsSchema`; `POST /api/auth/login/verify` `{ response }` → 204 + session cookie; `POST /api/auth/logout` and `POST /api/auth/logout/everywhere` → 204 + cleared cookie. core-schemas: `authenticationOptionsSchema`, `authenticationResponseSchema`, `loginVerifyRequestSchema`. `SessionService` gained `revokeByToken`, `revoke(sessionId)` and `revokeAll()` (P0-06e reuses `revoke` for the sessions list). `buildApp` takes `login: LoginOptions | undefined` (`{ webauthn, authEvents, clock }`; `undefined` = no login/logout routes, the default of `buildTestApp`); `main.ts` builds one WebAuthn service for setup and login. Besides the listed files: `plugins/auth.ts` exports the cookie helpers (`readSessionToken`, `writeSessionCookie`, `clearSessionCookie`) and `setup.routes.ts` uses them; `test/{app,sessions}.ts` follow the new option and repository methods; the route-enumeration test (`plugins/auth.test.ts`) registers login/logout. Audit: `login_succeeded` (nickname), `login_failed` (error code), `session_revoked` (`logout` / `logout everywhere: N sessions`). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (2, 6), §4. **Deps:** P0-06d1
 
-#### [ ] P0-06e Step-up, passkey management, sessions list
-- **Files:** `apps/backend/src/modules/auth/{step-up.routes.ts,credentials.routes.ts,sessions.routes.ts}`, tests
-- **Do:** step-up assertion → `elevated_until` = now + 10 min; list/add/rename/delete passkeys (step-up required, last one undeletable); list/revoke sessions.
-- **Done:** tests: sensitive action without step-up → 403; deleting the last passkey → 409.
+#### P0-06e Step-up, passkey management, sessions list
+Split (2026-11-30) by the size rule into e1–e3. Decisions (owner, 2026-11-30): step-up guards adding and deleting a passkey and revoking another session; listing and renaming passkeys and listing sessions need only a full session; revoking the current session works like logout (no step-up).
+
+##### [x] P0-06e1 Step-up
+- **Files:** `packages/core-schemas/src/auth.ts` (+ index export), `apps/backend/src/modules/auth/{step-up.ts,step-up.routes.ts,session.service.ts,session.repository.ts}`, `apps/backend/src/app.ts`, `apps/backend/test/sessions.ts`, tests
+- **Do:** `POST /api/auth/step-up/options` (authentication challenge bound to the request's session) and `POST /api/auth/step-up/verify` (the challenge must belong to this session, else 400 `challenge-expired`) → `elevated_until = now + 10 min`, answer `{ elevatedUntil }`; guard `assertSteppedUp` → 403 `step-up-required` when `elevated_until` is missing or past.
+- **Done:** integration tests: step-up sets `elevated_until`; a login challenge or another session's challenge is rejected; a probe route behind the guard answers 403 without step-up, 200 within the 10 minutes, 403 after them.
+- **Notes (done 2026-11-30):** the step-up routes are registered together with login/logout (`login` option of `buildApp`, no new dependency; `main.ts` unchanged). Sensitive routes of e2/e3 call `assertSteppedUp({ session: sessionOf(request), now: clock() })` from `modules/auth/step-up.ts`. `SessionService.elevate(sessionId)` (+ repository `elevate`) writes `elevated_until` and returns it; `stepUpLifetimeMs` lives in `session.service.ts`. core-schemas: `stepUpVerifyRequestSchema`, `stepUpResponseSchema` — the first timestamp in an API response: ISO 8601 UTC string (`z.iso.datetime()`, handler returns `date.toISOString()`); e2/e3 follow this for `createdAt` / `lastUsedAt` / `lastSeenAt`. Besides the listed files: `login.routes.ts` (doc comment) and the route-enumeration test (`plugins/auth.test.ts`), which now expects both step-up routes. Step-up is logged, not written to `auth_event` (no enum kind). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (3), features/auth.md. **Deps:** P0-06d
+
+##### [ ] P0-06e2 Passkey management
+- **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/{credentials.routes.ts,credential.repository.ts}`, `apps/backend/src/{app.ts,main.ts}`, tests
+- **Do:** `GET /api/auth/passkeys` (list); `POST /api/auth/passkeys/{options,verify}` (add; step-up; challenge bound to the session; registered passkeys in `excludeCredentials`); `PATCH /api/auth/passkeys/:id` (rename); `DELETE /api/auth/passkeys/:id` (step-up; the last one → 409 `last-passkey`, checked in a transaction that locks `app_settings`); `auth_event` `passkey_added` / `passkey_removed`.
+- **Done:** integration tests: add/delete without step-up → 403; deleting the last passkey → 409; add, rename and delete work with step-up; unknown id → 404.
+- **Ctx:** SECURITY.md §3 (3), features/auth.md, DATA-MODEL.md `webauthn_credential`. **Deps:** P0-06e1
+
+##### [ ] P0-06e3 Sessions list
+- **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/{sessions.routes.ts,session.service.ts,session.repository.ts}`, `apps/backend/src/app.ts`, `apps/backend/test/sessions.ts`, tests
+- **Do:** `GET /api/auth/sessions` (active sessions, the current one marked); `DELETE /api/auth/sessions/:id` — another session needs step-up, the current one works like logout (204 + cleared cookie, no step-up); `auth_event` `session_revoked`.
+- **Done:** integration tests: the list marks the current session; revoking another session without step-up → 403, with step-up → 204; revoking the current session clears the cookie; unknown id → 404.
+- **Ctx:** SECURITY.md §3 (3, 6), features/auth.md. **Deps:** P0-06e1
 
 #### [ ] P0-06f Recovery codes flow
 - **Files:** `apps/backend/src/modules/auth/recovery.routes.ts`, tests
