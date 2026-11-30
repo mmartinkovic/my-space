@@ -224,7 +224,7 @@ Assumptions:
 | `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal (in-memory store; used through `createRateLimit()` in one global hook, SECURITY.md §6) |
 | `drizzle-orm`, `drizzle-kit` (dev), `pg` | backend | query layer, migrations, driver (ADR 0003) |
 | `pg-boss` | backend | jobs (ADR 0004); 12.40.0. Its required peer `@opentelemetry/api` (tracing API only, a no-op without an SDK) is installed with it — accepted, no SDK is added |
-| `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005); server 14.1.0 |
+| `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005); server 14.1.0, browser 14.0.0 (its latest release — the two are released separately; it has no dependencies of its own) |
 | `web-push` | backend | VAPID + payload encryption (ADR 0006) |
 | `@date-fns/tz` | core-domain | zone offsets from the runtime's `Intl` data for DST-safe zone math (ADR 0011) |
 | `next`, `react`, `react-dom` | web | UI framework (given) |

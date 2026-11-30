@@ -32,6 +32,32 @@ export const sk = {
         pluralSk(count, { one: 'minúta', few: 'minúty', many: 'minúty', other: 'minút' }),
       ),
   },
+  auth: {
+    errors: {
+      /** Failures of the browser's passkey prompt, by reason. */
+      ceremony: {
+        unsupported: 'Tento prehliadač alebo zariadenie nepodporuje passkey.',
+        cancelled: 'Overenie passkey bolo zrušené alebo mu vypršal čas. Skús to znova.',
+        'already-registered': 'Tento passkey je už zaregistrovaný. Vyber iné zariadenie.',
+        failed: 'Passkey sa nepodarilo použiť. Skús to znova.',
+      },
+      /** API error codes of the auth routes. */
+      api: {
+        'challenge-expired': 'Platnosť požiadavky vypršala. Skús to znova.',
+        'passkey-verification-failed': 'Passkey sa nepodarilo overiť. Skús to znova.',
+        'unknown-passkey': 'Tento passkey tu nie je zaregistrovaný.',
+        'invalid-setup-token': 'Token na nastavenie je neplatný alebo mu vypršala platnosť.',
+        'setup-unavailable': 'Nastavenie nie je dostupné. Ak už máš passkey, prihlás sa.',
+        'invalid-recovery-code': 'Kód na obnovu je neplatný alebo už bol použitý.',
+        'passkey-already-registered': 'Tento passkey je už zaregistrovaný.',
+        'rate-limited': 'Príliš veľa pokusov. Chvíľu počkaj a skús to znova.',
+        unauthorized: 'Platnosť prihlásenia vypršala. Začni odznova.',
+        validation: 'Zadané údaje nie sú platné.',
+      },
+      network: 'Server je nedostupný. Skontroluj pripojenie a skús to znova.',
+      unexpected: 'Niečo sa pokazilo. Skús to znova.',
+    },
+  },
 };
 
 export type Dictionary = typeof sk;
