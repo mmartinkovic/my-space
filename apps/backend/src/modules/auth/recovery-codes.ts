@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../../db/client.ts';
 import { recoveryCode } from '../../db/schema/index.ts';
@@ -74,11 +75,26 @@ export const replaceRecoveryCodes = async (
 export type RecoveryCodeRepository = {
   /** Deletes every stored code and inserts the given hashes as one new batch, atomically. */
   readonly replaceAll: (codeHashes: readonly Buffer[]) => Promise<void>;
+  /**
+   * Marks the unused code with this hash as used at `now`; `false` when no unused code has it
+   * (unknown, already used or replaced). One conditional `UPDATE`, so of two concurrent uses of
+   * the same code only one succeeds.
+   */
+  readonly consume: (input: { readonly codeHash: Buffer; readonly now: Date }) => Promise<boolean>;
 };
 
 export const createRecoveryCodeRepository = (db: Database): RecoveryCodeRepository => ({
   replaceAll: async (codeHashes) => {
     await db.transaction((transaction) => replaceRecoveryCodes(transaction, codeHashes));
+  },
+
+  consume: async ({ codeHash, now }) => {
+    const used = await db
+      .update(recoveryCode)
+      .set({ usedAt: now })
+      .where(and(eq(recoveryCode.codeHash, codeHash), isNull(recoveryCode.usedAt)))
+      .returning({ id: recoveryCode.id });
+    return used.length > 0;
   },
 });
 
@@ -102,7 +118,7 @@ export const generateRecoveryCodes = (): RecoveryCodeBatch => {
  * display form. The plaintext exists only in this return value.
  */
 export const issueRecoveryCodes = async (
-  repository: RecoveryCodeRepository,
+  repository: Pick<RecoveryCodeRepository, 'replaceAll'>,
 ): Promise<readonly string[]> => {
   const { displayCodes, codeHashes } = generateRecoveryCodes();
   await repository.replaceAll(codeHashes);

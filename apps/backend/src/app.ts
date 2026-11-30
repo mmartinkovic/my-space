@@ -8,6 +8,7 @@ import type { LoggerOptions } from './logger.ts';
 import { credentialsRoutes, type PasskeyOptions } from './modules/auth/credentials.routes.ts';
 import { loginRoutes, type LoginOptions } from './modules/auth/login.routes.ts';
 import { logoutRoutes } from './modules/auth/logout.routes.ts';
+import { recoveryRoutes, type RecoveryOptions } from './modules/auth/recovery.routes.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
 import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
@@ -41,6 +42,8 @@ export type BuildAppOptions = {
   readonly login: LoginOptions | undefined;
   /** Passkey management; `undefined` leaves it unregistered (no `api` role). */
   readonly passkeys: PasskeyOptions | undefined;
+  /** Recovery with a one-time code; `undefined` leaves it unregistered (no `api` role). */
+  readonly recovery: RecoveryOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -55,6 +58,7 @@ export const buildApp = ({
   setup,
   login,
   passkeys,
+  recovery,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -80,6 +84,9 @@ export const buildApp = ({
   }
   if (passkeys !== undefined) {
     app.register(credentialsRoutes, passkeys);
+  }
+  if (recovery !== undefined) {
+    app.register(recoveryRoutes, { ...recovery, sessions });
   }
   return app;
 };

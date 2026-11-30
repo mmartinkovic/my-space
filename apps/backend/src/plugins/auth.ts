@@ -2,7 +2,11 @@ import { fastifyCookie, type CookieSerializeOptions } from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError } from '../errors.ts';
 import type { SessionRow } from '../modules/auth/session.repository.ts';
-import { fullSessionLifetimeMs, type SessionService } from '../modules/auth/session.service.ts';
+import {
+  fullSessionLifetimeMs,
+  recoverySessionLifetimeMs,
+  type SessionService,
+} from '../modules/auth/session.service.ts';
 
 export const sessionCookieName = '__Host-session';
 
@@ -52,15 +56,27 @@ export const readSessionToken = (request: FastifyRequest): string | undefined =>
   return header === undefined ? undefined : request.server.parseCookie(header)[sessionCookieName];
 };
 
-/** Sets the session cookie for a full session (30-day `Max-Age`, refreshed by sliding expiry). */
-export const writeSessionCookie = (reply: FastifyReply, token: string): void => {
+const setSessionCookie = (
+  reply: FastifyReply,
+  { token, lifetimeMs }: { readonly token: string; readonly lifetimeMs: number },
+): void => {
   reply.header(
     'set-cookie',
     reply.server.serializeCookie(sessionCookieName, token, {
       ...sessionCookieOptions,
-      maxAge: fullSessionLifetimeMs / 1000,
+      maxAge: lifetimeMs / 1000,
     }),
   );
+};
+
+/** Sets the session cookie for a full session (30-day `Max-Age`, refreshed by sliding expiry). */
+export const writeSessionCookie = (reply: FastifyReply, token: string): void => {
+  setSessionCookie(reply, { token, lifetimeMs: fullSessionLifetimeMs });
+};
+
+/** Sets the session cookie for a recovery session; it lives exactly as long as the session. */
+export const writeRecoverySessionCookie = (reply: FastifyReply, token: string): void => {
+  setSessionCookie(reply, { token, lifetimeMs: recoverySessionLifetimeMs });
 };
 
 /** Tells the browser to drop the session cookie (logout). */

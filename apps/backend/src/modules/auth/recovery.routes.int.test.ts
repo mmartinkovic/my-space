@@ -1,0 +1,269 @@
+import { errorResponseSchema } from '@projectu/core-schemas';
+import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildTestApp, testAppOrigin } from '../../../test/app.ts';
+import { createTestDatabase } from '../../../test/db.ts';
+import { authEvent, recoveryCode, session } from '../../db/schema/index.ts';
+import { sessionCookieName } from '../../plugins/auth.ts';
+import { createAuthEventWriter } from './auth-event.ts';
+import { createChallengeRepository } from './challenge.repository.ts';
+import { createCredentialRepository } from './credential.repository.ts';
+import {
+  createRecoveryCodeRepository,
+  hashRecoveryCode,
+  issueRecoveryCodes,
+  normalizeRecoveryCode,
+} from './recovery-codes.ts';
+import type { SecurityAlert, SecurityAlertSender } from './security-alert.ts';
+import { createSessionRepository } from './session.repository.ts';
+import {
+  createSessionService,
+  hashSessionToken,
+  recoverySessionLifetimeMs,
+} from './session.service.ts';
+import { createWebAuthnService } from './webauthn.service.ts';
+
+const database = await createTestDatabase();
+const { db } = database;
+
+const now = new Date('2026-03-01T12:00:00Z');
+const clock = () => now;
+
+const recoveryCodes = createRecoveryCodeRepository(db);
+const sessions = createSessionService({ repository: createSessionRepository(db), clock });
+const authEvents = createAuthEventWriter(db);
+
+let sentAlerts: SecurityAlert[] = [];
+const recordAlert: SecurityAlertSender = (alert) => {
+  sentAlerts.push(alert);
+  return Promise.resolve();
+};
+
+/** With login routes too, so the recovery session can be tried on real protected routes. */
+const createApp = (securityAlerts: SecurityAlertSender = recordAlert) =>
+  buildTestApp({
+    sessions,
+    login: {
+      webauthn: createWebAuthnService({
+        appOrigin: testAppOrigin,
+        rpId: new URL(testAppOrigin).hostname,
+        rpName: 'Dashboard',
+        challenges: createChallengeRepository(db),
+        credentials: createCredentialRepository(db),
+      }),
+      authEvents,
+      clock,
+    },
+    recovery: { recoveryCodes, authEvents, securityAlerts, clock },
+  });
+
+let app = createApp();
+let codes: readonly string[] = [];
+
+beforeEach(async () => {
+  await db.delete(session);
+  await db.delete(authEvent);
+  sentAlerts = [];
+  codes = await issueRecoveryCodes(recoveryCodes);
+  app = createApp();
+});
+
+afterEach(async () => {
+  await app.close();
+});
+
+afterAll(async () => {
+  await database.drop();
+});
+
+const firstCode = (): string => {
+  const [code] = codes;
+  if (code === undefined) {
+    throw new Error('no recovery codes issued');
+  }
+  return code;
+};
+
+const recover = ({ code, cookie }: { readonly code: string; readonly cookie?: string }) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/auth/recovery',
+    headers: {
+      origin: testAppOrigin,
+      'user-agent': 'vitest-browser',
+      ...(cookie === undefined ? {} : { cookie }),
+    },
+    payload: { code },
+  });
+
+const sessionCookieOf = (response: LightMyRequestResponse) =>
+  response.cookies.find((entry) => entry.name === sessionCookieName);
+
+const errorCodeOf = (response: LightMyRequestResponse) =>
+  errorResponseSchema.parse(response.json()).error.code;
+
+const auditTrail = async () =>
+  (await db.select().from(authEvent)).map(({ kind, detail }) => ({ kind, detail }));
+
+const usedAtOf = async (code: string) => {
+  const normalized = normalizeRecoveryCode(code);
+  if (normalized === undefined) {
+    throw new Error(`not a recovery code: ${code}`);
+  }
+  const [row] = await db
+    .select({ usedAt: recoveryCode.usedAt })
+    .from(recoveryCode)
+    .where(eq(recoveryCode.codeHash, hashRecoveryCode(normalized)));
+  return row?.usedAt;
+};
+
+/** Signs in with a code and returns the recovery session's cookie header. */
+const recoveryCookie = async (): Promise<string> => {
+  const response = await recover({ code: firstCode() });
+  expect(response.statusCode).toBe(204);
+  const cookie = sessionCookieOf(response);
+  if (cookie === undefined) {
+    throw new Error('recovery set no session cookie');
+  }
+  return `${sessionCookieName}=${cookie.value}`;
+};
+
+describe('POST /api/auth/recovery', () => {
+  it('opens a 15-minute recovery session with a code typed in lower case with spaces', async () => {
+    const typed = firstCode().toLowerCase().replaceAll('-', ' ');
+
+    const response = await recover({ code: ` ${typed} ` });
+
+    expect(response.statusCode).toBe(204);
+    const cookie = sessionCookieOf(response);
+    expect(cookie).toMatchObject({
+      maxAge: recoverySessionLifetimeMs / 1000,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      path: '/',
+    });
+    const rows = await db.select().from(session);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      scope: 'recovery',
+      tokenHash: hashSessionToken(cookie?.value ?? ''),
+      expiresAt: new Date(now.getTime() + recoverySessionLifetimeMs),
+      userAgent: 'vitest-browser',
+    });
+    expect(await usedAtOf(firstCode())).toEqual(now);
+    expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
+    expect(sentAlerts).toEqual([{ kind: 'recovery_code_used', ip: '127.0.0.1', at: now }]);
+  });
+
+  it('accepts each code only once', async () => {
+    expect((await recover({ code: firstCode() })).statusCode).toBe(204);
+
+    const reuse = await recover({ code: firstCode() });
+
+    expect(reuse.statusCode).toBe(400);
+    expect(errorCodeOf(reuse)).toBe('invalid-recovery-code');
+    expect(sessionCookieOf(reuse)).toBeUndefined();
+    expect(await db.select().from(session)).toHaveLength(1);
+    expect(sentAlerts).toHaveLength(1);
+  });
+
+  it('lets only one of two concurrent uses of the same code through', async () => {
+    const responses = await Promise.all([
+      recover({ code: firstCode() }),
+      recover({ code: firstCode() }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([204, 400]);
+    expect(await db.select().from(session)).toHaveLength(1);
+  });
+
+  it('leaves the other codes usable', async () => {
+    expect((await recover({ code: firstCode() })).statusCode).toBe(204);
+
+    expect((await recover({ code: codes[1] ?? '' })).statusCode).toBe(204);
+  });
+
+  it.each([
+    ['an unknown well-formed code', 'AAAA-BBBB-CCCC-DDDD'],
+    ['a code that is too short', 'ABCD-EFGH'],
+    ['characters outside base32', 'ABCD-EFGH-IJKL-MN01'],
+    ['an empty string', ''],
+  ])('rejects %s and records the failure', async (_case, code) => {
+    const response = await recover({ code });
+
+    expect(response.statusCode).toBe(400);
+    expect(errorCodeOf(response)).toBe('invalid-recovery-code');
+    expect(sessionCookieOf(response)).toBeUndefined();
+    expect(await db.select().from(session)).toEqual([]);
+    expect(await auditTrail()).toEqual([{ kind: 'login_failed', detail: 'invalid-recovery-code' }]);
+    expect(sentAlerts).toEqual([]);
+  });
+
+  it('rejects a body without a code as a validation error', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/recovery',
+      headers: { origin: testAppOrigin },
+      payload: {},
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(errorCodeOf(response)).toBe('validation');
+  });
+
+  it('keeps the recovery session away from other routes', async () => {
+    const cookie = await recoveryCookie();
+
+    for (const [method, url] of [
+      ['GET', '/api/auth/sessions'],
+      ['POST', '/api/auth/logout'],
+      ['POST', '/api/auth/step-up/options'],
+    ] as const) {
+      const response = await app.inject({
+        method,
+        url,
+        headers: { origin: testAppOrigin, cookie },
+      });
+      expect(response.statusCode, `${method} ${url}`).toBe(403);
+      expect(errorCodeOf(response)).toBe('recovery-session');
+    }
+  });
+
+  it('replaces the session of the request and keeps the other sessions', async () => {
+    const current = await sessions.create({
+      scope: 'full',
+      clientKind: 'web',
+      userAgent: 'laptop',
+      ip: '127.0.0.1',
+    });
+    const other = await sessions.create({
+      scope: 'full',
+      clientKind: 'web',
+      userAgent: 'phone',
+      ip: '127.0.0.1',
+    });
+
+    const response = await recover({
+      code: firstCode(),
+      cookie: `${sessionCookieName}=${current.token}`,
+    });
+
+    expect(response.statusCode).toBe(204);
+    const remaining = await db.select().from(session);
+    expect(remaining.map((row) => row.id)).not.toContain(current.session.id);
+    expect(remaining.map((row) => row.id)).toContain(other.session.id);
+    expect(remaining.map((row) => row.scope).sort()).toEqual(['full', 'recovery']);
+  });
+
+  it('opens the session even when the security alert cannot be sent', async () => {
+    await app.close();
+    app = createApp(() => Promise.reject(new Error('telegram down')));
+
+    const response = await recover({ code: firstCode() });
+
+    expect(response.statusCode).toBe(204);
+    expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
+  });
+});

@@ -10,7 +10,7 @@ import {
 
 const createCapturingRepository = () => {
   const batches: (readonly Buffer[])[] = [];
-  const repository: RecoveryCodeRepository = {
+  const repository: Pick<RecoveryCodeRepository, 'replaceAll'> = {
     replaceAll: (codeHashes) => {
       batches.push(codeHashes);
       return Promise.resolve();
