@@ -1,8 +1,7 @@
 import { readinessResponseSchema } from '@projectu/core-schemas';
 import { afterAll, describe, expect, it } from 'vitest';
+import { buildTestApp } from '../../test/app.ts';
 import { createTestDatabase } from '../../test/db.ts';
-import { createTestSessions } from '../../test/sessions.ts';
-import { buildApp } from '../app.ts';
 import { createDatabase } from './client.ts';
 import { databaseReadinessCheck } from './readiness.ts';
 
@@ -13,12 +12,7 @@ afterAll(async () => {
 });
 
 const readyStatusWith = async (pool: Parameters<typeof databaseReadinessCheck>[0]) => {
-  const app = buildApp({
-    logger: false,
-    trustProxyCidrs: [],
-    readinessChecks: [databaseReadinessCheck(pool)],
-    sessions: createTestSessions().sessions,
-  });
+  const app = buildTestApp({ readinessChecks: [databaseReadinessCheck(pool)] });
   const response = await app.inject({ method: 'GET', url: '/api/health/ready' });
   await app.close();
   return { status: response.statusCode, body: readinessResponseSchema.parse(response.json()) };

@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { buildTestApp } from '../test/app.ts';
 import { createTestSessions } from '../test/sessions.ts';
-import { buildApp } from './app.ts';
 
 /** `app.inject` connects from 127.0.0.1, so that address plays the reverse proxy here. */
 const clientIpSeenBy = async (trustProxyCidrs: readonly string[]): Promise<string> => {
   const testSessions = createTestSessions();
-  const app = buildApp({
-    logger: false,
-    trustProxyCidrs,
-    readinessChecks: [],
-    sessions: testSessions.sessions,
-  });
+  const app = buildTestApp({ trustProxyCidrs, sessions: testSessions.sessions });
   app.get('/ip', (request) => ({ ip: request.ip }));
   const response = await app.inject({
     method: 'GET',

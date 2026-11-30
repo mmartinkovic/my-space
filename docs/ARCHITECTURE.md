@@ -218,7 +218,7 @@ Assumptions:
 | `zod` | core-schemas, core-api-client, backend, web | boundary validation, type derivation |
 | `fastify`, `@fastify/type-provider-zod` | backend | HTTP server, schema-validated routes. The provider declares `@fastify/swagger` and `openapi-types` as required peers (type-only use), so pnpm installs them too; accepted — both are small and from the fastify org |
 | `@fastify/cookie` | backend | session cookie parsing/setting |
-| `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal |
+| `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal (in-memory store; used through `createRateLimit()` in one global hook, SECURITY.md §6) |
 | `drizzle-orm`, `drizzle-kit` (dev), `pg` | backend | query layer, migrations, driver (ADR 0003) |
 | `pg-boss` | backend | jobs (ADR 0004) |
 | `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005) |
