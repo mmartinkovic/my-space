@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <title>My Space</title>
+  <rect width="100" height="100" fill="#121111"/>
+  <path d="M23 66 V44 a10 10 0 0 1 20 0 V66 M43 44 a10 10 0 0 1 20 0 V66" fill="none" stroke="#EDEAE8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="75" cy="62" r="5.5" fill="#E5565D"/>
+</svg>

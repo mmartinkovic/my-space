@@ -2,7 +2,7 @@
 
 Status legend: `[ ]` todo · `[~]` in progress · `[x]` done. Update the checkbox on the **subtask** line; a parent task is done when all its subtasks are done.
 
-Related: [ARCHITECTURE](ARCHITECTURE.md) · [DATA-MODEL](DATA-MODEL.md) · [DATA-SOURCES](DATA-SOURCES.md) · [SECURITY](SECURITY.md) · [DEPLOYMENT](DEPLOYMENT.md) · [features/](features/) · [decisions/](decisions/)
+Related: [ARCHITECTURE](ARCHITECTURE.md) · [DATA-MODEL](DATA-MODEL.md) · [DATA-SOURCES](DATA-SOURCES.md) · [SECURITY](SECURITY.md) · [DEPLOYMENT](DEPLOYMENT.md) · [DESIGN](DESIGN.md) · [features/](features/) · [decisions/](decisions/)
 
 ## How to work this plan (LLM-sized subtasks)
 The plan is split into **small, self-contained subtasks** (IDs like `P0-06c`) so that each can be finished in one focused session with little context, consistently and cheaply.
@@ -213,11 +213,17 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Ctx:** SECURITY.md §3 (5). **Deps:** P0-06f
 
 ### P0-07 Web shell
+#### [x] P0-07x Visual identity
+- **Files:** `docs/DESIGN.md`, `apps/web/public/icons/{icon.svg,logo.svg}`, `docs/PLAN.md`, `CLAUDE.md` (docs link)
+- **Do:** owner-chosen name, palette, typography, shape scale, spoiler presentation and logo; colour tokens for light and dark checked against WCAG AA; subject colour presets; SVG sources for the app icon and the in-app logo.
+- **Done:** DESIGN.md contrast table verified; icon mark inside the maskable safe zone.
+- **Ctx:** —. **Deps:** —
+
 #### [ ] P0-07a App shell, i18n, data layer
 - **Files:** `apps/web/src/app/{layout.tsx,page.tsx}`, `apps/web/src/{i18n,lib,providers}/**`, Tailwind config
-- **Do:** Tailwind, mobile-first nav (Dashboard, Calendar, School, Inbox, Budget, F1, Tools, Settings — unimplemented items hidden, no dummy content), dark mode via `prefers-color-scheme`, locale from settings / `Accept-Language`, TanStack Query provider, API client instance.
+- **Do:** Tailwind with the DESIGN.md tokens as CSS custom properties (light + dark) and the system font stack, mobile-first nav (Dashboard, Calendar, School, Inbox, Budget, F1, Tools, Settings — unimplemented items hidden, no dummy content), dark mode via `prefers-color-scheme`, locale from settings / `Accept-Language`, TanStack Query provider, API client instance.
 - **Done:** component test: nav renders only enabled items, in sk and en.
-- **Ctx:** ADR 0008, ARCHITECTURE.md §7 (Client row). **Deps:** P0-05a, P0-05d
+- **Ctx:** ADR 0008, ARCHITECTURE.md §7 (Client row), DESIGN.md §2–4. **Deps:** P0-05a, P0-05d, P0-07x
 
 #### [ ] P0-07b CSP middleware & headers
 - **Files:** `apps/web/src/middleware.ts`, tests
@@ -240,9 +246,9 @@ Test instructions always name the exact branch: before the PR is merged they sta
 ### P0-08 PWA basics
 #### [ ] P0-08a Manifest & icons
 - **Files:** `apps/web/src/app/manifest.ts`, `apps/web/public/icons/**`, layout meta tags
-- **Do:** `display: standalone`, `id`, `start_url`, theme colours, 192/512 + maskable + apple-touch-icon.
+- **Do:** `display: standalone`, `id`, `start_url`, name and theme colours per DESIGN.md, 192/512 + maskable + apple-touch-icon generated from `icons/icon.svg`, SVG favicon.
 - **Done:** unit test of the manifest object.
-- **Ctx:** DATA-SOURCES.md §7. **Deps:** P0-07a
+- **Ctx:** DATA-SOURCES.md §7, DESIGN.md §2 (Browser & manifest colours), §6. **Deps:** P0-07a
 
 #### [ ] P0-08b Service worker & install guide
 - **Files:** `apps/web/public/sw.js` (or build-generated), SW registration, `apps/web/src/features/pwa/**`
@@ -422,7 +428,7 @@ Test instructions always name the exact branch: before the PR is merged they sta
 #### [ ] P2-01c Subjects in settings
 - **Files:** `apps/web/src/features/school/settings/**`
 - **Done:** component test: an archived subject is hidden from the deadline form.
-- **Ctx:** features/settings-and-system.md "Settings" (School row). **Deps:** P2-01b
+- **Ctx:** features/settings-and-system.md "Settings" (School row), DESIGN.md §2 (Subject colours). **Deps:** P2-01b
 
 ### P2-02 Deadline reminders
 #### [ ] P2-02a Reminder rules

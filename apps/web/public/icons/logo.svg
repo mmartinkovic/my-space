@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 26 68 48" width="68" height="48">
+  <title>My Space</title>
+  <style>
+    .m { stroke: #171515; }
+    .dot { fill: #B4262F; }
+    @media (prefers-color-scheme: dark) {
+      .m { stroke: #EDEAE8; }
+      .dot { fill: #E5565D; }
+    }
+  </style>
+  <path class="m" d="M23 66 V44 a10 10 0 0 1 20 0 V66 M43 44 a10 10 0 0 1 20 0 V66" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="dot" cx="75" cy="62" r="5.5"/>
+</svg>
