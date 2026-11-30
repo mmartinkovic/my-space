@@ -9,7 +9,8 @@
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node scripts/generate-icons.ts"
   },
   "dependencies": {
     "@projectu/core-api-client": "workspace:*",
@@ -32,6 +33,7 @@
     "@types/react": "19.3.2",
     "@types/react-dom": "19.3.0",
     "jsdom": "31.0.1",
+    "sharp": "0.35.5",
     "tailwindcss": "4.3.5"
   }
 }

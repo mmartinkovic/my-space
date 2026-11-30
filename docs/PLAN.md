@@ -372,10 +372,12 @@ Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P
 - **Ctx:** SECURITY.md §4, §5. **Deps:** P0-07c
 
 ### P0-08 PWA basics
-#### [ ] P0-08a Manifest & icons
+#### [x] P0-08a Manifest & icons
 - **Files:** `apps/web/src/app/manifest.ts`, `apps/web/public/icons/**`, layout meta tags
 - **Do:** `display: standalone`, `id`, `start_url`, name and theme colours per DESIGN.md, 192/512 + maskable + apple-touch-icon generated from `icons/icon.svg`, SVG favicon.
 - **Done:** unit test of the manifest object.
+- **Notes (done 2026-11-30):** icon paths and sizes live in `src/lib/app-icons.ts`, shared by the manifest, the layout and `scripts/generate-icons.ts` (`pnpm --filter @projectu/web icons`, `sharp` dev dependency, deterministic output; `scripts/` added to the web tsconfig so it is typechecked and linted). PNGs `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180) are committed, opaque RGB without alpha. Colours in `src/lib/browser-colors.ts`; the layout exports `viewport.themeColor` (light/dark) and the metadata adds the SVG favicon, the apple-touch-icon and `apple-mobile-web-app-title`. Next.js links `/manifest.webmanifest` itself; the proxy already skips `/icons/` and the CSP allows `manifest-src 'self'`.
+- **Assumptions:** the maskable icon is `icon-512.png` listed a second time with `purpose: maskable` — `icon.svg` is full-bleed and the mark sits inside the safe zone, so a separate file would be identical. The iOS status bar keeps the `default` style (`black-translucent` would need safe-area padding in the shell); P0-10d checks it on the iPhone. The manifest has no `description`: it is static, and UI text must come from `core-i18n` per locale.
 - **Ctx:** DATA-SOURCES.md §7, DESIGN.md §2 (Browser & manifest colours), §6. **Deps:** P0-07a
 
 #### [ ] P0-08b Service worker & install guide

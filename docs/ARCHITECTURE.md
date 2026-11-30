@@ -230,6 +230,7 @@ Assumptions:
 | `next`, `react`, `react-dom` | web | UI framework (given) |
 | `@tanstack/react-query` | web | server-state caching, retries, focus refetch; portable to Expo |
 | `tailwindcss`, `@tailwindcss/postcss` (dev) | web | styling without a component library; v4 is configured in CSS (`src/app/globals.css`) and runs as a PostCSS plugin in the Next.js build. Its native engine ships as prebuilt per-platform optional packages without install scripts |
+| `sharp` | web (dev) | renders the committed PWA PNG icons from `public/icons/icon.svg` (`pnpm --filter @projectu/web icons`, P0-08a); 0.35.5, the version Next.js already installs as its optional image-optimisation dependency, so the lockfile gains no new package. Its prebuilt per-platform `@img/*` binaries need no install script |
 | `@testing-library/react`, `@testing-library/dom`, `jsdom` | web (dev) | component tests that query the rendered DOM by role and text, as a user would; `@testing-library/dom` is a required peer of the React package. Only files with `// @vitest-environment jsdom` load jsdom |
 
 Deliberately **not** added: Telegram SDK, HTTP client libs (native `fetch`), chart library (hand-written SVG charts — bar/line/donut are small), i18n library, iCal library (RFC 5545 subset hand-written with tests), helmet (headers set in Caddy + small hook), Redis.
