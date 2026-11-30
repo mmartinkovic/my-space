@@ -183,17 +183,33 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Notes (done 2026-11-30):** `APP_ORIGIN` is now required config (an http(s) origin, no path or trailing slash; `http://localhost:3000` in dev) and a `buildApp` option. `@fastify/rate-limit` 11.3.0 is registered with `global: false`; one root `onRequest` hook applies the groups of SECURITY.md §6 through `createRateLimit()` limiters, created on the first request because the decorator only exists after `ready()`. Hook order: rate limit → Origin → session. `POST /api/telegram/webhook` is the only Origin exemption. Tests build the app with `buildTestApp()` from `test/app.ts` (defaults incl. `testAppOrigin`); state-changing test requests send `origin: testAppOrigin`. Details and assumptions in SECURITY.md §6.
 - **Ctx:** SECURITY.md §2 (T2), §6. **Deps:** P0-06a
 
-#### [ ] P0-06c Setup flow (first passkey + recovery codes)
-- **Files:** `apps/backend/src/modules/auth/{setup.routes.ts,webauthn.service.ts,challenge.repository.ts,recovery-codes.ts}`, `apps/backend/test/webauthn-authenticator.ts`, tests
-- **Do:** `POST /api/auth/setup/{options,verify}` guarded by `SETUP_TOKEN` + zero credentials; challenges single-use, 5 min TTL; 10 recovery codes (stored hashed) returned once; full session.
-- **Done:** tests: wrong token → 401, second setup → 404, codes stored hashed, challenge reuse rejected.
-- **Ctx:** features/auth.md, SECURITY.md §3 (1), DATA-MODEL.md `webauthn_*`, `recovery_code`. **Deps:** P0-06b
+#### P0-06c Setup flow (first passkey + recovery codes)
+Split (2026-11-30) by the size rule into c1–c3. Decisions: `SETUP_TOKEN` travels as `setupToken` in the JSON body of both setup requests (constant-time compare); the first passkey's `nickname` is a required field of the verify body.
+
+##### [x] P0-06c1 Auth config, challenges, recovery codes
+- **Files:** `apps/backend/src/config.ts`, `apps/backend/src/modules/auth/{challenge.repository.ts,recovery-codes.ts}`, tests
+- **Do:** config `WEBAUTHN_RP_ID` (host of `APP_ORIGIN` or a registrable suffix of it), `WEBAUTHN_RP_NAME`, optional `SETUP_TOKEN` (≥ 43 chars); challenge repository: create (5 min TTL), consume atomically by challenge + kind (deleted on first attempt, expired → `challenge-expired`); recovery codes: 10 × 16-char base32 (80 bits), display grouping, normalisation, SHA-256 hashing, batch insert/replace in one transaction.
+- **Done:** tests: challenge reuse rejected, expired challenge rejected, codes stored hashed (no plaintext in DB), normalisation table, config rules for the new variables.
+- **Notes (done 2026-11-30):** config now has `webauthnRpId` (required; host of `APP_ORIGIN` or a parent domain, `localhost` in dev), `webauthnRpName` (default `Dashboard`) and `setupToken` (`undefined` = setup disabled). `createChallengeRepository(db)`: `issue({ kind, sessionId, now })` → challenge bytes (purges expired rows first); `consume({ kind, challenge, now })` → `{ sessionId }` or `undefined` for unknown/consumed/expired — the caller maps `undefined` to 400 `challenge-expired`. `recovery-codes.ts`: `issueRecoveryCodes(createRecoveryCodeRepository(db))` returns the 10 display codes and stores only hashes; `normalizeRecoveryCode` + `hashRecoveryCode` are ready for P0-06f. The repository runs its own transaction; P0-06c3 extends it if the setup transaction must include it. Details in SECURITY.md §3.
+- **Ctx:** SECURITY.md §3, DATA-MODEL.md `webauthn_challenge`, `recovery_code`, ADR 0005. **Deps:** P0-06b
+
+##### [ ] P0-06c2 WebAuthn service & test authenticator
+- **Files:** `apps/backend/package.json`, `apps/backend/src/errors.ts` (400 `challenge-expired`), `apps/backend/src/modules/auth/webauthn.service.ts`, `apps/backend/test/webauthn-authenticator.ts`, tests
+- **Do:** add `@simplewebauthn/server` (ADR 0005); registration options (`residentKey`/`userVerification: 'required'`, attestation `none`, ES256 + RS256) and verification against a consumed challenge, `expectedOrigin = APP_ORIGIN`, `expectedRPID = WEBAUTHN_RP_ID`; credential row mapping; software ES256 authenticator (minimal CBOR) for tests.
+- **Done:** tests: authenticator output verifies; wrong origin / RP ID / challenge rejected; credential mapped to the `webauthn_credential` row.
+- **Ctx:** ADR 0005, SECURITY.md §3, DATA-MODEL.md `webauthn_credential`, `app_settings.webauthn_user_handle`. **Deps:** P0-06c1
+
+##### [ ] P0-06c3 Setup routes
+- **Files:** `packages/core-schemas/src/auth.ts` (+ index export), `apps/backend/src/modules/auth/setup.routes.ts`, `apps/backend/src/{app.ts,main.ts}`, tests
+- **Do:** `POST /api/auth/setup/{options,verify}` guarded by zero credentials (else 404) + `SETUP_TOKEN` (else 401); verify in one transaction (lock `app_settings`, re-check zero credentials, store credential + recovery codes); 10 codes returned once; full session cookie; `auth_event` `setup_completed`.
+- **Done:** integration tests: wrong token → 401, second setup → 404, codes stored hashed, challenge reuse rejected, session cookie set.
+- **Ctx:** features/auth.md, SECURITY.md §3 (1). **Deps:** P0-06c2
 
 #### [ ] P0-06d Login & logout
 - **Files:** `apps/backend/src/modules/auth/{login.routes.ts,logout.routes.ts}`, tests
 - **Do:** discoverable-credential login (options/verify), session rotation, sign-counter check, logout, log out everywhere.
 - **Done:** tests: login creates session, unknown credential rejected, logout deletes session, "everywhere" deletes all.
-- **Ctx:** SECURITY.md §3 (2, 6). **Deps:** P0-06c
+- **Ctx:** SECURITY.md §3 (2, 6). **Deps:** P0-06c3
 
 #### [ ] P0-06e Step-up, passkey management, sessions list
 - **Files:** `apps/backend/src/modules/auth/{step-up.routes.ts,credentials.routes.ts,sessions.routes.ts}`, tests

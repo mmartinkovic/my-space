@@ -1,0 +1,89 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { Database } from '../../db/client.ts';
+import { recoveryCode } from '../../db/schema/index.ts';
+
+/** Codes per batch (ADR 0005). */
+export const recoveryCodeCount = 10;
+
+/** 80 bits = 10 bytes = exactly 16 base32 characters (D1: brute force is hopeless). */
+const codeBytes = 10;
+/** RFC 4648 base32: no 0/1/8/9, so 0↔O and 1↔I cannot be confused. */
+const base32Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const groupLength = 4;
+
+const normalizedCodeSchema = z
+  .string()
+  .regex(/^[A-Z2-7]{16}$/)
+  .brand<'NormalizedRecoveryCode'>();
+
+/** A recovery code without separators, upper-case: the only form that is hashed. */
+export type NormalizedRecoveryCode = z.infer<typeof normalizedCodeSchema>;
+
+const toBase32 = (bytes: Uint8Array): string => {
+  let output = '';
+  let buffer = 0;
+  let bufferedBits = 0;
+  for (const byte of bytes) {
+    buffer = (buffer << 8) | byte;
+    bufferedBits += 8;
+    while (bufferedBits >= 5) {
+      bufferedBits -= 5;
+      output += base32Alphabet.charAt((buffer >>> bufferedBits) & 0b11111);
+    }
+    buffer &= (1 << bufferedBits) - 1;
+  }
+  return output;
+};
+
+/** `ABCDEFGHIJKLMNOP` → `ABCD-EFGH-IJKL-MNOP` for display. */
+const formatForDisplay = (code: string): string =>
+  Array.from({ length: code.length / groupLength }, (_, group) =>
+    code.slice(group * groupLength, (group + 1) * groupLength),
+  ).join('-');
+
+/**
+ * Accepts what people type: spaces, dashes and lower case are ignored (features/auth.md).
+ * `undefined` when the rest is not a well-formed code.
+ */
+export const normalizeRecoveryCode = (input: string): NormalizedRecoveryCode | undefined => {
+  const parsed = normalizedCodeSchema.safeParse(input.replace(/[\s-]/g, '').toUpperCase());
+  return parsed.success ? parsed.data : undefined;
+};
+
+/** SHA-256: the codes carry 80 random bits, so a slow password hash is unnecessary (ADR 0005). */
+export const hashRecoveryCode = (code: NormalizedRecoveryCode): Buffer =>
+  createHash('sha256').update(code, 'utf8').digest();
+
+/** Persistence of `recovery_code`; only hashes ever reach it. */
+export type RecoveryCodeRepository = {
+  /** Deletes every stored code and inserts the given hashes as one new batch, atomically. */
+  readonly replaceAll: (codeHashes: readonly Buffer[]) => Promise<void>;
+};
+
+export const createRecoveryCodeRepository = (db: Database): RecoveryCodeRepository => ({
+  replaceAll: async (codeHashes) => {
+    const batchId = randomUUID();
+    await db.transaction(async (transaction) => {
+      await transaction.delete(recoveryCode);
+      await transaction
+        .insert(recoveryCode)
+        .values(codeHashes.map((codeHash) => ({ batchId, codeHash })));
+    });
+  },
+});
+
+/**
+ * Generates a new batch, stores its hashes in place of the old batch and returns the codes in
+ * display form (`ABCD-EFGH-IJKL-MNOP`). The plaintext exists only in this return value: it is
+ * shown to the owner once and never stored or logged.
+ */
+export const issueRecoveryCodes = async (
+  repository: RecoveryCodeRepository,
+): Promise<readonly string[]> => {
+  const codes = Array.from({ length: recoveryCodeCount }, () =>
+    normalizedCodeSchema.parse(toBase32(randomBytes(codeBytes))),
+  );
+  await repository.replaceAll(codes.map(hashRecoveryCode));
+  return codes.map(formatForDisplay);
+};

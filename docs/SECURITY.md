@@ -44,6 +44,14 @@ See [ADR 0005](decisions/0005-auth-passkeys.md). Flows:
 
 Challenges are single-use, 5-minute TTL, stored server-side. `expectedOrigin = APP_ORIGIN`, `expectedRPID = WEBAUTHN_RP_ID`. Sign counter checked (0 allowed for synced passkeys per spec).
 
+Implementation (P0-06c1): `apps/backend/src/modules/auth/challenge.repository.ts` issues 32 random bytes per ceremony and consumes them with a single `DELETE … RETURNING` matched on challenge + kind, so a challenge is gone after the first verification attempt (success or failure) and of two concurrent attempts only one gets it; an expired row is deleted too and treated like an unknown one. `recovery-codes.ts` generates the codes from `crypto.randomBytes` (10 bytes → 16 RFC 4648 base32 characters, shown as `XXXX-XXXX-XXXX-XXXX`), normalises input (drops whitespace and `-`, upper-cases, then requires exactly 16 base32 characters) and stores only `SHA-256(normalised code)`; a new batch replaces the old one in one transaction. Config: `WEBAUTHN_RP_ID` must be the host of `APP_ORIGIN` or a parent domain of it (`localhost` in dev), `SETUP_TOKEN` is optional and, when set, at least 43 characters of `[A-Za-z0-9_-]`.
+
+### Assumptions (P0-06c1, 2026-11-30)
+- Issuing a challenge first deletes all expired challenges, which keeps `webauthn_challenge` small without a cleanup job.
+- A verification attempt for the wrong ceremony kind does not match (and does not delete) a challenge of the other kind.
+- The config cannot tell a registrable domain from a public suffix (e.g. `co.uk`); browsers reject such an RP ID, so the check only enforces "host or parent domain of `APP_ORIGIN`".
+- `SETUP_TOKEN` unset = setup disabled; the routes (P0-06c3) answer 404 like after a completed setup.
+
 ## 4. Authorization
 Single user → authorization = "has a valid full session". Enforced by a Fastify `onRequest` hook registered globally: **every route is authenticated unless it is on the explicit public allowlist**:
 
