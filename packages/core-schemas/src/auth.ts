@@ -169,6 +169,28 @@ export const passkeyAddVerifyRequestSchema = z.object({
 /** `PATCH /api/auth/passkeys/:id` — renames a passkey. */
 export const passkeyRenameRequestSchema = z.object({ nickname: passkeyNicknameSchema });
 
+/** `session.id`: the server's id of a session (never its token). */
+export const sessionIdSchema = idSchema('SessionId');
+
+/** An active session as listed to the owner. */
+export const sessionSchema = z.object({
+  id: sessionIdSchema,
+  /** `recovery` = opened with a recovery code; it can only register a passkey. */
+  scope: z.enum(['full', 'recovery']),
+  clientKind: z.enum(['web', 'native']),
+  createdAt: z.iso.datetime(),
+  /** Refreshed at most once per hour. */
+  lastSeenAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  userAgent: z.string(),
+  ip: z.string(),
+  /** `true` for the session that made the request. */
+  current: z.boolean(),
+});
+
+/** `GET /api/auth/sessions` — most recently seen first. */
+export const sessionListResponseSchema = z.object({ sessions: z.array(sessionSchema) });
+
 export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
@@ -184,3 +206,6 @@ export type Passkey = z.infer<typeof passkeySchema>;
 export type PasskeyListResponse = z.infer<typeof passkeyListResponseSchema>;
 export type PasskeyAddVerifyRequest = z.input<typeof passkeyAddVerifyRequestSchema>;
 export type PasskeyRenameRequest = z.input<typeof passkeyRenameRequestSchema>;
+export type SessionId = z.infer<typeof sessionIdSchema>;
+export type Session = z.infer<typeof sessionSchema>;
+export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;

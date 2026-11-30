@@ -173,10 +173,38 @@ describe('createSessionService.revoke*', () => {
     const second = await createFull(service);
     const third = await createFull(service);
 
-    await service.revoke(first.session.id);
+    expect(await service.revoke(first.session.id)).toBe(true);
+    expect(await service.revoke(first.session.id)).toBe(false);
     expect(await service.authenticate(first.token)).toBeUndefined();
     expect(await service.revokeAll()).toBe(2);
     expect(await service.authenticate(second.token)).toBeUndefined();
     expect(await service.authenticate(third.token)).toBeUndefined();
+  });
+});
+
+describe('createSessionService.listActive', () => {
+  it('lists the sessions that have not expired, most recently seen first', async () => {
+    const { service, advance } = setup();
+    const expiring = await service.create({
+      scope: 'recovery',
+      clientKind: 'web',
+      userAgent: 'Safari',
+      ip: '192.0.2.2',
+    });
+    advance(1);
+    const older = await createFull(service);
+    advance(1);
+    const newer = await createFull(service);
+
+    expect((await service.listActive()).map((row) => row.id)).toEqual([
+      newer.session.id,
+      older.session.id,
+      expiring.session.id,
+    ]);
+    advance(recoverySessionLifetimeMs);
+    expect((await service.listActive()).map((row) => row.id)).toEqual([
+      newer.session.id,
+      older.session.id,
+    ]);
   });
 });

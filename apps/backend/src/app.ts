@@ -9,6 +9,7 @@ import { credentialsRoutes, type PasskeyOptions } from './modules/auth/credentia
 import { loginRoutes, type LoginOptions } from './modules/auth/login.routes.ts';
 import { logoutRoutes } from './modules/auth/logout.routes.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
+import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
@@ -33,7 +34,10 @@ export type BuildAppOptions = {
   readonly sessions: SessionService;
   /** First-passkey setup; `{ setupToken: undefined }` disables it. */
   readonly setup: SetupOptions;
-  /** Passkey login, logout and step-up; `undefined` leaves them unregistered (no `api` role). */
+  /**
+   * Passkey login, logout, step-up and the sessions list; `undefined` leaves them unregistered
+   * (no `api` role).
+   */
   readonly login: LoginOptions | undefined;
   /** Passkey management; `undefined` leaves it unregistered (no `api` role). */
   readonly passkeys: PasskeyOptions | undefined;
@@ -72,6 +76,7 @@ export const buildApp = ({
     app.register(loginRoutes, { ...login, sessions });
     app.register(logoutRoutes, { sessions, authEvents: login.authEvents });
     app.register(stepUpRoutes, { webauthn: login.webauthn, sessions, clock: login.clock });
+    app.register(sessionsRoutes, { sessions, authEvents: login.authEvents, clock: login.clock });
   }
   if (passkeys !== undefined) {
     app.register(credentialsRoutes, passkeys);

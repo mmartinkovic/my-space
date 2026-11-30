@@ -1,4 +1,4 @@
-import { and, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import { session } from '../../db/schema/index.ts';
 
@@ -13,6 +13,8 @@ export type SessionRepository = {
     readonly tokenHash: Buffer;
     readonly now: Date;
   }) => Promise<SessionRow | undefined>;
+  /** Every session that has not expired at `now`, most recently seen first. */
+  readonly listActive: (now: Date) => Promise<SessionRow[]>;
   /** Moves `last_seen_at` and `expires_at` forward (sliding expiry). */
   readonly extend: (input: {
     readonly id: string;
@@ -23,7 +25,8 @@ export type SessionRepository = {
   readonly elevate: (input: { readonly id: string; readonly elevatedUntil: Date }) => Promise<void>;
   /** Deletes the session with this token hash, if any. */
   readonly deleteByTokenHash: (tokenHash: Buffer) => Promise<void>;
-  readonly deleteById: (id: string) => Promise<void>;
+  /** Deletes the session with this id; `false` when there was none. */
+  readonly deleteById: (id: string) => Promise<boolean>;
   /** Deletes every session; returns how many there were. */
   readonly deleteAll: () => Promise<number>;
 };
@@ -46,6 +49,13 @@ export const createSessionRepository = (db: Database): SessionRepository => ({
     return found;
   },
 
+  listActive: (now) =>
+    db
+      .select()
+      .from(session)
+      .where(gt(session.expiresAt, now))
+      .orderBy(desc(session.lastSeenAt), desc(session.createdAt)),
+
   extend: async ({ id, lastSeenAt, expiresAt }) => {
     await db.update(session).set({ lastSeenAt, expiresAt }).where(eq(session.id, id));
   },
@@ -59,7 +69,11 @@ export const createSessionRepository = (db: Database): SessionRepository => ({
   },
 
   deleteById: async (id) => {
-    await db.delete(session).where(eq(session.id, id));
+    const deleted = await db
+      .delete(session)
+      .where(eq(session.id, id))
+      .returning({ id: session.id });
+    return deleted.length > 0;
   },
 
   deleteAll: async () => {

@@ -78,6 +78,22 @@ describe('session repository', () => {
     expect(other?.elevatedUntil).toBeNull();
   });
 
+  it('lists the sessions that have not expired, most recently seen first', async () => {
+    await database.db.delete(session);
+    const older = await insertRow(randomBytes(32));
+    const recent = await insertRow(randomBytes(32));
+    await repository.extend({
+      id: recent.id,
+      lastSeenAt: later(sessionRenewalIntervalMs),
+      expiresAt: later(sessionRenewalIntervalMs + fullSessionLifetimeMs),
+    });
+
+    const listed = await repository.listActive(later(sessionRenewalIntervalMs));
+    expect(listed.map((row) => row.id)).toEqual([recent.id, older.id]);
+    const afterExpiry = await repository.listActive(later(fullSessionLifetimeMs));
+    expect(afterExpiry.map((row) => row.id)).toEqual([recent.id]);
+  });
+
   it('deletes sessions by token hash, by id and all at once', async () => {
     await database.db.delete(session);
     const byHash = randomBytes(32);
@@ -87,7 +103,8 @@ describe('session repository', () => {
     await insertRow(randomBytes(32));
 
     await repository.deleteByTokenHash(byHash);
-    await repository.deleteById(id);
+    expect(await repository.deleteById(id)).toBe(true);
+    expect(await repository.deleteById(id)).toBe(false);
     expect(await database.db.select().from(session)).toHaveLength(2);
     expect(await repository.deleteAll()).toBe(2);
     expect(await database.db.select().from(session)).toEqual([]);

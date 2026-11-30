@@ -49,11 +49,14 @@ export type SessionService = {
   }) => Promise<IssuedSession>;
   /** Resolves a client token to its live session; `undefined` for unknown, expired or malformed tokens. */
   readonly authenticate: (token: string) => Promise<AuthenticatedSession | undefined>;
+  /** Every session that has not expired, most recently seen first. */
+  readonly listActive: () => Promise<SessionRow[]>;
   /** Opens the session's step-up window for `stepUpLifetimeMs` from now; returns its end. */
   readonly elevate: (sessionId: string) => Promise<Date>;
   /** Deletes the session a client token belongs to; unknown or malformed tokens are ignored. */
   readonly revokeByToken: (token: string) => Promise<void>;
-  readonly revoke: (sessionId: string) => Promise<void>;
+  /** Deletes one session; `false` when no session has this id. */
+  readonly revoke: (sessionId: string) => Promise<boolean>;
   /** Deletes every session ("log out everywhere"); returns how many there were. */
   readonly revokeAll: () => Promise<number>;
 };
@@ -106,6 +109,8 @@ export const createSessionService = ({
     await repository.extend({ id: session.id, lastSeenAt: now, expiresAt });
     return { session: { ...session, lastSeenAt: now, expiresAt }, renewed: true };
   },
+
+  listActive: () => repository.listActive(clock()),
 
   elevate: async (sessionId) => {
     const elevatedUntil = new Date(clock().getTime() + stepUpLifetimeMs);

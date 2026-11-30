@@ -33,6 +33,16 @@ export const createInMemorySessionRepository = (): SessionRepository & {
           (row) => row.tokenHash.equals(tokenHash) && row.expiresAt.getTime() > now.getTime(),
         ),
       ),
+    listActive: (now) =>
+      Promise.resolve(
+        [...rows.values()]
+          .filter((row) => row.expiresAt.getTime() > now.getTime())
+          .toSorted(
+            (a, b) =>
+              b.lastSeenAt.getTime() - a.lastSeenAt.getTime() ||
+              b.createdAt.getTime() - a.createdAt.getTime(),
+          ),
+      ),
     extend: ({ id, lastSeenAt, expiresAt }) => {
       const row = rows.get(id);
       if (row !== undefined) {
@@ -55,10 +65,7 @@ export const createInMemorySessionRepository = (): SessionRepository & {
       }
       return Promise.resolve();
     },
-    deleteById: (id) => {
-      rows.delete(id);
-      return Promise.resolve();
-    },
+    deleteById: (id) => Promise.resolve(rows.delete(id)),
     deleteAll: () => {
       const count = rows.size;
       rows.clear();
