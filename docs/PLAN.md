@@ -207,11 +207,21 @@ Split (2026-11-30) by the size rule into c1–c3. Decisions: `SETUP_TOKEN` trave
 - **Notes (done 2026-11-30):** besides the listed files: `modules/auth/setup.repository.ts` (DB access of the flow), `recovery-codes.ts` split into `generateRecoveryCodes()` + `replaceRecoveryCodes(transaction, hashes)` (so the batch joins the setup transaction; `issueRecoveryCodes` stays for P0-06e), `db/client.ts` exports the `Transaction` type, `test/app.ts` defaults `setup` to disabled, and `plugins/rate-limit.test.ts` drops its setup probe route (the real route exists now). `buildApp` takes `setup: SetupOptions` — `{ setupToken: undefined }` disables setup and needs no dependencies; `main.ts` enables it only with `SETUP_TOKEN` set and the `api` role. core-schemas: `setupOptionsRequestSchema`, `setupVerifyRequestSchema`, `setupVerifyResponseSchema`, `registrationOptionsSchema`, `registrationResponseSchema` (its parsed type is accepted by the WebAuthn service as `RegistrationResponseJSON`; P0-06f reuses it), `passkeyNicknameSchema`. Error codes: 404 `setup-unavailable`, 401 `invalid-setup-token`. The session cookie is written like the auth hook does (`serializeCookie` + `sessionCookieOptions`); P0-06d can extract a shared helper. Details and assumptions in SECURITY.md §3.
 - **Ctx:** features/auth.md, SECURITY.md §3 (1). **Deps:** P0-06c2
 
-#### [ ] P0-06d Login & logout
-- **Files:** `apps/backend/src/modules/auth/{login.routes.ts,logout.routes.ts}`, tests
-- **Do:** discoverable-credential login (options/verify), session rotation, sign-counter check, logout, log out everywhere.
-- **Done:** tests: login creates session, unknown credential rejected, logout deletes session, "everywhere" deletes all.
-- **Ctx:** SECURITY.md §3 (2, 6). **Deps:** P0-06c3
+#### P0-06d Login & logout
+Split (2026-11-30) by the size rule into d1–d2.
+
+##### [x] P0-06d1 WebAuthn authentication service
+- **Files:** `apps/backend/src/modules/auth/{webauthn.service.ts,credential.repository.ts}`, `apps/backend/test/webauthn-authenticator.ts`, wiring of the new `credentials` dependency (`apps/backend/src/main.ts`, setup route test), tests
+- **Do:** authentication options (discoverable credentials: no `allowCredentials`, `userVerification: 'required'`) on an `authentication` challenge; verification: consume the challenge first, look up the credential by ID, verify against `APP_ORIGIN` / `WEBAUTHN_RP_ID`, sign-counter check (0 allowed for synced passkeys), record `sign_count`, `backed_up`, `last_used_at`; credential repository; assertions in the test authenticator.
+- **Done:** tests: assertion verifies and updates the counter; unknown credential, wrong origin / RP ID / signature, missing user verification, counter regression and reused / expired / registration challenge rejected.
+- **Notes (done 2026-11-30):** `createWebAuthnService` takes a new dependency `credentials: CredentialRepository` (`createCredentialRepository(db)`: `findByCredentialId`, `recordUse` guarded by the counter rule). `authenticationOptions({ sessionId, now })` → options JSON for `navigator.credentials.get()`; `verifyAuthentication({ response, now })` → `{ sessionId, credential: { id, nickname } }` (`sessionId` = the session the ceremony was started in, `null` for login; P0-06e uses it for step-up). Errors: 400 `challenge-expired`, `unknown-passkey`, `passkey-verification-failed`. The service takes `AuthenticationResponseJSON`; P0-06d2 parses the body with a compatible zod schema. Tests sign in with `authenticator.authenticate({ options, origin, signCount, … })` from `test/webauthn-authenticator.ts`. Details and assumptions in SECURITY.md §3.
+- **Ctx:** SECURITY.md §3 (2), ADR 0005, DATA-MODEL.md `webauthn_credential`. **Deps:** P0-06c3
+
+##### [ ] P0-06d2 Login & logout routes
+- **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/{login.routes.ts,logout.routes.ts,session.service.ts,session.repository.ts}`, `apps/backend/src/{app.ts,main.ts}`, tests
+- **Do:** `POST /api/auth/login/{options,verify}` (public, rate-limited) → new full session, the old session of the request deleted (rotation); `POST /api/auth/logout` deletes the session; "log out everywhere" deletes all sessions; `auth_event` entries.
+- **Done:** integration tests: login creates session, unknown credential rejected, logout deletes session, "everywhere" deletes all.
+- **Ctx:** SECURITY.md §3 (2, 6), §4. **Deps:** P0-06d1
 
 #### [ ] P0-06e Step-up, passkey management, sessions list
 - **Files:** `apps/backend/src/modules/auth/{step-up.routes.ts,credentials.routes.ts,sessions.routes.ts}`, tests

@@ -1,6 +1,8 @@
-import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import type {
+  AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
@@ -81,17 +83,36 @@ export type RegistrationInput = {
   readonly transports?: readonly string[];
 };
 
+export type AuthenticationInput = {
+  readonly options: PublicKeyCredentialRequestOptionsJSON;
+  /** Origin the "browser" reports in `clientDataJSON`. */
+  readonly origin: string;
+  /** RP ID hashed into the authenticator data; defaults to `options.rpId`. */
+  readonly rpId?: string;
+  /** Overrides the challenge the "browser" signs. */
+  readonly challenge?: string;
+  readonly userVerified?: boolean;
+  readonly backedUp?: boolean;
+  /** Sign counter reported in the authenticator data; synced passkeys always report 0. */
+  readonly signCount?: number;
+};
+
 export type TestAuthenticator = {
   readonly credentialId: Buffer;
   /** COSE-encoded public key, as stored in `webauthn_credential.public_key`. */
   readonly cosePublicKey: Buffer;
   /** Answers registration options like a platform authenticator with `none` attestation. */
   readonly register: (input: RegistrationInput) => RegistrationResponseJSON;
+  /**
+   * Answers authentication options like a discoverable passkey: an ES256 signature over the
+   * authenticator data and the client data hash, plus the user handle seen at registration.
+   */
+  readonly authenticate: (input: AuthenticationInput) => AuthenticationResponseJSON;
 };
 
 /** Software ES256 passkey for tests: produces real, verifiable WebAuthn responses. */
 export const createTestAuthenticator = (): TestAuthenticator => {
-  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const jwk = publicKey.export({ format: 'jwk' });
   if (jwk.x === undefined || jwk.y === undefined) {
     throw new Error('P-256 public key without coordinates');
@@ -106,6 +127,8 @@ export const createTestAuthenticator = (): TestAuthenticator => {
     ]),
   );
   const credentialId = randomBytes(16);
+  /** `user.id` of the registration options, returned with every assertion like a real passkey. */
+  let userHandle: string | undefined;
 
   const register = ({
     options,
@@ -116,6 +139,7 @@ export const createTestAuthenticator = (): TestAuthenticator => {
     backedUp = false,
     transports = ['internal'],
   }: RegistrationInput): RegistrationResponseJSON => {
+    userHandle = options.user.id;
     const clientDataJSON = JSON.stringify({ type: 'webauthn.create', challenge, origin });
 
     const flags =
@@ -158,5 +182,47 @@ export const createTestAuthenticator = (): TestAuthenticator => {
     };
   };
 
-  return { credentialId, cosePublicKey, register };
+  const authenticate = ({
+    options,
+    origin,
+    rpId = options.rpId ?? '',
+    challenge = options.challenge,
+    userVerified = true,
+    backedUp = false,
+    signCount = 0,
+  }: AuthenticationInput): AuthenticationResponseJSON => {
+    const clientDataJSON = Buffer.from(
+      JSON.stringify({ type: 'webauthn.get', challenge, origin }),
+      'utf8',
+    );
+
+    const flags =
+      flagUserPresent |
+      (userVerified ? flagUserVerified : 0) |
+      (backedUp ? flagBackupEligible | flagBackedUp : 0);
+    const counter = Buffer.alloc(4);
+    counter.writeUInt32BE(signCount, 0);
+    const authenticatorData = Buffer.concat([sha256(rpId), Buffer.from([flags]), counter]);
+    // ES256 in WebAuthn: ECDSA P-256 over SHA-256, DER-encoded (Node's default for EC keys).
+    const signature = sign(
+      'sha256',
+      Buffer.concat([authenticatorData, sha256(clientDataJSON)]),
+      privateKey,
+    );
+
+    return {
+      id: base64url(credentialId),
+      rawId: base64url(credentialId),
+      type: 'public-key',
+      clientExtensionResults: {},
+      response: {
+        clientDataJSON: base64url(clientDataJSON),
+        authenticatorData: base64url(authenticatorData),
+        signature: base64url(signature),
+        ...(userHandle === undefined ? {} : { userHandle }),
+      },
+    };
+  };
+
+  return { credentialId, cosePublicKey, register, authenticate };
 };
