@@ -145,6 +145,12 @@ export const setupVerifyResponseSchema = z.object({
   recoveryCodes: z.array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/)).length(10),
 });
 
+/**
+ * `POST /api/auth/recovery` — a recovery code as the owner typed it; spaces, dashes and case are
+ * ignored by the server (features/auth.md).
+ */
+export const recoveryRequestSchema = z.object({ code: z.string().max(64) });
+
 /** A registered passkey as the settings screen shows it; timestamps are ISO 8601 UTC. */
 export const passkeySchema = z.object({
   id: passkeyIdSchema,
@@ -201,6 +207,7 @@ export type StepUpResponse = z.infer<typeof stepUpResponseSchema>;
 export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
 export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
 export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;
+export type RecoveryRequest = z.input<typeof recoveryRequestSchema>;
 export type PasskeyId = z.infer<typeof passkeyIdSchema>;
 export type Passkey = z.infer<typeof passkeySchema>;
 export type PasskeyListResponse = z.infer<typeof passkeyListResponseSchema>;

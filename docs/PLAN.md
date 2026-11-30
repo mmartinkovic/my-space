@@ -248,11 +248,27 @@ Split (2026-11-30) by the size rule into e1–e3. Decisions (owner, 2026-11-30):
 - **Notes (done 2026-11-30):** the sessions routes are registered together with login/logout/step-up (`login` option of `buildApp`, no new dependency; `main.ts` and `test/app.ts` unchanged). `SessionService` gained `listActive()` (+ repository `listActive(now)`: not expired, `last_seen_at` desc), and `revoke` / repository `deleteById` now return `boolean` (`false` = no such session). core-schemas: `sessionIdSchema` (`idSchema('SessionId')`), `sessionSchema`, `sessionListResponseSchema`. Responses: list 200 `{ sessions }` (each with `current`), delete 204 (cookie cleared only for the current session). Error code: 404 `session-not-found`. Audit: `session_revoked` with detail `logout` (current) or `revoked session <id>` (other). Besides the listed files: the route-enumeration test (`plugins/auth.test.ts`) expects both routes. Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (3, 6), features/auth.md. **Deps:** P0-06e1
 
-#### [ ] P0-06f Recovery codes flow
-- **Files:** `apps/backend/src/modules/auth/recovery.routes.ts`, tests
-- **Do:** `POST /api/auth/recovery` → recovery-scoped session (15 min, passkey registration only); code consumed; regenerate codes (step-up). Telegram alert is a hook (no-op until P1-03b).
-- **Done:** tests: code single-use, recovery session blocked from other routes, regeneration invalidates the old batch.
+#### P0-06f Recovery codes flow
+Split (2026-11-30) by the size rule into f1–f3. Decisions (owner, 2026-11-30): a recovery session registers its passkey through its own routes `POST /api/auth/recovery/passkey/{options,verify}` (the `/api/auth/passkeys/*` routes stay full-session + step-up only); using a recovery code replaces only the request's own session — other sessions stay and can be revoked from the sessions list.
+
+##### [x] P0-06f1 Recovery sign-in
+- **Files:** `packages/core-schemas/src/auth.ts` (+ index export), `apps/backend/src/modules/auth/{recovery.routes.ts,recovery-codes.ts,security-alert.ts}`, `apps/backend/src/plugins/auth.ts` (recovery cookie), `apps/backend/src/{app.ts,main.ts}`, `apps/backend/test/app.ts`, tests
+- **Do:** `POST /api/auth/recovery` `{ code }` (public, rate-limited): normalise, consume atomically (`used_at` set once) → the request's old session deleted, new `recovery` session (15 min, cookie `Max-Age` 15 min); wrong/used code → 400 `invalid-recovery-code` + `auth_event` `login_failed`; success → `recovery_code_used`; security-alert hook (no-op until P1-03b; a failing alert is logged, never fails the request).
+- **Done:** integration tests: code single-use (incl. concurrent use), normalised input accepted, wrong code rejected and audited, recovery session blocked from other routes (403 `recovery-session`), old session replaced, alert hook called.
+- **Notes (done 2026-11-30):** `buildApp` takes a new option `recovery: RecoveryOptions | undefined` (`{ recoveryCodes, authEvents, securityAlerts, clock }`; `undefined` = no recovery routes, the default of `buildTestApp`); `main.ts` passes `createRecoveryCodeRepository(db)` and `discardSecurityAlert`. `RecoveryCodeRepository` gained `consume({ codeHash, now })` → `boolean`; `issueRecoveryCodes` takes only `Pick<RecoveryCodeRepository, 'replaceAll'>` (+ its unit test). `security-alert.ts`: `SecurityAlert` (`{ kind: 'recovery_code_used', ip, at }`; f3 adds `recovery_codes_regenerated`), `SecurityAlertSender`, `discardSecurityAlert`, `sendSecurityAlert({ send, alert, log })` — P1-03b plugs the Telegram sender into `main.ts`. `plugins/auth.ts` exports `writeRecoverySessionCookie` (`Max-Age` 900 s). core-schemas: `recoveryRequestSchema`. Response 204 + cookie; error code 400 `invalid-recovery-code`. Audit: `recovery_code_used`, `login_failed` (detail `invalid-recovery-code`). The route-enumeration test is unchanged: the route is public. Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §2 (E1), §3 (4). **Deps:** P0-06e
+
+##### [ ] P0-06f2 Recovery passkey registration
+- **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/recovery.routes.ts`, `apps/backend/src/plugins/auth.ts` (recovery-session route allowlist), route-enumeration test, tests
+- **Do:** `POST /api/auth/recovery/passkey/{options,verify}` — only a recovery session (full session → 403); registration challenge bound to the recovery session, registered passkeys in `excludeCredentials`; on verify the passkey is stored, the recovery session deleted and a new full session issued; `auth_event` `passkey_added`. The auth hook lets a recovery session reach only these two routes.
+- **Done:** integration tests: full recovery → new passkey → full session; recovery session still 403 elsewhere; another session's / setup challenge rejected; expired recovery session → 401.
+- **Ctx:** SECURITY.md §2 (E1), §3 (4), §4. **Deps:** P0-06f1
+
+##### [ ] P0-06f3 Recovery code regeneration
+- **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/recovery.routes.ts`, route-enumeration test, tests
+- **Do:** `POST /api/auth/recovery-codes` (full session + step-up) → 10 new codes returned once, old batch replaced; `auth_event` `recovery_codes_regenerated`; security-alert hook.
+- **Done:** integration tests: without step-up → 403; regeneration invalidates the old batch (old code → 400 on `/api/auth/recovery`), a new code works.
+- **Ctx:** SECURITY.md §3 (4), features/auth.md. **Deps:** P0-06f1
 
 #### [ ] P0-06g CLI `auth:reset`
 - **Files:** `apps/backend/src/cli.ts`, `apps/backend/src/modules/auth/reset.ts`, tests

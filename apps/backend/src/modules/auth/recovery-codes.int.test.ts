@@ -58,6 +58,29 @@ describe('recovery codes in the database', () => {
     ).toEqual([]);
   });
 
+  it('consumes a code once and leaves the rest of the batch unused', async () => {
+    const codes = await issueRecoveryCodes(repository);
+    const codeHash = hashOf(codes[0] ?? '');
+    const now = new Date('2026-03-01T12:00:00Z');
+
+    expect(await repository.consume({ codeHash, now })).toBe(true);
+    expect(await repository.consume({ codeHash, now })).toBe(false);
+
+    const rows = await db.select().from(recoveryCode);
+    expect(rows.filter((row) => row.usedAt !== null)).toEqual([
+      expect.objectContaining({ codeHash, usedAt: now }),
+    ]);
+  });
+
+  it('does not consume a code of a replaced batch', async () => {
+    const [oldCode] = await issueRecoveryCodes(repository);
+    await issueRecoveryCodes(repository);
+
+    expect(await repository.consume({ codeHash: hashOf(oldCode ?? ''), now: new Date() })).toBe(
+      false,
+    );
+  });
+
   it('keeps the old batch when the new one cannot be stored', async () => {
     const codes = await issueRecoveryCodes(repository);
     const duplicate = hashOf(codes[0] ?? '');
