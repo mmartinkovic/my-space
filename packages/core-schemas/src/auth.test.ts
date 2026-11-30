@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  authenticationResponseSchema,
   passkeyNicknameSchema,
   registrationResponseSchema,
   setupVerifyResponseSchema,
@@ -50,6 +51,34 @@ describe('registrationResponseSchema', () => {
     expect(
       registrationResponseSchema.safeParse({ ...registrationResponse([]), ...change }).success,
     ).toBe(false);
+  });
+});
+
+describe('authenticationResponseSchema', () => {
+  const assertion = {
+    id: 'AAEC',
+    rawId: 'AAEC',
+    type: 'public-key',
+    response: {
+      clientDataJSON: 'e30',
+      authenticatorData: 'oA',
+      signature: 'MEU',
+      userHandle: 'AQ',
+    },
+    clientExtensionResults: { prf: { enabled: true } },
+  };
+
+  it('accepts an assertion and strips extension results', () => {
+    const parsed = authenticationResponseSchema.parse(assertion);
+    expect(parsed.response.userHandle).toBe('AQ');
+    expect(parsed.clientExtensionResults).toEqual({});
+  });
+
+  it.each([
+    ['a missing signature', { response: { clientDataJSON: 'e30', authenticatorData: 'oA' } }],
+    ['a credential type other than public-key', { type: 'password' }],
+  ])('rejects %s', (_name, change) => {
+    expect(authenticationResponseSchema.safeParse({ ...assertion, ...change }).success).toBe(false);
   });
 });
 

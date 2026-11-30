@@ -64,6 +64,21 @@ describe('session repository', () => {
     const [row] = await database.db.select().from(session).where(eq(session.id, id));
     expect(row).toMatchObject({ lastSeenAt, expiresAt, createdAt });
   });
+
+  it('deletes sessions by token hash, by id and all at once', async () => {
+    await database.db.delete(session);
+    const byHash = randomBytes(32);
+    await insertRow(byHash);
+    const { id } = await insertRow(randomBytes(32));
+    await insertRow(randomBytes(32));
+    await insertRow(randomBytes(32));
+
+    await repository.deleteByTokenHash(byHash);
+    await repository.deleteById(id);
+    expect(await database.db.select().from(session)).toHaveLength(2);
+    expect(await repository.deleteAll()).toBe(2);
+    expect(await database.db.select().from(session)).toEqual([]);
+  });
 });
 
 describe('session service on PostgreSQL', () => {

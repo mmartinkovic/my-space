@@ -3,6 +3,7 @@ import type { HTTPMethods, RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 import { createTestSessions } from '../../test/sessions.ts';
+import type { LoginOptions } from '../modules/auth/login.routes.ts';
 import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
@@ -11,12 +12,26 @@ import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
 
 type RouteHook = (route: RouteOptions) => void;
 
+const notReached = () => Promise.reject(new Error('the auth hook rejects before the handler'));
+
+/** Login dependencies that are never called: these tests stop at the auth hook. */
+const unreachableLogin: LoginOptions = {
+  webauthn: {
+    registrationOptions: notReached,
+    verifyRegistration: notReached,
+    authenticationOptions: notReached,
+    verifyAuthentication: notReached,
+  },
+  authEvents: notReached,
+  clock: () => new Date(),
+};
+
 /**
- * The production app plus two protected probe routes. `onRoute` is attached before any route
+ * The production app (with login and logout) plus two protected probe routes. `onRoute` is attached before any route
  * exists, so it sees every route — the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
-  const app = buildTestApp({ sessions: testSessions.sessions });
+  const app = buildTestApp({ sessions: testSessions.sessions, login: unreachableLogin });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
   }
@@ -46,7 +61,13 @@ describe('route enumeration', () => {
     const protectedRoutes = routes.filter((route) => !isPublicRoute(route));
     // The probe routes of this test guarantee the check never runs on an empty list.
     expect(protectedRoutes.map((route) => `${route.method} ${route.url}`)).toEqual(
-      expect.arrayContaining(['GET /api/probe', 'HEAD /api/probe', 'POST /api/probe']),
+      expect.arrayContaining([
+        'GET /api/probe',
+        'HEAD /api/probe',
+        'POST /api/probe',
+        'POST /api/auth/logout',
+        'POST /api/auth/logout/everywhere',
+      ]),
     );
     for (const route of protectedRoutes) {
       const response = await app.inject({

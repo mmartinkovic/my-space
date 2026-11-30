@@ -23,7 +23,7 @@ Design: [ADR 0005](../decisions/0005-auth-passkeys.md), [SECURITY.md §3](../SEC
 
 ## Acceptance criteria
 - [x] Setup impossible without the token and impossible once a credential exists.
-- [ ] Login with a passkey creates a session; logout deletes it.
+- [x] Login with a passkey creates a session; logout deletes it.
 - [ ] Recovery code yields a recovery-scoped session that can only register a passkey; reuse of the code fails.
 - [ ] All non-public routes return 401 without a session (route-enumeration test).
 - [ ] Sensitive actions return 403 `step-up-required` without recent assertion.

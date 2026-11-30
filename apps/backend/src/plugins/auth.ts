@@ -1,5 +1,5 @@
 import { fastifyCookie, type CookieSerializeOptions } from '@fastify/cookie';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError } from '../errors.ts';
 import type { SessionRow } from '../modules/auth/session.repository.ts';
 import { fullSessionLifetimeMs, type SessionService } from '../modules/auth/session.service.ts';
@@ -46,9 +46,29 @@ export const sessionCookieOptions = {
   path: '/',
 } as const satisfies CookieSerializeOptions;
 
-const readSessionToken = (request: FastifyRequest): string | undefined => {
+/** The session token of the request's cookie, if it carries one (not validated). */
+export const readSessionToken = (request: FastifyRequest): string | undefined => {
   const header = request.headers.cookie;
   return header === undefined ? undefined : request.server.parseCookie(header)[sessionCookieName];
+};
+
+/** Sets the session cookie for a full session (30-day `Max-Age`, refreshed by sliding expiry). */
+export const writeSessionCookie = (reply: FastifyReply, token: string): void => {
+  reply.header(
+    'set-cookie',
+    reply.server.serializeCookie(sessionCookieName, token, {
+      ...sessionCookieOptions,
+      maxAge: fullSessionLifetimeMs / 1000,
+    }),
+  );
+};
+
+/** Tells the browser to drop the session cookie (logout). */
+export const clearSessionCookie = (reply: FastifyReply): void => {
+  reply.header(
+    'set-cookie',
+    reply.server.serializeCookie(sessionCookieName, '', { ...sessionCookieOptions, maxAge: 0 }),
+  );
 };
 
 const authenticatedSessions = new WeakMap<FastifyRequest, SessionRow>();
@@ -91,13 +111,7 @@ export const registerAuth = (app: FastifyInstance, { sessions }: AuthOptions): v
     }
     authenticatedSessions.set(request, authenticated.session);
     if (authenticated.renewed) {
-      reply.header(
-        'set-cookie',
-        request.server.serializeCookie(sessionCookieName, token, {
-          ...sessionCookieOptions,
-          maxAge: fullSessionLifetimeMs / 1000,
-        }),
-      );
+      writeSessionCookie(reply, token);
     }
   });
 };
