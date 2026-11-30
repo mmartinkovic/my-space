@@ -272,11 +272,21 @@ Split (2026-11-30) by the size rule into f1–f3. Decisions (owner, 2026-11-30):
 - **Notes (done 2026-11-30):** the route is registered by `recoveryRoutes` (`recovery` option of `buildApp`; `main.ts` unchanged — the shared `createRecoveryCodeRepository(db)` already has `replaceAll`). `RecoveryOptions.recoveryCodes` is now `Pick<RecoveryCodeRepository, 'consume' | 'replaceAll'>`. `SecurityAlert.kind` gained `recovery_codes_regenerated`. core-schemas: `recoveryCodesResponseSchema` (`{ recoveryCodes }`, shares the 10-code batch schema with `setupVerifyResponseSchema`). Response 200 `{ recoveryCodes }`; errors 403 `step-up-required`, 403 `recovery-session`. Audit: `recovery_codes_regenerated` (no detail). Besides the listed files: `security-alert.ts` (alert kind), `core-schemas/src/index.ts` (export). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (4), features/auth.md. **Deps:** P0-06f1
 
-#### [ ] P0-06g CLI `auth:reset`
-- **Files:** `apps/backend/src/cli.ts`, `apps/backend/src/modules/auth/reset.ts`, tests
-- **Do:** deletes credentials + recovery codes, prints a one-time setup token valid 15 min.
-- **Done:** integration test of the reset function.
-- **Ctx:** SECURITY.md §3 (5). **Deps:** P0-06f
+#### P0-06g CLI `auth:reset`
+Split (2026-11-30) by the size rule into g1–g2: the setup routes only knew the env `SETUP_TOKEN`, and the CLI runs in its own process, so the printed token needs storage the API can read. Decisions (owner, 2026-11-30): the token is stored as a SHA-256 hash + expiry in `app_settings`; after a reset only the CLI token opens setup (the env `SETUP_TOKEN` is for the very first setup only); the reset also deletes every session and WebAuthn challenge (`webauthn_user_handle` stays); it is audited with a new `auth_event_kind` value `auth_reset`.
+
+##### [x] P0-06g1 Reset function & CLI command
+- **Files:** `apps/backend/src/db/schema/{settings.ts,enums.ts}`, `apps/backend/src/db/migrations/` (generated migration + meta), `apps/backend/src/modules/auth/reset.ts`, `apps/backend/src/cli.ts`, tests, DATA-MODEL.md
+- **Do:** migration: `app_settings.setup_token_hash bytea NULL` + `setup_token_expires_at timestamptz NULL` (both NULL or both set), enum value `auth_reset`. `resetAuth({ db, now })` in one transaction (settings row locked): deletes passkeys, recovery codes, sessions and challenges, stores the hash of a new 32-byte base64url token with expiry `now + 15 min`, writes `auth_event` `auth_reset` (ip NULL, detail with the counts); returns the token and expiry. CLI `auth:reset` prints the token, its expiry and the next step.
+- **Done:** integration tests: everything deleted, only the hash stored (never the token), expiry 15 min, audit entry written, a second reset replaces the token; failure leaves the data untouched.
+- **Notes (done 2026-11-30):** migration `0002_auth_reset.sql` (`ALTER TYPE … ADD VALUE 'auth_reset'`, two nullable columns, CHECK `app_settings_setup_token_check`). `reset.ts` exports `resetAuth({ db, now })` → `{ setupToken, expiresAt, removed: { passkeys, recoveryCodes, sessions, challenges } }`, `hashSetupToken` (SHA-256; g2 compares with it) and `resetSetupTokenLifetimeMs`. The audit entry is written in the reset transaction (not via `AuthEventWriter`, which takes the pool), so a failed audit rolls the reset back. `cli.ts` commands now receive the whole `Config` (the reset message names `APP_ORIGIN`) and share a `withDatabase` helper. Besides the listed files: `settings.int.test.ts` (CHECK cases), SECURITY.md §3, CLAUDE.md commands row, ADR 0005 (reset command). Details and assumptions in SECURITY.md §3.
+- **Ctx:** SECURITY.md §3 (5), DATA-MODEL.md `app_settings`, `auth_event`. **Deps:** P0-06f
+
+##### [ ] P0-06g2 Setup accepts the reset token
+- **Files:** `apps/backend/src/modules/auth/{setup.routes.ts,setup.repository.ts}`, `apps/backend/src/{app.ts,main.ts}` (wiring), `apps/backend/test/app.ts`, tests, SECURITY.md
+- **Do:** setup is open while no passkey exists and the given token matches either the stored reset token (not expired) or — only while no reset token is stored — the env `SETUP_TOKEN`; setup works without the env token. Completion clears the stored token in its transaction.
+- **Done:** integration tests: reset token opens setup and is gone afterwards; expired reset token → 401; env token rejected once a reset token is stored; first setup with the env token unchanged.
+- **Ctx:** SECURITY.md §3 (1, 5). **Deps:** P0-06g1
 
 ### P0-07 Web shell
 #### [x] P0-07x Visual identity

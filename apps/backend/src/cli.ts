@@ -1,29 +1,53 @@
-import { formatConfigIssues, loadConfig } from './config.ts';
-import { createDatabase } from './db/client.ts';
+import { type Config, formatConfigIssues, loadConfig } from './config.ts';
+import { createDatabase, type DatabaseHandle } from './db/client.ts';
 import { runMigrations } from './db/migrate.ts';
+import { resetAuth } from './modules/auth/reset.ts';
+
+const withDatabase = async (
+  databaseUrl: string,
+  run: (database: DatabaseHandle) => Promise<string>,
+): Promise<string> => {
+  const database = createDatabase({
+    url: databaseUrl,
+    maxConnections: 1,
+    onPoolError: (error) => {
+      process.stderr.write(`database connection error: ${error.message}\n`);
+    },
+  });
+  try {
+    return await run(database);
+  } finally {
+    await database.close();
+  }
+};
 
 /**
  * Operator CLI: `node src/cli.ts <command>` (production: `docker compose run --rm backend
  * node src/cli.ts <command>`). Output goes to stdout/stderr for a human at a terminal.
  */
 const commands = {
-  'db:migrate': async (databaseUrl: string): Promise<string> => {
-    const database = createDatabase({
-      url: databaseUrl,
-      maxConnections: 1,
-      onPoolError: (error) => {
-        process.stderr.write(`database connection error: ${error.message}\n`);
-      },
-    });
-    try {
+  'db:migrate': (config: Config): Promise<string> =>
+    withDatabase(config.databaseUrl, async ({ db, pool }) => {
       // Fail fast on wrong credentials/host even when there is nothing to migrate (deploy.sh relies on it).
-      await database.pool.query('select 1');
-      const outcome = await runMigrations(database.db);
+      await pool.query('select 1');
+      const outcome = await runMigrations(db);
       return outcome === 'applied' ? 'Migrations applied.' : 'No migrations to apply yet.';
-    } finally {
-      await database.close();
-    }
-  },
+    }),
+
+  /** Lockout last resort (SECURITY.md §3 (5)); the token is printed here and nowhere else. */
+  'auth:reset': (config: Config): Promise<string> =>
+    withDatabase(config.databaseUrl, async ({ db }) => {
+      const { setupToken, expiresAt, removed } = await resetAuth({ db, now: new Date() });
+      return [
+        `Auth reset: removed ${String(removed.passkeys)} passkeys, ${String(removed.recoveryCodes)} recovery codes and ${String(removed.sessions)} sessions.`,
+        `One-time setup token, valid until ${expiresAt.toISOString()} (15 minutes):`,
+        '',
+        `  ${setupToken}`,
+        '',
+        `Open ${config.appOrigin}/setup and enter it to register a new passkey; new recovery codes are issued there.`,
+        'Running auth:reset again replaces the token.',
+      ].join('\n');
+    }),
 } as const;
 
 type CommandName = keyof typeof commands;
@@ -62,7 +86,7 @@ if (!result.ok) {
 }
 
 try {
-  const message = await commands[commandName](result.config.databaseUrl);
+  const message = await commands[commandName](result.config);
   process.stdout.write(`${message}\n`);
 } catch (error: unknown) {
   process.stderr.write(`${commandName} failed: ${describeErrorChain(error)}\n`);

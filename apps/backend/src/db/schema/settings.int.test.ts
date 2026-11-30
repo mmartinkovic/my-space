@@ -33,6 +33,8 @@ describe('app_settings', () => {
       spoilerAutoRevealHours: 24,
       bigMatchExtraTopCount: 4,
       webauthnUserHandle: null,
+      setupTokenHash: null,
+      setupTokenExpiresAt: null,
     });
     expect(rows[0]?.updatedAt).toBeInstanceOf(Date);
   });
@@ -55,6 +57,16 @@ describe('app_settings', () => {
     ['auto reveal after 721 h', { spoilerAutoRevealHours: 721 }, 'app_settings_auto_reveal_check'],
     ['a negative top count', { bigMatchExtraTopCount: -1 }, 'app_settings_big_match_count_check'],
     ['a top count of 11', { bigMatchExtraTopCount: 11 }, 'app_settings_big_match_count_check'],
+    [
+      'a setup token hash without expiry',
+      { setupTokenHash: Buffer.alloc(32), setupTokenExpiresAt: null },
+      'app_settings_setup_token_check',
+    ],
+    [
+      'a setup token expiry without hash',
+      { setupTokenHash: null, setupTokenExpiresAt: new Date() },
+      'app_settings_setup_token_check',
+    ],
   ])('rejects %s', async (_case, change, constraint) => {
     await expectViolation(update(change), constraint);
   });
@@ -65,6 +77,11 @@ describe('app_settings', () => {
     ['auto reveal after 720 h', { spoilerAutoRevealHours: 720 }],
     ['a top count of 0', { bigMatchExtraTopCount: 0 }],
     ['a top count of 10', { bigMatchExtraTopCount: 10 }],
+    [
+      'a setup token hash with expiry',
+      { setupTokenHash: Buffer.alloc(32), setupTokenExpiresAt: new Date() },
+    ],
+    ['no setup token', { setupTokenHash: null, setupTokenExpiresAt: null }],
   ])('accepts %s', async (_case, change) => {
     await expect(update(change)).resolves.toMatchObject({ rowCount: 1 });
   });

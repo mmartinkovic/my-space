@@ -36,7 +36,7 @@ Created by the migration of the first table that uses them. When an enum becomes
 | `session_scope` | `full`, `recovery` |
 | `client_kind` | `web`, `native` |
 | `challenge_kind` | `registration`, `authentication` |
-| `auth_event_kind` | `setup_completed`, `login_succeeded`, `login_failed`, `passkey_added`, `passkey_removed`, `recovery_code_used`, `recovery_codes_regenerated`, `session_revoked`, `ical_token_rotated` |
+| `auth_event_kind` | `setup_completed`, `login_succeeded`, `login_failed`, `passkey_added`, `passkey_removed`, `recovery_code_used`, `recovery_codes_regenerated`, `session_revoked`, `ical_token_rotated`, `auth_reset` |
 | `ical_feed` | `sports`, `school` |
 | `data_source` | `open_meteo`, `football_data`, `jolpica`, `openf1`, `telegram`, `web_push` |
 
@@ -57,6 +57,8 @@ Created by the migration of the first table that uses them. When an enum becomes
 | `spoiler_auto_reveal_hours` | `smallint` | default `24`, `CHECK (> 0 AND <= 720)` |
 | `big_match_extra_top_count` | `smallint` | default `4`, `CHECK (0..10)` |
 | `webauthn_user_handle` | `bytea NULL` | 32 random bytes, generated at setup; NULL = setup not completed |
+| `setup_token_hash` | `bytea NULL` | SHA-256 of the one-time setup token printed by the CLI `auth:reset`; NULL = no reset token pending |
+| `setup_token_expires_at` | `timestamptz NULL` | reset time + 15 min; `CHECK ((setup_token_hash IS NULL) = (setup_token_expires_at IS NULL))` |
 | `updated_at` | `timestamptz` | |
 
 ### `webauthn_credential`
