@@ -87,6 +87,15 @@ Set by Caddy for all responses unless noted:
 | Authenticated API | 300 / min |
 Fastify `trustProxy` is set to the Caddy container network only, so `X-Forwarded-For` cannot be spoofed from outside.
 
+Implementation (P0-06b): the groups are `rateLimitGroups` in `apps/backend/src/plugins/rate-limit.ts`, matched against the route pattern (keep both in sync); everything else — including unknown URLs and anonymous requests to protected routes — uses the 300 / min budget. One global `onRequest` hook calls `createRateLimit()` limiters of `@fastify/rate-limit`; over the limit → 429 `rate-limited` with `Retry-After` (seconds). The CSRF rule of §2 (T2) is `apps/backend/src/plugins/csrf-origin.ts`: every method except GET/HEAD needs `Origin` exactly equal to `APP_ORIGIN` (else 403 `origin-mismatch`), and Fastify's default `text/plain` parser is removed, so any body that is not `application/json` gets 415. The only Origin exemption is `POST /api/telegram/webhook` (server-to-server, no cookies, secret header). `onRequest` hooks run as rate limit → Origin → session, so floods and foreign requests never reach the session lookup.
+
+### Assumptions (P0-06b, 2026-11-30)
+- A group's limits are checked in order and a request counts towards a limit only if all earlier ones let it through: requests rejected by the 10 / min limit do not use up the 50 / day budget.
+- Counters live in process memory: a restart resets them, and each backend process counts on its own (one API process is planned).
+- IPv6 clients are counted per /64 (plugin default), so one host cannot rotate addresses within its prefix to escape the limit.
+- Requests without a body and without `Content-Type` (e.g. a bodyless DELETE) are accepted; the Origin check still applies to them.
+- The future native client (bearer tokens, ADR 0005) will need its own rule for the Origin check; until then non-browser clients cannot send state-changing requests.
+
 ## 7. Secrets handling
 | Secret | Where | Rotation |
 |---|---|---|

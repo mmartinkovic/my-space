@@ -8,7 +8,9 @@ import type { LoggerOptions } from './logger.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
+import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
 import { registerErrorHandling } from './plugins/error-handler.ts';
+import { registerRateLimit } from './plugins/rate-limit.ts';
 
 export type BuildAppOptions = {
   /** Logger options, or `false` to disable logging (tests). */
@@ -18,6 +20,8 @@ export type BuildAppOptions = {
    * Empty = trust no one, `request.ip` is the socket address.
    */
   readonly trustProxyCidrs: readonly string[];
+  /** `APP_ORIGIN`: the only origin allowed to send state-changing requests. */
+  readonly appOrigin: string;
   /** Dependencies `/api/health/ready` verifies. */
   readonly readinessChecks: readonly ReadinessCheck[];
   /** Resolves session cookies for the global auth hook. */
@@ -30,6 +34,7 @@ const readinessCheckTimeoutMs = 2000;
 export const buildApp = ({
   logger,
   trustProxyCidrs,
+  appOrigin,
   readinessChecks,
   sessions,
 }: BuildAppOptions) => {
@@ -40,6 +45,9 @@ export const buildApp = ({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
+  // `onRequest` hooks run in this order: rate limit → Origin check → session.
+  registerRateLimit(app);
+  registerCsrfOrigin(app, { appOrigin });
   registerAuth(app, { sessions });
   app.register(healthRoutes, {
     checks: readinessChecks,

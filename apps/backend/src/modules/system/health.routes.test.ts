@@ -6,8 +6,7 @@ import {
 import { livenessResponseSchema, readinessResponseSchema } from '@projectu/core-schemas';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { createTestSessions } from '../../../test/sessions.ts';
-import { buildApp } from '../../app.ts';
+import { buildTestApp } from '../../../test/app.ts';
 import { healthRoutes, type ReadinessCheck } from './health.routes.ts';
 
 const check = (name: string, isReady: () => Promise<boolean>): ReadinessCheck => ({
@@ -15,13 +14,7 @@ const check = (name: string, isReady: () => Promise<boolean>): ReadinessCheck =>
   isReady,
 });
 
-const appWith = (readinessChecks: readonly ReadinessCheck[]) =>
-  buildApp({
-    logger: false,
-    trustProxyCidrs: [],
-    readinessChecks,
-    sessions: createTestSessions().sessions,
-  });
+const appWith = (readinessChecks: readonly ReadinessCheck[]) => buildTestApp({ readinessChecks });
 
 describe('GET /api/health/live', () => {
   it('answers ok without any dependency', async () => {

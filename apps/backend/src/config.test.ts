@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { formatConfigIssues, loadConfig } from './config.ts';
 
 const databaseUrl = 'postgres://projectu:dev-password@127.0.0.1:5432/projectu';
-const validEnv = { NODE_ENV: 'development', DATABASE_URL: databaseUrl };
+const appOrigin = 'http://localhost:3000';
+const validEnv = { NODE_ENV: 'development', APP_ORIGIN: appOrigin, DATABASE_URL: databaseUrl };
+const appOriginRule =
+  'must be an http(s) origin without path or trailing slash, e.g. https://app.example.com';
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -14,6 +17,7 @@ describe('loadConfig', () => {
         backendHost: '127.0.0.1',
         backendPort: 4000,
         backendRoles: ['api', 'worker'],
+        appOrigin,
         trustProxyCidrs: [],
         databaseUrl,
       },
@@ -28,6 +32,7 @@ describe('loadConfig', () => {
         BACKEND_HOST: '0.0.0.0',
         BACKEND_PORT: '4100',
         BACKEND_ROLES: 'worker',
+        APP_ORIGIN: 'https://app.example.com',
         TRUST_PROXY_CIDRS: '172.18.0.0/16',
         DATABASE_URL: 'postgresql://app:secret@postgres:5432/projectu',
       }),
@@ -39,6 +44,7 @@ describe('loadConfig', () => {
         backendHost: '0.0.0.0',
         backendPort: 4100,
         backendRoles: ['worker'],
+        appOrigin: 'https://app.example.com',
         trustProxyCidrs: ['172.18.0.0/16'],
         databaseUrl: 'postgresql://app:secret@postgres:5432/projectu',
       },
@@ -46,14 +52,20 @@ describe('loadConfig', () => {
   });
 
   it.each([
-    [{ DATABASE_URL: databaseUrl }, 'NODE_ENV', 'is required'],
+    [{ APP_ORIGIN: appOrigin, DATABASE_URL: databaseUrl }, 'NODE_ENV', 'is required'],
     [{ ...validEnv, NODE_ENV: '' }, 'NODE_ENV', 'is required'],
     [
       { ...validEnv, NODE_ENV: 'staging' },
       'NODE_ENV',
       'must be one of: development, test, production',
     ],
-    [{ NODE_ENV: 'development' }, 'DATABASE_URL', 'is required'],
+    [{ NODE_ENV: 'development', APP_ORIGIN: appOrigin }, 'DATABASE_URL', 'is required'],
+    [{ NODE_ENV: 'development', DATABASE_URL: databaseUrl }, 'APP_ORIGIN', 'is required'],
+    [{ ...validEnv, APP_ORIGIN: 'app.example.com' }, 'APP_ORIGIN', appOriginRule],
+    [{ ...validEnv, APP_ORIGIN: 'ftp://app.example.com' }, 'APP_ORIGIN', appOriginRule],
+    [{ ...validEnv, APP_ORIGIN: 'https://app.example.com/' }, 'APP_ORIGIN', appOriginRule],
+    [{ ...validEnv, APP_ORIGIN: 'https://app.example.com/app' }, 'APP_ORIGIN', appOriginRule],
+    [{ ...validEnv, APP_ORIGIN: 'https://APP.example.com' }, 'APP_ORIGIN', appOriginRule],
     [
       { ...validEnv, DATABASE_URL: 'mysql://u:p@db/projectu' },
       'DATABASE_URL',
@@ -109,6 +121,7 @@ describe('loadConfig', () => {
     expect(result.ok ? [] : result.issues.map((issue) => issue.variable)).toEqual([
       'NODE_ENV',
       'BACKEND_PORT',
+      'APP_ORIGIN',
       'DATABASE_URL',
     ]);
   });

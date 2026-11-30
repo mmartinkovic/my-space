@@ -10,6 +10,9 @@ const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined 
 const ruleMessage = (rule: string) => (issue: { input: unknown }) =>
   issue.input === undefined ? 'is required' : rule;
 
+const appOriginRule =
+  'must be an http(s) origin without path or trailing slash, e.g. https://app.example.com';
+
 const envSchema = z
   .object({
     NODE_ENV: z.preprocess(
@@ -47,6 +50,15 @@ const envSchema = z
       emptyToUndefined,
       z.string().default(backendRoles.join(',')).pipe(backendRolesSchema),
     ),
+    APP_ORIGIN: z.preprocess(
+      emptyToUndefined,
+      z
+        .url({ protocol: /^https?$/, error: ruleMessage(appOriginRule) })
+        // Runs even when the URL check already failed, hence the parse guard.
+        .refine((value) => URL.canParse(value) && new URL(value).origin === value, {
+          error: appOriginRule,
+        }),
+    ),
     TRUST_PROXY_CIDRS: z.preprocess(emptyToUndefined, z.string().default('').pipe(cidrListSchema)),
     DATABASE_URL: z.preprocess(
       emptyToUndefined,
@@ -64,6 +76,7 @@ const envSchema = z
     backendHost: env.BACKEND_HOST,
     backendPort: env.BACKEND_PORT,
     backendRoles: env.BACKEND_ROLES,
+    appOrigin: env.APP_ORIGIN,
     trustProxyCidrs: env.TRUST_PROXY_CIDRS,
     databaseUrl: env.DATABASE_URL,
   }));

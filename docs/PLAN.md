@@ -176,10 +176,11 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Notes (done 2026-11-30):** `buildApp` takes a `sessions: SessionService` (`createSessionService({ repository, clock })`); tests use the in-memory repository and `signIn()` from `test/sessions.ts`. `@fastify/cookie` 11.1.5 is registered with `hook: false` — its own parsing hook would load at `ready()` and run after the auth hook, so the auth hook parses the header itself; later login routes set the cookie with `sessionCookieOptions` + `maxAge`. `sessionOf(request)` gives handlers the accepted session. `createAuthEventWriter(db)` is ready for P0-06c+. Unknown URLs need a session too (401), recovery sessions get 403 `recovery-session`; details and assumptions in SECURITY.md §4. The route-enumeration test (`plugins/auth.test.ts`) collects routes with `onRoute` and adds protected probe routes so it never checks an empty list.
 - **Ctx:** ADR 0005, SECURITY.md §3–4, DATA-MODEL.md `session`, `auth_event`. **Deps:** P0-04c
 
-#### [ ] P0-06b Origin check, JSON-only, rate limits
+#### [x] P0-06b Origin check, JSON-only, rate limits
 - **Files:** `apps/backend/src/plugins/{csrf-origin.ts,rate-limit.ts}`, tests
 - **Do:** non-GET requires `Origin == APP_ORIGIN` and `application/json` (remove Fastify's default `text/plain` parser — today a `text/plain` body is parsed and only rejected by validation); rate limits per SECURITY.md §6.
 - **Done:** tests: foreign Origin → 403, form content type → 415, limit exceeded → 429.
+- **Notes (done 2026-11-30):** `APP_ORIGIN` is now required config (an http(s) origin, no path or trailing slash; `http://localhost:3000` in dev) and a `buildApp` option. `@fastify/rate-limit` 11.3.0 is registered with `global: false`; one root `onRequest` hook applies the groups of SECURITY.md §6 through `createRateLimit()` limiters, created on the first request because the decorator only exists after `ready()`. Hook order: rate limit → Origin → session. `POST /api/telegram/webhook` is the only Origin exemption. Tests build the app with `buildTestApp()` from `test/app.ts` (defaults incl. `testAppOrigin`); state-changing test requests send `origin: testAppOrigin`. Details and assumptions in SECURITY.md §6.
 - **Ctx:** SECURITY.md §2 (T2), §6. **Deps:** P0-06a
 
 #### [ ] P0-06c Setup flow (first passkey + recovery codes)

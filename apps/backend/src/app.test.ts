@@ -2,25 +2,20 @@ import { errorResponseSchema } from '@projectu/core-schemas';
 import type { InjectOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { buildTestApp, testAppOrigin } from '../test/app.ts';
 import { createTestSessions } from '../test/sessions.ts';
-import { buildApp } from './app.ts';
 import { AppError, type AppErrorDetail } from './errors.ts';
 
 const internalSecret = 'db-password=hunter2';
 
 /**
- * App with throwaway routes that exercise each error path; requests carry a valid session, so
- * they get past the auth hook.
+ * App with throwaway routes that exercise each error path; requests carry a valid session and
+ * the app's Origin, so they get past the request guards.
  */
 const createTestApp = async () => {
   const testSessions = createTestSessions();
   const cookie = await testSessions.signIn();
-  const app = buildApp({
-    logger: false,
-    trustProxyCidrs: [],
-    readinessChecks: [],
-    sessions: testSessions.sessions,
-  });
+  const app = buildTestApp({ sessions: testSessions.sessions });
 
   app.get(
     '/items',
@@ -48,7 +43,7 @@ const createTestApp = async () => {
 
   return {
     inject: (options: InjectOptions) =>
-      app.inject({ ...options, headers: { ...options.headers, cookie } }),
+      app.inject({ ...options, headers: { ...options.headers, cookie, origin: testAppOrigin } }),
   };
 };
 

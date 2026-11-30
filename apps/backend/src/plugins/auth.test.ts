@@ -1,8 +1,8 @@
 import { errorResponseSchema } from '@projectu/core-schemas';
 import type { HTTPMethods, RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 import { createTestSessions } from '../../test/sessions.ts';
-import { buildApp } from '../app.ts';
 import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
@@ -16,12 +16,7 @@ type RouteHook = (route: RouteOptions) => void;
  * exists, so it sees every route — the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
-  const app = buildApp({
-    logger: false,
-    trustProxyCidrs: [],
-    readinessChecks: [],
-    sessions: testSessions.sessions,
-  });
+  const app = buildTestApp({ sessions: testSessions.sessions });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
   }
@@ -54,7 +49,11 @@ describe('route enumeration', () => {
       expect.arrayContaining(['GET /api/probe', 'HEAD /api/probe', 'POST /api/probe']),
     );
     for (const route of protectedRoutes) {
-      const response = await app.inject({ method: route.method, url: concreteUrl(route.url) });
+      const response = await app.inject({
+        method: route.method,
+        url: concreteUrl(route.url),
+        headers: { origin: testAppOrigin },
+      });
       expect(response.statusCode, `${route.method} ${route.url}`).toBe(401);
       // A HEAD response has no body to inspect.
       if (route.method !== 'HEAD') {
@@ -171,7 +170,7 @@ describe('auth hook', () => {
     const response = await createApp().inject({
       method: 'POST',
       url: '/api/probe',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', origin: testAppOrigin },
       payload: '{"broken":',
     });
     expect(response.statusCode).toBe(401);

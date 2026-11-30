@@ -27,6 +27,7 @@ const database = createDatabase({
 const app = buildApp({
   logger: createLoggerOptions(config),
   trustProxyCidrs: config.trustProxyCidrs,
+  appOrigin: config.appOrigin,
   readinessChecks: [databaseReadinessCheck(database.pool)],
   sessions: createSessionService({
     repository: createSessionRepository(database.db),
