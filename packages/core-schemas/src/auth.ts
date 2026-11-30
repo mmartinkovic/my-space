@@ -172,6 +172,15 @@ export const passkeyAddVerifyRequestSchema = z.object({
   response: registrationResponseSchema,
 });
 
+/**
+ * `POST /api/auth/recovery/passkey/verify` — finishes the registration a recovery session started
+ * with `POST /api/auth/recovery/passkey/options`; the answer is the new passkey and a full session.
+ */
+export const recoveryPasskeyVerifyRequestSchema = z.object({
+  nickname: passkeyNicknameSchema,
+  response: registrationResponseSchema,
+});
+
 /** `PATCH /api/auth/passkeys/:id` — renames a passkey. */
 export const passkeyRenameRequestSchema = z.object({ nickname: passkeyNicknameSchema });
 
@@ -212,6 +221,7 @@ export type PasskeyId = z.infer<typeof passkeyIdSchema>;
 export type Passkey = z.infer<typeof passkeySchema>;
 export type PasskeyListResponse = z.infer<typeof passkeyListResponseSchema>;
 export type PasskeyAddVerifyRequest = z.input<typeof passkeyAddVerifyRequestSchema>;
+export type RecoveryPasskeyVerifyRequest = z.input<typeof recoveryPasskeyVerifyRequestSchema>;
 export type PasskeyRenameRequest = z.input<typeof passkeyRenameRequestSchema>;
 export type SessionId = z.infer<typeof sessionIdSchema>;
 export type Session = z.infer<typeof sessionSchema>;
