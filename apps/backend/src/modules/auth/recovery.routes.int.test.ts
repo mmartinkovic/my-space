@@ -1,10 +1,21 @@
-import { errorResponseSchema } from '@projectu/core-schemas';
+import { errorResponseSchema, registrationOptionsSchema } from '@projectu/core-schemas';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, testAppOrigin } from '../../../test/app.ts';
 import { createTestDatabase } from '../../../test/db.ts';
-import { authEvent, recoveryCode, session } from '../../db/schema/index.ts';
+import {
+  createTestAuthenticator,
+  type TestAuthenticator,
+} from '../../../test/webauthn-authenticator.ts';
+import {
+  appSettings,
+  authEvent,
+  recoveryCode,
+  session,
+  webauthnChallenge,
+  webauthnCredential,
+} from '../../db/schema/index.ts';
 import { sessionCookieName } from '../../plugins/auth.ts';
 import { createAuthEventWriter } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
@@ -19,18 +30,28 @@ import type { SecurityAlert, SecurityAlertSender } from './security-alert.ts';
 import { createSessionRepository } from './session.repository.ts';
 import {
   createSessionService,
+  fullSessionLifetimeMs,
   hashSessionToken,
   recoverySessionLifetimeMs,
 } from './session.service.ts';
-import { createWebAuthnService } from './webauthn.service.ts';
+import { createWebAuthnService, generateUserHandle } from './webauthn.service.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
 
-const now = new Date('2026-03-01T12:00:00Z');
+const start = new Date('2026-03-01T12:00:00Z');
+let now = start;
 const clock = () => now;
 
 const recoveryCodes = createRecoveryCodeRepository(db);
+const credentials = createCredentialRepository(db);
+const webauthn = createWebAuthnService({
+  appOrigin: testAppOrigin,
+  rpId: new URL(testAppOrigin).hostname,
+  rpName: 'Dashboard',
+  challenges: createChallengeRepository(db),
+  credentials,
+});
 const sessions = createSessionService({ repository: createSessionRepository(db), clock });
 const authEvents = createAuthEventWriter(db);
 
@@ -44,26 +65,22 @@ const recordAlert: SecurityAlertSender = (alert) => {
 const createApp = (securityAlerts: SecurityAlertSender = recordAlert) =>
   buildTestApp({
     sessions,
-    login: {
-      webauthn: createWebAuthnService({
-        appOrigin: testAppOrigin,
-        rpId: new URL(testAppOrigin).hostname,
-        rpName: 'Dashboard',
-        challenges: createChallengeRepository(db),
-        credentials: createCredentialRepository(db),
-      }),
-      authEvents,
-      clock,
-    },
-    recovery: { recoveryCodes, authEvents, securityAlerts, clock },
+    login: { webauthn, authEvents, clock },
+    recovery: { recoveryCodes, webauthn, credentials, authEvents, securityAlerts, clock },
   });
 
 let app = createApp();
 let codes: readonly string[] = [];
+let userHandle = generateUserHandle();
 
 beforeEach(async () => {
   await db.delete(session);
   await db.delete(authEvent);
+  await db.delete(webauthnCredential);
+  await db.delete(webauthnChallenge);
+  userHandle = generateUserHandle();
+  await db.update(appSettings).set({ webauthnUserHandle: userHandle });
+  now = start;
   sentAlerts = [];
   codes = await issueRecoveryCodes(recoveryCodes);
   app = createApp();
@@ -265,5 +282,191 @@ describe('POST /api/auth/recovery', () => {
 
     expect(response.statusCode).toBe(204);
     expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
+  });
+});
+
+type RegistrationRequest = Parameters<TestAuthenticator['register']>[0]['options'];
+
+/** Registers a passkey the way setup does (no session) and stores it. */
+const registerPasskey = async (nickname: string): Promise<TestAuthenticator> => {
+  const authenticator = createTestAuthenticator();
+  const options = await webauthn.registrationOptions({
+    userHandle,
+    excludeCredentialIds: [],
+    sessionId: null,
+    now,
+  });
+  const { credential } = await webauthn.verifyRegistration({
+    response: authenticator.register({ options, origin: testAppOrigin }),
+    nickname,
+    now,
+  });
+  await db.insert(webauthnCredential).values(credential);
+  return authenticator;
+};
+
+const recoveryPasskeyRequest = (
+  step: 'options' | 'verify',
+  { cookie, payload }: { readonly cookie: string; readonly payload?: Record<string, unknown> },
+) =>
+  app.inject({
+    method: 'POST',
+    url: `/api/auth/recovery/passkey/${step}`,
+    headers: { origin: testAppOrigin, 'user-agent': 'vitest-browser', cookie },
+    ...(payload === undefined ? {} : { payload }),
+  });
+
+const requestOptions = async (cookie: string) => {
+  const response = await recoveryPasskeyRequest('options', { cookie });
+  expect(response.statusCode).toBe(200);
+  return registrationOptionsSchema.parse(response.json());
+};
+
+const verifyPasskey = ({
+  cookie,
+  authenticator,
+  options,
+}: {
+  readonly cookie: string;
+  readonly authenticator: TestAuthenticator;
+  readonly options: RegistrationRequest;
+}) =>
+  recoveryPasskeyRequest('verify', {
+    cookie,
+    payload: {
+      nickname: '  New phone ',
+      response: authenticator.register({ options, origin: testAppOrigin }),
+    },
+  });
+
+const recoverySessionIds = async () =>
+  (await db.select().from(session)).filter((row) => row.scope === 'recovery').map((row) => row.id);
+
+const storedCredentialCount = async () => (await credentials.list()).length;
+
+describe('POST /api/auth/recovery/passkey/*', () => {
+  it('turns the recovery session into a full session once a new passkey is registered', async () => {
+    await registerPasskey('Lost phone');
+    const cookie = await recoveryCookie();
+    const added = createTestAuthenticator();
+
+    const response = await verifyPasskey({
+      cookie,
+      authenticator: added,
+      options: await requestOptions(cookie),
+    });
+
+    expect(response.statusCode).toBe(204);
+    const fullCookie = sessionCookieOf(response);
+    expect(fullCookie).toMatchObject({ maxAge: fullSessionLifetimeMs / 1000, httpOnly: true });
+    const rows = await db.select().from(session);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      scope: 'full',
+      tokenHash: hashSessionToken(fullCookie?.value ?? ''),
+      expiresAt: new Date(now.getTime() + fullSessionLifetimeMs),
+    });
+    expect((await credentials.findByCredentialId(added.credentialId))?.nickname).toBe('New phone');
+    const trail = await auditTrail();
+    expect(trail).toHaveLength(2);
+    expect(trail).toEqual(
+      expect.arrayContaining([
+        { kind: 'recovery_code_used', detail: null },
+        { kind: 'passkey_added', detail: 'New phone' },
+      ]),
+    );
+
+    const signedIn = await app.inject({
+      method: 'GET',
+      url: '/api/auth/sessions',
+      headers: { cookie: `${sessionCookieName}=${fullCookie?.value ?? ''}` },
+    });
+    expect(signedIn.statusCode).toBe(200);
+    const reused = await recoveryPasskeyRequest('options', { cookie });
+    expect(reused.statusCode).toBe(401);
+  });
+
+  it('offers a registration bound to the recovery session that excludes registered passkeys', async () => {
+    const registered = await registerPasskey('Lost phone');
+    const cookie = await recoveryCookie();
+
+    const options = await requestOptions(cookie);
+
+    expect(options.user.id).toBe(userHandle.toString('base64url'));
+    expect(options.excludeCredentials?.map((credential) => credential.id)).toEqual([
+      registered.credentialId.toString('base64url'),
+    ]);
+    const [recoverySessionId] = await recoverySessionIds();
+    expect(await db.select().from(webauthnChallenge)).toEqual([
+      expect.objectContaining({ kind: 'registration', sessionId: recoverySessionId }),
+    ]);
+  });
+
+  it.each([
+    ['a setup challenge', 'setup'],
+    ["another session's challenge", 'other'],
+  ] as const)('rejects %s and keeps the recovery session', async (_name, owner) => {
+    await registerPasskey('Lost phone');
+    const cookie = await recoveryCookie();
+    const other = await sessions.create({
+      scope: 'full',
+      clientKind: 'web',
+      userAgent: 'laptop',
+      ip: '127.0.0.1',
+    });
+    const options = await webauthn.registrationOptions({
+      userHandle,
+      excludeCredentialIds: [],
+      sessionId: owner === 'setup' ? null : other.session.id,
+      now,
+    });
+
+    const response = await verifyPasskey({
+      cookie,
+      authenticator: createTestAuthenticator(),
+      options,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(errorCodeOf(response)).toBe('challenge-expired');
+    expect(await storedCredentialCount()).toBe(1);
+    expect(await recoverySessionIds()).toHaveLength(1);
+    expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
+  });
+
+  it('rejects an expired recovery session with 401', async () => {
+    await registerPasskey('Lost phone');
+    const cookie = await recoveryCookie();
+    const options = await requestOptions(cookie);
+    now = new Date(start.getTime() + recoverySessionLifetimeMs);
+
+    const optionsResponse = await recoveryPasskeyRequest('options', { cookie });
+    const verifyResponse = await verifyPasskey({
+      cookie,
+      authenticator: createTestAuthenticator(),
+      options,
+    });
+
+    for (const response of [optionsResponse, verifyResponse]) {
+      expect(response.statusCode).toBe(401);
+      expect(errorCodeOf(response)).toBe('unauthorized');
+    }
+    expect(await storedCredentialCount()).toBe(1);
+  });
+
+  it('rejects a passkey that is already registered', async () => {
+    const registered = await registerPasskey('Lost phone');
+    const cookie = await recoveryCookie();
+
+    const response = await verifyPasskey({
+      cookie,
+      authenticator: registered,
+      options: await requestOptions(cookie),
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(errorCodeOf(response)).toBe('passkey-already-registered');
+    expect(await storedCredentialCount()).toBe(1);
+    expect(await db.select().from(session)).toEqual([]);
   });
 });

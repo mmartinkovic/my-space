@@ -72,6 +72,8 @@ const app = buildApp({
   recovery: isApi
     ? {
         recoveryCodes: createRecoveryCodeRepository(database.db),
+        webauthn,
+        credentials,
         authEvents,
         // Telegram delivers security alerts from P1-03b on.
         securityAlerts: discardSecurityAlert,

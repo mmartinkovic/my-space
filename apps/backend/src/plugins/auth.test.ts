@@ -5,6 +5,7 @@ import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 import { createTestSessions } from '../../test/sessions.ts';
 import type { PasskeyOptions } from '../modules/auth/credentials.routes.ts';
 import type { LoginOptions } from '../modules/auth/login.routes.ts';
+import type { RecoveryOptions } from '../modules/auth/recovery.routes.ts';
 import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
@@ -41,16 +42,24 @@ const unreachablePasskeys: PasskeyOptions = {
   },
 };
 
+/** Recovery dependencies that are never called, for the same reason. */
+const unreachableRecovery: RecoveryOptions = {
+  ...unreachablePasskeys,
+  recoveryCodes: { consume: notReached },
+  securityAlerts: notReached,
+};
+
 /**
- * The production app (with login, logout, step-up, sessions and passkeys) plus two protected
- * probe routes. `onRoute` is attached before any route exists, so it sees every route — the
- * plugins of `buildApp` load only at `ready()`.
+ * The production app (with login, logout, step-up, sessions, passkeys and recovery) plus two
+ * protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
+ * the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
   const app = buildTestApp({
     sessions: testSessions.sessions,
     login: unreachableLogin,
     passkeys: unreachablePasskeys,
+    recovery: unreachableRecovery,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
@@ -96,6 +105,8 @@ describe('route enumeration', () => {
         'DELETE /api/auth/passkeys/:id',
         'GET /api/auth/sessions',
         'DELETE /api/auth/sessions/:id',
+        'POST /api/auth/recovery/passkey/options',
+        'POST /api/auth/recovery/passkey/verify',
       ]),
     );
     for (const route of protectedRoutes) {
@@ -204,6 +215,21 @@ describe('auth hook', () => {
     expect(response.statusCode).toBe(403);
     expect(errorCodeOf(response.body)).toBe('recovery-session');
   });
+
+  it.each(['options', 'verify'])(
+    'refuses a full session on the recovery passkey %s route with 403',
+    async (step) => {
+      const testSessions = createTestSessions();
+      const cookie = await testSessions.signIn();
+      const response = await createApp(testSessions).inject({
+        method: 'POST',
+        url: `/api/auth/recovery/passkey/${step}`,
+        headers: { cookie, origin: testAppOrigin },
+      });
+      expect(response.statusCode).toBe(403);
+      expect(errorCodeOf(response.body)).toBe('recovery-session-required');
+    },
+  );
 
   it('answers unknown URLs with 401 without a session and 404 with one', async () => {
     const testSessions = createTestSessions();
