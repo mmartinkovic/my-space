@@ -126,7 +126,7 @@ const envSchema = z
     databaseUrl: env.DATABASE_URL,
     webauthnRpId: env.WEBAUTHN_RP_ID,
     webauthnRpName: env.WEBAUTHN_RP_NAME,
-    /** `undefined` = setup disabled (the routes answer 404). */
+    /** `undefined` = only a reset token from `auth:reset` opens setup (SECURITY.md §3 (5)). */
     setupToken: env.SETUP_TOKEN,
   }));
 

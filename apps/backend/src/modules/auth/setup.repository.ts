@@ -1,40 +1,112 @@
+import { timingSafeEqual } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import { appSettings, webauthnCredential } from '../../db/schema/index.ts';
 import { replaceRecoveryCodes } from './recovery-codes.ts';
+import { hashSetupToken } from './reset.ts';
 import { generateUserHandle, type NewCredentialRow } from './webauthn.service.ts';
 
 const settingsId = 1;
 
-export type SetupOutcome = 'completed' | 'already-set-up';
+/** The token a setup request presents and what it is checked against (SECURITY.md §3 (1, 5)). */
+export type SetupTokenCheck = {
+  /** `setupToken` of the request body. */
+  readonly given: string;
+  /** Env `SETUP_TOKEN`; counts only while no reset token is stored. */
+  readonly envToken: string | undefined;
+  readonly now: Date;
+};
 
-/** Persistence of the one-time setup flow (SECURITY.md §3 (1)). */
+/**
+ * `closed`: a passkey exists, or no token can open setup (no reset token stored, no env token);
+ * `invalid-token`: setup could open, but not with the given token.
+ */
+export type SetupAccess = 'open' | 'closed' | 'invalid-token';
+
+export type SetupOutcome = 'completed' | Exclude<SetupAccess, 'open'>;
+
+type StoredSetupToken = {
+  readonly setupTokenHash: Buffer | null;
+  readonly setupTokenExpiresAt: Date | null;
+};
+
+const storedSetupTokenColumns = {
+  setupTokenHash: appSettings.setupTokenHash,
+  setupTokenExpiresAt: appSettings.setupTokenExpiresAt,
+};
+
+const settingsRowMissing = () => new Error('app_settings row missing; run db:migrate first');
+
+/** Constant-time over the SHA-256 digests; the digest length is no secret. */
+const isSameDigest = (stored: Buffer, given: Buffer) =>
+  stored.length === given.length && timingSafeEqual(stored, given);
+
+const accessOf = ({
+  credentialExists,
+  stored,
+  check,
+}: {
+  readonly credentialExists: boolean;
+  readonly stored: StoredSetupToken;
+  readonly check: SetupTokenCheck;
+}): SetupAccess => {
+  if (credentialExists) {
+    return 'closed';
+  }
+  const givenDigest = hashSetupToken(check.given);
+  if (stored.setupTokenHash !== null) {
+    // A stored reset token is the only key while it is stored, even once it has expired.
+    const isValid =
+      stored.setupTokenExpiresAt !== null &&
+      stored.setupTokenExpiresAt.getTime() > check.now.getTime() &&
+      isSameDigest(stored.setupTokenHash, givenDigest);
+    return isValid ? 'open' : 'invalid-token';
+  }
+  if (check.envToken === undefined) {
+    return 'closed';
+  }
+  return isSameDigest(hashSetupToken(check.envToken), givenDigest) ? 'open' : 'invalid-token';
+};
+
+/** Persistence of the setup flow (SECURITY.md §3 (1, 5)). */
 export type SetupRepository = {
-  /** `true` once any passkey is registered; setup is then closed for good. */
-  readonly hasCredentials: () => Promise<boolean>;
+  /**
+   * Setup is open while no passkey exists and the given token matches the stored reset token
+   * (`auth:reset`, not expired) or — only while none is stored — the env `SETUP_TOKEN`.
+   */
+  readonly access: (check: SetupTokenCheck) => Promise<SetupAccess>;
   /**
    * `app_settings.webauthn_user_handle`, generated and stored on the first call. Every passkey of
    * the owner shares it.
    */
   readonly userHandle: (now: Date) => Promise<Buffer>;
   /**
-   * Stores the first passkey and the recovery code hashes in one transaction. The settings row is
-   * locked first, so of two concurrent setups only one finds zero credentials; the other gets
-   * `already-set-up` and writes nothing.
+   * Stores the first passkey and the recovery code hashes and clears the stored reset token in one
+   * transaction. The settings row is locked first and access is checked again under the lock, so of
+   * two concurrent setups only one finds zero credentials, and a reset during the ceremony
+   * invalidates the token it replaced; a rejected setup writes nothing.
    */
   readonly complete: (input: {
     readonly credential: NewCredentialRow;
     readonly recoveryCodeHashes: readonly Buffer[];
+    readonly token: SetupTokenCheck;
   }) => Promise<SetupOutcome>;
 };
 
 export const createSetupRepository = (db: Database): SetupRepository => ({
-  hasCredentials: async () => {
-    const [found] = await db
+  access: async (check) => {
+    const [registered] = await db
       .select({ id: webauthnCredential.id })
       .from(webauthnCredential)
       .limit(1);
-    return found !== undefined;
+    const [stored] = await db
+      .select(storedSetupTokenColumns)
+      .from(appSettings)
+      .where(eq(appSettings.id, settingsId));
+    if (stored === undefined) {
+      throw settingsRowMissing();
+    }
+    return accessOf({ credentialExists: registered !== undefined, stored, check });
   },
 
   userHandle: async (now) => {
@@ -57,22 +129,30 @@ export const createSetupRepository = (db: Database): SetupRepository => ({
     return existing.userHandle;
   },
 
-  complete: ({ credential, recoveryCodeHashes }) =>
+  complete: ({ credential, recoveryCodeHashes, token }) =>
     db.transaction(async (transaction) => {
-      await transaction
-        .select({ id: appSettings.id })
+      const [stored] = await transaction
+        .select(storedSetupTokenColumns)
         .from(appSettings)
         .where(eq(appSettings.id, settingsId))
         .for('update');
+      if (stored === undefined) {
+        throw settingsRowMissing();
+      }
       const [registered] = await transaction
         .select({ id: webauthnCredential.id })
         .from(webauthnCredential)
         .limit(1);
-      if (registered !== undefined) {
-        return 'already-set-up';
+      const access = accessOf({ credentialExists: registered !== undefined, stored, check: token });
+      if (access !== 'open') {
+        return access;
       }
       await transaction.insert(webauthnCredential).values(credential);
       await replaceRecoveryCodes(transaction, recoveryCodeHashes);
+      await transaction
+        .update(appSettings)
+        .set({ setupTokenHash: null, setupTokenExpiresAt: null, updatedAt: token.now })
+        .where(eq(appSettings.id, settingsId));
       return 'completed';
     }),
 });

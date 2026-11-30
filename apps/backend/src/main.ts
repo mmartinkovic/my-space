@@ -57,16 +57,16 @@ const app = buildApp({
     clock,
   }),
   // Auth flows are an API module: a worker-only process answers their routes with 404 / 401.
-  setup:
-    config.setupToken === undefined || !isApi
-      ? { setupToken: undefined }
-      : {
-          setupToken: config.setupToken,
-          repository: createSetupRepository(database.db),
-          webauthn,
-          authEvents,
-          clock,
-        },
+  setup: isApi
+    ? {
+        enabled: true,
+        envSetupToken: config.setupToken,
+        repository: createSetupRepository(database.db),
+        webauthn,
+        authEvents,
+        clock,
+      }
+    : { enabled: false },
   login: isApi ? { webauthn, authEvents, clock } : undefined,
   passkeys: isApi ? { webauthn, credentials, authEvents, clock } : undefined,
   recovery: isApi
