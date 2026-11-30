@@ -20,6 +20,6 @@
 - Quiet hours don't affect 08:00 default; if the user sets reminder time to 23:00 → deferred to 07:00 next day, expired if past due.
 
 ## Acceptance criteria
-- [ ] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
+- [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
 - [ ] Integration test: updating `due_at` reschedules pending reminders; marking done cancels them.
 - [ ] Deadlines appear in the morning brief and the school iCal feed.
