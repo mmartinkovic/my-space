@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Database } from '../../db/client.ts';
+import type { Database, Transaction } from '../../db/client.ts';
 import { recoveryCode } from '../../db/schema/index.ts';
 
 /** Codes per batch (ADR 0005). */
@@ -55,6 +55,21 @@ export const normalizeRecoveryCode = (input: string): NormalizedRecoveryCode | u
 export const hashRecoveryCode = (code: NormalizedRecoveryCode): Buffer =>
   createHash('sha256').update(code, 'utf8').digest();
 
+/**
+ * Deletes every stored code and inserts the given hashes as one new batch. Runs inside the
+ * caller's transaction, so the batch is replaced together with the caller's other writes.
+ */
+export const replaceRecoveryCodes = async (
+  transaction: Transaction,
+  codeHashes: readonly Buffer[],
+): Promise<void> => {
+  const batchId = randomUUID();
+  await transaction.delete(recoveryCode);
+  await transaction
+    .insert(recoveryCode)
+    .values(codeHashes.map((codeHash) => ({ batchId, codeHash })));
+};
+
 /** Persistence of `recovery_code`; only hashes ever reach it. */
 export type RecoveryCodeRepository = {
   /** Deletes every stored code and inserts the given hashes as one new batch, atomically. */
@@ -63,27 +78,33 @@ export type RecoveryCodeRepository = {
 
 export const createRecoveryCodeRepository = (db: Database): RecoveryCodeRepository => ({
   replaceAll: async (codeHashes) => {
-    const batchId = randomUUID();
-    await db.transaction(async (transaction) => {
-      await transaction.delete(recoveryCode);
-      await transaction
-        .insert(recoveryCode)
-        .values(codeHashes.map((codeHash) => ({ batchId, codeHash })));
-    });
+    await db.transaction((transaction) => replaceRecoveryCodes(transaction, codeHashes));
   },
 });
 
+export type RecoveryCodeBatch = {
+  /** Display form (`ABCD-EFGH-IJKL-MNOP`): shown to the owner once, never stored or logged. */
+  readonly displayCodes: readonly string[];
+  /** What is stored: SHA-256 of each normalised code, in the same order. */
+  readonly codeHashes: readonly Buffer[];
+};
+
+/** Generates a fresh batch of `recoveryCodeCount` codes without storing it. */
+export const generateRecoveryCodes = (): RecoveryCodeBatch => {
+  const codes = Array.from({ length: recoveryCodeCount }, () =>
+    normalizedCodeSchema.parse(toBase32(randomBytes(codeBytes))),
+  );
+  return { displayCodes: codes.map(formatForDisplay), codeHashes: codes.map(hashRecoveryCode) };
+};
+
 /**
  * Generates a new batch, stores its hashes in place of the old batch and returns the codes in
- * display form (`ABCD-EFGH-IJKL-MNOP`). The plaintext exists only in this return value: it is
- * shown to the owner once and never stored or logged.
+ * display form. The plaintext exists only in this return value.
  */
 export const issueRecoveryCodes = async (
   repository: RecoveryCodeRepository,
 ): Promise<readonly string[]> => {
-  const codes = Array.from({ length: recoveryCodeCount }, () =>
-    normalizedCodeSchema.parse(toBase32(randomBytes(codeBytes))),
-  );
-  await repository.replaceAll(codes.map(hashRecoveryCode));
-  return codes.map(formatForDisplay);
+  const { displayCodes, codeHashes } = generateRecoveryCodes();
+  await repository.replaceAll(codeHashes);
+  return displayCodes;
 };

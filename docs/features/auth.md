@@ -22,7 +22,7 @@ Design: [ADR 0005](../decisions/0005-auth-passkeys.md), [SECURITY.md §3](../SEC
 - PWA standalone mode on iOS: WebAuthn works in Home Screen apps; test both Safari and standalone.
 
 ## Acceptance criteria
-- [ ] Setup impossible without the token and impossible once a credential exists.
+- [x] Setup impossible without the token and impossible once a credential exists.
 - [ ] Login with a passkey creates a session; logout deletes it.
 - [ ] Recovery code yields a recovery-scoped session that can only register a passkey; reuse of the code fails.
 - [ ] All non-public routes return 401 without a session (route-enumeration test).

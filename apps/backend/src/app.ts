@@ -6,6 +6,7 @@ import {
 import Fastify from 'fastify';
 import type { LoggerOptions } from './logger.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
+import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
@@ -26,6 +27,8 @@ export type BuildAppOptions = {
   readonly readinessChecks: readonly ReadinessCheck[];
   /** Resolves session cookies for the global auth hook. */
   readonly sessions: SessionService;
+  /** First-passkey setup; `{ setupToken: undefined }` disables it. */
+  readonly setup: SetupOptions;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -37,6 +40,7 @@ export const buildApp = ({
   appOrigin,
   readinessChecks,
   sessions,
+  setup,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -53,6 +57,7 @@ export const buildApp = ({
     checks: readinessChecks,
     checkTimeoutMs: readinessCheckTimeoutMs,
   });
+  app.register(setupRoutes, { setup, sessions });
   return app;
 };
 

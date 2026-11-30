@@ -1,0 +1,110 @@
+import { z } from 'zod';
+
+/** Passkey label chosen by the owner (`webauthn_credential.nickname`). */
+export const passkeyNicknameSchema = z.string().trim().min(1).max(60);
+
+/** `SETUP_TOKEN` as typed by the owner; compared in constant time by the server. */
+const setupTokenSchema = z.string().min(1).max(256);
+
+/** Transports defined by WebAuthn Level 3 (`AuthenticatorTransport`). */
+export const authenticatorTransports = [
+  'usb',
+  'nfc',
+  'ble',
+  'smart-card',
+  'hybrid',
+  'internal',
+] as const;
+
+export type AuthenticatorTransport = (typeof authenticatorTransports)[number];
+
+const isKnownTransport = (value: string): value is AuthenticatorTransport =>
+  authenticatorTransports.some((transport) => transport === value);
+
+/**
+ * Transports reported by the browser. Unknown values are dropped instead of rejected, so a
+ * browser that reports a newer transport can still register a passkey.
+ */
+const transportsSchema = z
+  .array(z.string().max(32))
+  .max(16)
+  .transform((values) => values.filter(isKnownTransport));
+
+const credentialTypeSchema = z.literal('public-key');
+
+/**
+ * `PublicKeyCredential.toJSON()` of `navigator.credentials.create()` (WebAuthn L3
+ * `RegistrationResponseJSON`); the server verifies its contents.
+ */
+export const registrationResponseSchema = z.object({
+  id: z.base64url(),
+  rawId: z.base64url(),
+  type: credentialTypeSchema,
+  response: z.object({
+    clientDataJSON: z.base64url(),
+    attestationObject: z.base64url(),
+    authenticatorData: z.base64url().exactOptional(),
+    transports: transportsSchema.exactOptional(),
+    publicKeyAlgorithm: z.int().exactOptional(),
+    publicKey: z.base64url().exactOptional(),
+  }),
+  authenticatorAttachment: z.enum(['platform', 'cross-platform']).exactOptional(),
+  clientExtensionResults: z.object({
+    credProps: z.object({ rk: z.boolean().exactOptional() }).exactOptional(),
+  }),
+});
+
+const requirementSchema = z.enum(['discouraged', 'preferred', 'required']);
+
+/**
+ * Options for `navigator.credentials.create()` (WebAuthn L3
+ * `PublicKeyCredentialCreationOptionsJSON`), as the server generates them.
+ */
+export const registrationOptionsSchema = z.object({
+  challenge: z.base64url(),
+  rp: z.object({ name: z.string(), id: z.string().exactOptional() }),
+  user: z.object({ id: z.base64url(), name: z.string(), displayName: z.string() }),
+  pubKeyCredParams: z.array(z.object({ alg: z.int(), type: credentialTypeSchema })),
+  timeout: z.int().exactOptional(),
+  excludeCredentials: z
+    .array(
+      z.object({
+        id: z.base64url(),
+        type: z.string(),
+        transports: z.array(z.string()).exactOptional(),
+      }),
+    )
+    .exactOptional(),
+  authenticatorSelection: z
+    .object({
+      authenticatorAttachment: z.enum(['platform', 'cross-platform']).exactOptional(),
+      requireResidentKey: z.boolean().exactOptional(),
+      residentKey: requirementSchema.exactOptional(),
+      userVerification: requirementSchema.exactOptional(),
+    })
+    .exactOptional(),
+  hints: z.array(z.enum(['hybrid', 'security-key', 'client-device'])).exactOptional(),
+  attestation: z.enum(['none', 'indirect', 'direct', 'enterprise']).exactOptional(),
+  extensions: z.object({ credProps: z.boolean().exactOptional() }).exactOptional(),
+});
+
+/** `POST /api/auth/setup/options` — starts registering the first passkey. */
+export const setupOptionsRequestSchema = z.object({ setupToken: setupTokenSchema });
+
+/** `POST /api/auth/setup/verify` — finishes the registration started by the options request. */
+export const setupVerifyRequestSchema = z.object({
+  setupToken: setupTokenSchema,
+  nickname: passkeyNicknameSchema,
+  response: registrationResponseSchema,
+});
+
+/** The 10 recovery codes (`ABCD-EFGH-IJKL-MNOP`), returned exactly once. */
+export const setupVerifyResponseSchema = z.object({
+  recoveryCodes: z.array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/)).length(10),
+});
+
+export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
+export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
+export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
+export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
+export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;
