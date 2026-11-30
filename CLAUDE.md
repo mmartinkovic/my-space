@@ -2,7 +2,7 @@
 
 ## Project
 Single-user personal dashboard (PWA on iPhone + desktop) for a CS student: morning brief, school deadlines, football & F1 with spoiler mode, iCal feeds, Telegram bot, inbox, budget, networking tools. Self-hosted on a home server (2 GB RAM, Docker Compose, Caddy). The server is the source of truth; all scheduling runs in the backend.
-Docs: [PLAN](docs/PLAN.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATA-MODEL](docs/DATA-MODEL.md) · [DATA-SOURCES](docs/DATA-SOURCES.md) · [SECURITY](docs/SECURITY.md) · [DEPLOYMENT](docs/DEPLOYMENT.md) · [features/](docs/features/) · [decisions/](docs/decisions/)
+Docs: [PLAN](docs/PLAN.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATA-MODEL](docs/DATA-MODEL.md) · [DATA-SOURCES](docs/DATA-SOURCES.md) · [SECURITY](docs/SECURITY.md) · [DEPLOYMENT](docs/DEPLOYMENT.md) · [DESIGN](docs/DESIGN.md) · [features/](docs/features/) · [decisions/](docs/decisions/)
 
 ## Communication
 - Reply to the user in **Slovak**. Write code, comments, docs, commit messages in **English**.
