@@ -19,6 +19,8 @@ export type SessionRepository = {
     readonly lastSeenAt: Date;
     readonly expiresAt: Date;
   }) => Promise<void>;
+  /** Sets `elevated_until`, the end of the session's step-up window. */
+  readonly elevate: (input: { readonly id: string; readonly elevatedUntil: Date }) => Promise<void>;
   /** Deletes the session with this token hash, if any. */
   readonly deleteByTokenHash: (tokenHash: Buffer) => Promise<void>;
   readonly deleteById: (id: string) => Promise<void>;
@@ -46,6 +48,10 @@ export const createSessionRepository = (db: Database): SessionRepository => ({
 
   extend: async ({ id, lastSeenAt, expiresAt }) => {
     await db.update(session).set({ lastSeenAt, expiresAt }).where(eq(session.id, id));
+  },
+
+  elevate: async ({ id, elevatedUntil }) => {
+    await db.update(session).set({ elevatedUntil }).where(eq(session.id, id));
   },
 
   deleteByTokenHash: async (tokenHash) => {

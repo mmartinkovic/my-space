@@ -9,6 +9,7 @@ import { loginRoutes, type LoginOptions } from './modules/auth/login.routes.ts';
 import { logoutRoutes } from './modules/auth/logout.routes.ts';
 import type { SessionService } from './modules/auth/session.service.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
+import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
@@ -31,7 +32,7 @@ export type BuildAppOptions = {
   readonly sessions: SessionService;
   /** First-passkey setup; `{ setupToken: undefined }` disables it. */
   readonly setup: SetupOptions;
-  /** Passkey login and logout; `undefined` leaves both unregistered (no `api` role). */
+  /** Passkey login, logout and step-up; `undefined` leaves them unregistered (no `api` role). */
   readonly login: LoginOptions | undefined;
 };
 
@@ -66,6 +67,7 @@ export const buildApp = ({
   if (login !== undefined) {
     app.register(loginRoutes, { ...login, sessions });
     app.register(logoutRoutes, { sessions, authEvents: login.authEvents });
+    app.register(stepUpRoutes, { webauthn: login.webauthn, sessions, clock: login.clock });
   }
   return app;
 };

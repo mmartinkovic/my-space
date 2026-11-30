@@ -27,7 +27,7 @@ const unreachableLogin: LoginOptions = {
 };
 
 /**
- * The production app (with login and logout) plus two protected probe routes. `onRoute` is attached before any route
+ * The production app (with login, logout and step-up) plus two protected probe routes. `onRoute` is attached before any route
  * exists, so it sees every route — the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
@@ -67,6 +67,8 @@ describe('route enumeration', () => {
         'POST /api/probe',
         'POST /api/auth/logout',
         'POST /api/auth/logout/everywhere',
+        'POST /api/auth/step-up/options',
+        'POST /api/auth/step-up/verify',
       ]),
     );
     for (const route of protectedRoutes) {

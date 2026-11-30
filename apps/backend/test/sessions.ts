@@ -40,6 +40,13 @@ export const createInMemorySessionRepository = (): SessionRepository & {
       }
       return Promise.resolve();
     },
+    elevate: ({ id, elevatedUntil }) => {
+      const row = rows.get(id);
+      if (row !== undefined) {
+        rows.set(id, { ...row, elevatedUntil });
+      }
+      return Promise.resolve();
+    },
     deleteByTokenHash: (tokenHash) => {
       for (const row of rows.values()) {
         if (row.tokenHash.equals(tokenHash)) {

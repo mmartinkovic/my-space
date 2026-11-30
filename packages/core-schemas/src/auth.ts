@@ -120,6 +120,12 @@ export const authenticationOptionsSchema = z.object({
 /** `POST /api/auth/login/verify` — finishes the assertion started by `POST /api/auth/login/options`. */
 export const loginVerifyRequestSchema = z.object({ response: authenticationResponseSchema });
 
+/** `POST /api/auth/step-up/verify` — finishes the assertion started by `POST /api/auth/step-up/options`. */
+export const stepUpVerifyRequestSchema = z.object({ response: authenticationResponseSchema });
+
+/** End of the step-up window (ISO 8601, UTC): sensitive actions are allowed until then. */
+export const stepUpResponseSchema = z.object({ elevatedUntil: z.iso.datetime() });
+
 /** `POST /api/auth/setup/options` — starts registering the first passkey. */
 export const setupOptionsRequestSchema = z.object({ setupToken: setupTokenSchema });
 
@@ -140,6 +146,8 @@ export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 export type AuthenticationOptions = z.infer<typeof authenticationOptionsSchema>;
 export type LoginVerifyRequest = z.input<typeof loginVerifyRequestSchema>;
+export type StepUpVerifyRequest = z.input<typeof stepUpVerifyRequestSchema>;
+export type StepUpResponse = z.infer<typeof stepUpResponseSchema>;
 export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
 export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
 export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;

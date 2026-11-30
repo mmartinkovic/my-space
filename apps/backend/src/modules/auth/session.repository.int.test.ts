@@ -65,6 +65,19 @@ describe('session repository', () => {
     expect(row).toMatchObject({ lastSeenAt, expiresAt, createdAt });
   });
 
+  it('sets the end of the step-up window of one session', async () => {
+    const { id } = await insertRow(randomBytes(32));
+    const { id: otherId } = await insertRow(randomBytes(32));
+    const elevatedUntil = later(10 * 60_000);
+
+    await repository.elevate({ id, elevatedUntil });
+
+    const [row] = await database.db.select().from(session).where(eq(session.id, id));
+    const [other] = await database.db.select().from(session).where(eq(session.id, otherId));
+    expect(row?.elevatedUntil).toEqual(elevatedUntil);
+    expect(other?.elevatedUntil).toBeNull();
+  });
+
   it('deletes sessions by token hash, by id and all at once', async () => {
     await database.db.delete(session);
     const byHash = randomBytes(32);

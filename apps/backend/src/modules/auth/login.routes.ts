@@ -7,7 +7,7 @@ import type { AuthEventWriter } from './auth-event.ts';
 import type { SessionService } from './session.service.ts';
 import type { VerifiedAuthentication, WebAuthnService } from './webauthn.service.ts';
 
-/** Dependencies of the login and logout routes; absent in a process without the `api` role. */
+/** Dependencies of the login, logout and step-up routes; absent in a process without the `api` role. */
 export type LoginOptions = {
   readonly webauthn: WebAuthnService;
   readonly authEvents: AuthEventWriter;
