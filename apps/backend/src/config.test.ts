@@ -3,9 +3,19 @@ import { formatConfigIssues, loadConfig } from './config.ts';
 
 const databaseUrl = 'postgres://projectu:dev-password@127.0.0.1:5432/projectu';
 const appOrigin = 'http://localhost:3000';
-const validEnv = { NODE_ENV: 'development', APP_ORIGIN: appOrigin, DATABASE_URL: databaseUrl };
+const validEnv = {
+  NODE_ENV: 'development',
+  APP_ORIGIN: appOrigin,
+  DATABASE_URL: databaseUrl,
+  WEBAUTHN_RP_ID: 'localhost',
+};
 const appOriginRule =
   'must be an http(s) origin without path or trailing slash, e.g. https://app.example.com';
+const rpIdRule = 'must be a lower-case domain without scheme or port, e.g. app.example.com';
+const rpIdOriginRule = 'must be the host of APP_ORIGIN or a parent domain of it';
+const setupTokenRule =
+  'must be at least 43 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
+const setupToken = 'a1b2c3d4'.repeat(8);
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -20,6 +30,9 @@ describe('loadConfig', () => {
         appOrigin,
         trustProxyCidrs: [],
         databaseUrl,
+        webauthnRpId: 'localhost',
+        webauthnRpName: 'Dashboard',
+        setupToken: undefined,
       },
     });
   });
@@ -35,6 +48,9 @@ describe('loadConfig', () => {
         APP_ORIGIN: 'https://app.example.com',
         TRUST_PROXY_CIDRS: '172.18.0.0/16',
         DATABASE_URL: 'postgresql://app:secret@postgres:5432/projectu',
+        WEBAUTHN_RP_ID: 'example.com',
+        WEBAUTHN_RP_NAME: 'My space',
+        SETUP_TOKEN: setupToken,
       }),
     ).toEqual({
       ok: true,
@@ -47,20 +63,23 @@ describe('loadConfig', () => {
         appOrigin: 'https://app.example.com',
         trustProxyCidrs: ['172.18.0.0/16'],
         databaseUrl: 'postgresql://app:secret@postgres:5432/projectu',
+        webauthnRpId: 'example.com',
+        webauthnRpName: 'My space',
+        setupToken,
       },
     });
   });
 
   it.each([
-    [{ APP_ORIGIN: appOrigin, DATABASE_URL: databaseUrl }, 'NODE_ENV', 'is required'],
+    [{ ...validEnv, NODE_ENV: undefined }, 'NODE_ENV', 'is required'],
     [{ ...validEnv, NODE_ENV: '' }, 'NODE_ENV', 'is required'],
     [
       { ...validEnv, NODE_ENV: 'staging' },
       'NODE_ENV',
       'must be one of: development, test, production',
     ],
-    [{ NODE_ENV: 'development', APP_ORIGIN: appOrigin }, 'DATABASE_URL', 'is required'],
-    [{ NODE_ENV: 'development', DATABASE_URL: databaseUrl }, 'APP_ORIGIN', 'is required'],
+    [{ ...validEnv, DATABASE_URL: undefined }, 'DATABASE_URL', 'is required'],
+    [{ ...validEnv, APP_ORIGIN: undefined }, 'APP_ORIGIN', 'is required'],
     [{ ...validEnv, APP_ORIGIN: 'app.example.com' }, 'APP_ORIGIN', appOriginRule],
     [{ ...validEnv, APP_ORIGIN: 'ftp://app.example.com' }, 'APP_ORIGIN', appOriginRule],
     [{ ...validEnv, APP_ORIGIN: 'https://app.example.com/' }, 'APP_ORIGIN', appOriginRule],
@@ -112,6 +131,34 @@ describe('loadConfig', () => {
       'TRUST_PROXY_CIDRS',
       'must be a comma-separated list of CIDRs, e.g. 172.18.0.0/16 (empty = none)',
     ],
+    [{ ...validEnv, WEBAUTHN_RP_ID: undefined }, 'WEBAUTHN_RP_ID', 'is required'],
+    [{ ...validEnv, WEBAUTHN_RP_ID: 'https://localhost' }, 'WEBAUTHN_RP_ID', rpIdRule],
+    [{ ...validEnv, WEBAUTHN_RP_ID: 'localhost:3000' }, 'WEBAUTHN_RP_ID', rpIdRule],
+    [{ ...validEnv, WEBAUTHN_RP_ID: 'LOCALHOST' }, 'WEBAUTHN_RP_ID', rpIdRule],
+    [{ ...validEnv, WEBAUTHN_RP_ID: '.example.com' }, 'WEBAUTHN_RP_ID', rpIdRule],
+    [
+      { ...validEnv, APP_ORIGIN: 'http://127.0.0.1:3000', WEBAUTHN_RP_ID: '127.0.0.1' },
+      'WEBAUTHN_RP_ID',
+      rpIdRule,
+    ],
+    [{ ...validEnv, WEBAUTHN_RP_ID: 'example.com' }, 'WEBAUTHN_RP_ID', rpIdOriginRule],
+    [
+      { ...validEnv, APP_ORIGIN: 'https://app.example.com', WEBAUTHN_RP_ID: 'ple.com' },
+      'WEBAUTHN_RP_ID',
+      rpIdOriginRule,
+    ],
+    [
+      { ...validEnv, APP_ORIGIN: 'https://example.com', WEBAUTHN_RP_ID: 'app.example.com' },
+      'WEBAUTHN_RP_ID',
+      rpIdOriginRule,
+    ],
+    [
+      { ...validEnv, WEBAUTHN_RP_NAME: 'x'.repeat(65) },
+      'WEBAUTHN_RP_NAME',
+      'must be 1-64 characters',
+    ],
+    [{ ...validEnv, SETUP_TOKEN: 'a'.repeat(42) }, 'SETUP_TOKEN', setupTokenRule],
+    [{ ...validEnv, SETUP_TOKEN: `${'a'.repeat(43)}+` }, 'SETUP_TOKEN', setupTokenRule],
   ])('%j → %s %s', (env, variable, message) => {
     expect(loadConfig(env)).toEqual({ ok: false, issues: [{ variable, message }] });
   });
@@ -123,12 +170,23 @@ describe('loadConfig', () => {
       'BACKEND_PORT',
       'APP_ORIGIN',
       'DATABASE_URL',
+      'WEBAUTHN_RP_ID',
     ]);
+  });
+
+  it('accepts the RP ID of a subdomain origin', () => {
+    const result = loadConfig({
+      ...validEnv,
+      APP_ORIGIN: 'https://app.example.com',
+      WEBAUTHN_RP_ID: 'app.example.com',
+    });
+    expect(result.ok && result.config.webauthnRpId).toBe('app.example.com');
   });
 
   it('never echoes received values in issues', () => {
     const secretLike = 'p4ssw0rd-should-not-appear';
     const result = loadConfig({
+      SETUP_TOKEN: `${secretLike}+`,
       NODE_ENV: secretLike,
       BACKEND_PORT: secretLike,
       DATABASE_URL: `mysql://u:${secretLike}@db/x`,

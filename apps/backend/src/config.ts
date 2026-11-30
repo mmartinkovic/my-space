@@ -13,6 +13,23 @@ const ruleMessage = (rule: string) => (issue: { input: unknown }) =>
 const appOriginRule =
   'must be an http(s) origin without path or trailing slash, e.g. https://app.example.com';
 
+const rpIdRule = 'must be a lower-case domain without scheme or port, e.g. app.example.com';
+const rpIdOriginRule = 'must be the host of APP_ORIGIN or a parent domain of it';
+/** Dot-separated DNS labels; the last one starts with a letter, so IP addresses are rejected. */
+const rpIdPattern = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
+
+const rpNameRule = 'must be 1-64 characters';
+
+/** 32 random bytes are 43 characters in base64url and 64 in hex (SECURITY.md §2, S3). */
+const setupTokenMinLength = 43;
+const setupTokenRule = `must be at least ${String(setupTokenMinLength)} characters of [A-Za-z0-9_-], e.g. from \`openssl rand -hex 32\``;
+
+/** WebAuthn: the RP ID must equal the origin's host or be a parent domain of it. */
+const isRpIdOfOrigin = ({ rpId, origin }: { readonly rpId: string; readonly origin: string }) => {
+  const host = new URL(origin).hostname;
+  return host === rpId || host.endsWith(`.${rpId}`);
+};
+
 const envSchema = z
   .object({
     NODE_ENV: z.preprocess(
@@ -69,6 +86,34 @@ const envSchema = z
         ),
       }),
     ),
+    WEBAUTHN_RP_ID: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: ruleMessage(rpIdRule) })
+        .max(253, { error: rpIdRule })
+        .regex(rpIdPattern, { error: rpIdRule }),
+    ),
+    WEBAUTHN_RP_NAME: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: ruleMessage(rpNameRule) })
+        .max(64, { error: rpNameRule })
+        .default('Dashboard'),
+    ),
+    SETUP_TOKEN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: setupTokenRule })
+        .min(setupTokenMinLength, { error: setupTokenRule })
+        .regex(/^[A-Za-z0-9_-]+$/, { error: setupTokenRule })
+        .optional(),
+    ),
+  })
+  .refine((env) => isRpIdOfOrigin({ rpId: env.WEBAUTHN_RP_ID, origin: env.APP_ORIGIN }), {
+    path: ['WEBAUTHN_RP_ID'],
+    error: rpIdOriginRule,
+    // Cross-field rule: only meaningful (and safe to run) once every variable parsed.
+    when: (payload) => payload.issues.length === 0,
   })
   .transform((env) => ({
     nodeEnv: env.NODE_ENV,
@@ -79,6 +124,10 @@ const envSchema = z
     appOrigin: env.APP_ORIGIN,
     trustProxyCidrs: env.TRUST_PROXY_CIDRS,
     databaseUrl: env.DATABASE_URL,
+    webauthnRpId: env.WEBAUTHN_RP_ID,
+    webauthnRpName: env.WEBAUTHN_RP_NAME,
+    /** `undefined` = setup disabled (the routes answer 404). */
+    setupToken: env.SETUP_TOKEN,
   }));
 
 /**
