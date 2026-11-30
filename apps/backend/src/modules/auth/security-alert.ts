@@ -5,7 +5,7 @@ import type { FastifyBaseLogger } from 'fastify';
  * (R1)), in addition to its `auth_event` entry.
  */
 export type SecurityAlert = {
-  readonly kind: 'recovery_code_used';
+  readonly kind: 'recovery_code_used' | 'recovery_codes_regenerated';
   /** Client address of the request that caused the event. */
   readonly ip: string;
   readonly at: Date;

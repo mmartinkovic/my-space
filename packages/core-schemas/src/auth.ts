@@ -140,10 +140,19 @@ export const setupVerifyRequestSchema = z.object({
   response: registrationResponseSchema,
 });
 
-/** The 10 recovery codes (`ABCD-EFGH-IJKL-MNOP`), returned exactly once. */
-export const setupVerifyResponseSchema = z.object({
-  recoveryCodes: z.array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/)).length(10),
-});
+/** A batch of 10 recovery codes in display form (`ABCD-EFGH-IJKL-MNOP`). */
+const recoveryCodeBatchSchema = z
+  .array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/))
+  .length(10);
+
+/** The 10 recovery codes of the first batch, returned exactly once. */
+export const setupVerifyResponseSchema = z.object({ recoveryCodes: recoveryCodeBatchSchema });
+
+/**
+ * `POST /api/auth/recovery-codes` — the new batch that replaced every earlier code, returned
+ * exactly once.
+ */
+export const recoveryCodesResponseSchema = z.object({ recoveryCodes: recoveryCodeBatchSchema });
 
 /**
  * `POST /api/auth/recovery` — a recovery code as the owner typed it; spaces, dashes and case are
@@ -217,6 +226,7 @@ export type SetupOptionsRequest = z.input<typeof setupOptionsRequestSchema>;
 export type SetupVerifyRequest = z.input<typeof setupVerifyRequestSchema>;
 export type SetupVerifyResponse = z.infer<typeof setupVerifyResponseSchema>;
 export type RecoveryRequest = z.input<typeof recoveryRequestSchema>;
+export type RecoveryCodesResponse = z.infer<typeof recoveryCodesResponseSchema>;
 export type PasskeyId = z.infer<typeof passkeyIdSchema>;
 export type Passkey = z.infer<typeof passkeySchema>;
 export type PasskeyListResponse = z.infer<typeof passkeyListResponseSchema>;

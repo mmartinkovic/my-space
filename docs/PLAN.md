@@ -265,10 +265,11 @@ Split (2026-11-30) by the size rule into f1–f3. Decisions (owner, 2026-11-30):
 - **Notes (done 2026-11-30):** `RecoveryOptions` gained `webauthn` (`Pick<WebAuthnService, 'registrationOptions' | 'verifyRegistration'>`) and `credentials` (`Pick<CredentialRepository, 'list' | 'userHandle' | 'add'>`); `main.ts` passes the shared instances. `plugins/auth.ts` has `recoverySessionRoutes` + `isRecoverySessionRoute`: these routes need a recovery session (full → 403 `recovery-session-required`), every other protected route a full one (recovery → 403 `recovery-session`). core-schemas: `recoveryPasskeyVerifyRequestSchema` (`{ nickname, response }`). Responses: options 200 registration options, verify 204 + full session cookie. Verify deletes the recovery session before storing the passkey (already gone → 401); errors 400 `challenge-expired`, 409 `passkey-already-registered`. Audit: `passkey_added` (nickname). Besides the listed files: `main.ts` (wiring), `core-schemas/src/index.ts` (export). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §2 (E1), §3 (4), §4. **Deps:** P0-06f1
 
-##### [ ] P0-06f3 Recovery code regeneration
+##### [x] P0-06f3 Recovery code regeneration
 - **Files:** `packages/core-schemas/src/auth.ts`, `apps/backend/src/modules/auth/recovery.routes.ts`, route-enumeration test, tests
 - **Do:** `POST /api/auth/recovery-codes` (full session + step-up) → 10 new codes returned once, old batch replaced; `auth_event` `recovery_codes_regenerated`; security-alert hook.
 - **Done:** integration tests: without step-up → 403; regeneration invalidates the old batch (old code → 400 on `/api/auth/recovery`), a new code works.
+- **Notes (done 2026-11-30):** the route is registered by `recoveryRoutes` (`recovery` option of `buildApp`; `main.ts` unchanged — the shared `createRecoveryCodeRepository(db)` already has `replaceAll`). `RecoveryOptions.recoveryCodes` is now `Pick<RecoveryCodeRepository, 'consume' | 'replaceAll'>`. `SecurityAlert.kind` gained `recovery_codes_regenerated`. core-schemas: `recoveryCodesResponseSchema` (`{ recoveryCodes }`, shares the 10-code batch schema with `setupVerifyResponseSchema`). Response 200 `{ recoveryCodes }`; errors 403 `step-up-required`, 403 `recovery-session`. Audit: `recovery_codes_regenerated` (no detail). Besides the listed files: `security-alert.ts` (alert kind), `core-schemas/src/index.ts` (export). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (4), features/auth.md. **Deps:** P0-06f1
 
 #### [ ] P0-06g CLI `auth:reset`

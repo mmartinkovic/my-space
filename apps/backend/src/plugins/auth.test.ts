@@ -45,7 +45,7 @@ const unreachablePasskeys: PasskeyOptions = {
 /** Recovery dependencies that are never called, for the same reason. */
 const unreachableRecovery: RecoveryOptions = {
   ...unreachablePasskeys,
-  recoveryCodes: { consume: notReached },
+  recoveryCodes: { consume: notReached, replaceAll: notReached },
   securityAlerts: notReached,
 };
 
@@ -107,6 +107,7 @@ describe('route enumeration', () => {
         'DELETE /api/auth/sessions/:id',
         'POST /api/auth/recovery/passkey/options',
         'POST /api/auth/recovery/passkey/verify',
+        'POST /api/auth/recovery-codes',
       ]),
     );
     for (const route of protectedRoutes) {

@@ -1,5 +1,6 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod';
 import {
+  recoveryCodesResponseSchema,
   recoveryPasskeyVerifyRequestSchema,
   recoveryRequestSchema,
   registrationOptionsSchema,
@@ -16,16 +17,18 @@ import type { AuthEventWriter } from './auth-event.ts';
 import type { CredentialRepository } from './credential.repository.ts';
 import {
   hashRecoveryCode,
+  issueRecoveryCodes,
   normalizeRecoveryCode,
   type RecoveryCodeRepository,
 } from './recovery-codes.ts';
 import { sendSecurityAlert, type SecurityAlertSender } from './security-alert.ts';
 import type { SessionService } from './session.service.ts';
+import { assertSteppedUp } from './step-up.ts';
 import type { NewCredentialRow, WebAuthnService } from './webauthn.service.ts';
 
 /** Dependencies of the recovery routes; absent in a process without the `api` role. */
 export type RecoveryOptions = {
-  readonly recoveryCodes: Pick<RecoveryCodeRepository, 'consume'>;
+  readonly recoveryCodes: Pick<RecoveryCodeRepository, 'consume' | 'replaceAll'>;
   readonly webauthn: Pick<WebAuthnService, 'registrationOptions' | 'verifyRegistration'>;
   readonly credentials: Pick<CredentialRepository, 'list' | 'userHandle' | 'add'>;
   readonly authEvents: AuthEventWriter;
@@ -40,6 +43,7 @@ export type RecoveryRoutesOptions = RecoveryOptions & { readonly sessions: Sessi
  * its own rate limit (SECURITY.md §4, §6); a valid code opens a `recovery` session, which the auth
  * hook lets reach only `POST /api/auth/recovery/passkey/{options,verify}` (SECURITY.md §2 (E1)).
  * Registering a passkey there ends the recovery session and opens a full one.
+ * `POST /api/auth/recovery-codes` replaces the codes; it needs a full session with step-up.
  */
 export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
   app,
@@ -172,6 +176,29 @@ export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
       request.log.warn({ passkeyId: added.id }, 'passkey added by a recovery session');
       writeSessionCookie(reply, token);
       return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    '/api/auth/recovery-codes',
+    { schema: { response: { 200: recoveryCodesResponseSchema } } },
+    async (request) => {
+      const now = clock();
+      assertSteppedUp({ session: sessionOf(request), now });
+      // One transaction deletes the old batch, used and unused codes alike, and stores the new one.
+      const displayCodes = await issueRecoveryCodes(recoveryCodes);
+      await authEvents({
+        kind: 'recovery_codes_regenerated',
+        ip: request.ip,
+        userAgent: request.headers['user-agent'] ?? null,
+      });
+      request.log.warn('recovery codes regenerated');
+      await sendSecurityAlert({
+        send: securityAlerts,
+        alert: { kind: 'recovery_codes_regenerated', ip: request.ip, at: now },
+        log: request.log,
+      });
+      return { recoveryCodes: [...displayCodes] };
     },
   );
 
