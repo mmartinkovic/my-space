@@ -169,10 +169,11 @@ Test instructions always name the exact branch: before the PR is merged they sta
 - **Ctx:** ARCHITECTURE.md §8, §10. **Deps:** P0-01c
 
 ### P0-06 Authentication backend
-#### [ ] P0-06a Sessions & global auth hook
+#### [x] P0-06a Sessions & global auth hook
 - **Files:** `apps/backend/src/plugins/auth.ts`, `apps/backend/src/modules/auth/{session.service.ts,session.repository.ts,auth-event.ts}`, tests
 - **Do:** opaque token (SHA-256 hash stored), `__Host-session` cookie with exact flags, 30-day sliding expiry, global `onRequest` hook with the public allowlist, `auth_event` writer; **route-enumeration test**.
 - **Done:** every non-allowlisted route → 401 without a session (test iterates all registered routes).
+- **Notes (done 2026-11-30):** `buildApp` takes a `sessions: SessionService` (`createSessionService({ repository, clock })`); tests use the in-memory repository and `signIn()` from `test/sessions.ts`. `@fastify/cookie` 11.1.5 is registered with `hook: false` — its own parsing hook would load at `ready()` and run after the auth hook, so the auth hook parses the header itself; later login routes set the cookie with `sessionCookieOptions` + `maxAge`. `sessionOf(request)` gives handlers the accepted session. `createAuthEventWriter(db)` is ready for P0-06c+. Unknown URLs need a session too (401), recovery sessions get 403 `recovery-session`; details and assumptions in SECURITY.md §4. The route-enumeration test (`plugins/auth.test.ts`) collects routes with `onRoute` and adds protected probe routes so it never checks an empty list.
 - **Ctx:** ADR 0005, SECURITY.md §3–4, DATA-MODEL.md `session`, `auth_event`. **Deps:** P0-04c
 
 #### [ ] P0-06b Origin check, JSON-only, rate limits

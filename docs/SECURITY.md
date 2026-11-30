@@ -58,6 +58,14 @@ Single user → authorization = "has a valid full session". Enforced by a Fastif
 
 A test enumerates all registered routes and fails if a non-allowlisted route answers without a session.
 
+Implementation (P0-06a): the allowlist is `publicRoutes` in `apps/backend/src/plugins/auth.ts` — exact Fastify route patterns, kept in sync with this table (the iCal pattern is added with its route in P3-07). `HEAD` is public exactly when `GET` is. A URL that matches no route also needs a session (401 instead of 404), so anonymous clients cannot map the API. A valid `recovery` session gets 403 `recovery-session` everywhere except the passkey registration routes of P0-06f. The hook runs in `onRequest`, before any body is parsed. Route handlers read the accepted session with `sessionOf(request)`.
+
+### Assumptions (P0-06a, 2026-11-30)
+- Sliding expiry writes at most once per hour: a full session seen more than an hour ago gets `last_seen_at = now`, `expires_at = now + 30 days` and a fresh cookie `Max-Age`. `last_seen_at` is therefore accurate to an hour.
+- The session token is hashed as its base64url string (43 characters); malformed cookie values are rejected without a database query.
+- The cookie is always `Secure`; browsers accept that on `http://localhost`, so local development needs no exception.
+- Bearer tokens for the future native client (ADR 0005) are not accepted yet.
+
 ## 5. Secure headers
 Set by Caddy for all responses unless noted:
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains` (add `preload` only after confirming all subdomains are HTTPS)

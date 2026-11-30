@@ -1,0 +1,100 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { SessionRepository, SessionRow } from './session.repository.ts';
+
+export type SessionScope = SessionRow['scope'];
+export type ClientKind = SessionRow['clientKind'];
+
+const minuteMs = 60_000;
+const dayMs = 24 * 60 * minuteMs;
+
+/** Sliding lifetime of a full session (ADR 0005). */
+export const fullSessionLifetimeMs = 30 * dayMs;
+/** Fixed lifetime of a recovery session (SECURITY.md §3 (4)); never extended. */
+export const recoverySessionLifetimeMs = 15 * minuteMs;
+/** A full session is extended at most once per this interval, so requests rarely write. */
+export const sessionRenewalIntervalMs = 60 * minuteMs;
+
+const lifetimeMs = (scope: SessionScope): number =>
+  scope === 'full' ? fullSessionLifetimeMs : recoverySessionLifetimeMs;
+
+const tokenBytes = 32;
+/** 32 random bytes in base64url without padding. */
+const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+const userAgentMaxLength = 300;
+
+/** SHA-256 of the token as sent by the client; only this hash is stored (ADR 0005). */
+export const hashSessionToken = (token: string): Buffer =>
+  createHash('sha256').update(token, 'utf8').digest();
+
+export type IssuedSession = {
+  /** The secret for the cookie; never stored or logged. */
+  readonly token: string;
+  readonly session: SessionRow;
+};
+
+export type AuthenticatedSession = {
+  readonly session: SessionRow;
+  /** `true` when this request extended the session, so the cookie lifetime must be refreshed. */
+  readonly renewed: boolean;
+};
+
+export type SessionService = {
+  readonly create: (input: {
+    readonly scope: SessionScope;
+    readonly clientKind: ClientKind;
+    readonly userAgent: string;
+    readonly ip: string;
+  }) => Promise<IssuedSession>;
+  /** Resolves a client token to its live session; `undefined` for unknown, expired or malformed tokens. */
+  readonly authenticate: (token: string) => Promise<AuthenticatedSession | undefined>;
+};
+
+export type SessionServiceOptions = {
+  readonly repository: SessionRepository;
+  readonly clock: () => Date;
+};
+
+export const createSessionService = ({
+  repository,
+  clock,
+}: SessionServiceOptions): SessionService => ({
+  create: async ({ scope, clientKind, userAgent, ip }) => {
+    const token = randomBytes(tokenBytes).toString('base64url');
+    // `created_at` and `expires_at` come from one reading of the clock: the recovery-lifetime CHECK compares them.
+    const now = clock();
+    const session = await repository.insert({
+      tokenHash: hashSessionToken(token),
+      scope,
+      clientKind,
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: new Date(now.getTime() + lifetimeMs(scope)),
+      userAgent: userAgent.slice(0, userAgentMaxLength),
+      ip,
+    });
+    return { token, session };
+  },
+
+  authenticate: async (token) => {
+    if (!tokenPattern.test(token)) {
+      return undefined;
+    }
+    const now = clock();
+    const session = await repository.findActiveByTokenHash({
+      tokenHash: hashSessionToken(token),
+      now,
+    });
+    if (session === undefined) {
+      return undefined;
+    }
+    const isRenewalDue =
+      session.scope === 'full' &&
+      now.getTime() - session.lastSeenAt.getTime() >= sessionRenewalIntervalMs;
+    if (!isRenewalDue) {
+      return { session, renewed: false };
+    }
+    const expiresAt = new Date(now.getTime() + fullSessionLifetimeMs);
+    await repository.extend({ id: session.id, lastSeenAt: now, expiresAt });
+    return { session: { ...session, lastSeenAt: now, expiresAt }, renewed: true };
+  },
+});

@@ -1,14 +1,26 @@
 import { errorResponseSchema } from '@projectu/core-schemas';
+import type { InjectOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { createTestSessions } from '../test/sessions.ts';
 import { buildApp } from './app.ts';
 import { AppError, type AppErrorDetail } from './errors.ts';
 
 const internalSecret = 'db-password=hunter2';
 
-/** App with throwaway routes that exercise each error path. */
-const createTestApp = () => {
-  const app = buildApp({ logger: false, trustProxyCidrs: [], readinessChecks: [] });
+/**
+ * App with throwaway routes that exercise each error path; requests carry a valid session, so
+ * they get past the auth hook.
+ */
+const createTestApp = async () => {
+  const testSessions = createTestSessions();
+  const cookie = await testSessions.signIn();
+  const app = buildApp({
+    logger: false,
+    trustProxyCidrs: [],
+    readinessChecks: [],
+    sessions: testSessions.sessions,
+  });
 
   app.get(
     '/items',
@@ -34,7 +46,10 @@ const createTestApp = () => {
     throw new AppError(detail);
   });
 
-  return app;
+  return {
+    inject: (options: InjectOptions) =>
+      app.inject({ ...options, headers: { ...options.headers, cookie } }),
+  };
 };
 
 const appErrorDetails: readonly AppErrorDetail[] = [
@@ -51,7 +66,7 @@ const parseError = (body: string) => errorResponseSchema.parse(JSON.parse(body))
 
 describe('error responses', () => {
   it('answers unknown routes with a 404 error body', async () => {
-    const response = await createTestApp().inject({ method: 'GET', url: '/nope' });
+    const response = await (await createTestApp()).inject({ method: 'GET', url: '/nope' });
     expect(response.statusCode).toBe(404);
     expect(parseError(response.body)).toEqual({
       error: { code: 'not-found', message: 'Route not found' },
@@ -59,7 +74,7 @@ describe('error responses', () => {
   });
 
   it('reports query validation issues with dotted paths', async () => {
-    const response = await createTestApp().inject({ method: 'GET', url: '/items?limit=0' });
+    const response = await (await createTestApp()).inject({ method: 'GET', url: '/items?limit=0' });
     expect(response.statusCode).toBe(400);
     const { error } = parseError(response.body);
     expect(error.code).toBe('validation');
@@ -67,7 +82,9 @@ describe('error responses', () => {
   });
 
   it('reports nested body validation issues', async () => {
-    const response = await createTestApp().inject({
+    const response = await (
+      await createTestApp()
+    ).inject({
       method: 'POST',
       url: '/items',
       payload: { name: '', tags: ['ok', 3] },
@@ -81,7 +98,7 @@ describe('error responses', () => {
   });
 
   it('passes valid input through', async () => {
-    const response = await createTestApp().inject({ method: 'GET', url: '/items?limit=5' });
+    const response = await (await createTestApp()).inject({ method: 'GET', url: '/items?limit=5' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ limit: 5 });
   });
@@ -95,7 +112,9 @@ describe('error responses', () => {
     ['rate-limited', 429, 'rate-limited'],
     ['upstream-unavailable', 503, 'upstream-unavailable'],
   ])('maps AppError %s to %i with code %s', async (kind, status, code) => {
-    const response = await createTestApp().inject({
+    const response = await (
+      await createTestApp()
+    ).inject({
       method: 'POST',
       url: '/app-error',
       payload: { kind },
@@ -105,7 +124,9 @@ describe('error responses', () => {
   });
 
   it('keeps validation issues of an AppError', async () => {
-    const response = await createTestApp().inject({
+    const response = await (
+      await createTestApp()
+    ).inject({
       method: 'POST',
       url: '/app-error',
       payload: { kind: 'validation' },
@@ -114,7 +135,7 @@ describe('error responses', () => {
   });
 
   it('hides internal error details and stack traces', async () => {
-    const response = await createTestApp().inject({ method: 'GET', url: '/boom' });
+    const response = await (await createTestApp()).inject({ method: 'GET', url: '/boom' });
     expect(response.statusCode).toBe(500);
     expect(parseError(response.body)).toEqual({
       error: { code: 'internal', message: 'Internal server error' },
@@ -125,7 +146,7 @@ describe('error responses', () => {
   });
 
   it('turns a response that violates its schema into a generic 500', async () => {
-    const response = await createTestApp().inject({ method: 'GET', url: '/bad-response' });
+    const response = await (await createTestApp()).inject({ method: 'GET', url: '/bad-response' });
     expect(response.statusCode).toBe(500);
     expect(parseError(response.body).error.code).toBe('internal');
     expect(response.body).not.toContain('not-a-uuid');
@@ -141,7 +162,9 @@ describe('error responses', () => {
       'unsupported-media-type',
     ],
   ])('rejects %s', async (_case, contentType, payload, status, code) => {
-    const response = await createTestApp().inject({
+    const response = await (
+      await createTestApp()
+    ).inject({
       method: 'POST',
       url: '/items',
       headers: { 'content-type': contentType },
