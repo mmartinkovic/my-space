@@ -329,11 +329,33 @@ Split on 2026-11-30 (size rule) into a1–a3. "Deps: P0-07a" elsewhere means all
 - **Notes (done 2026-11-30):** `proxy` in `src/proxy.ts` sets a fresh nonce (`createNonce`, 16 bytes from WebCrypto) per page request and puts `buildContentSecurityPolicy` (`src/lib/csp.ts`) on both the request (Next.js reads the nonce from it and stamps its scripts) and the response; development adds `'unsafe-eval'` (React rebuilds server error stacks with `eval`). `/sw.js` (`serviceWorkerPath`) gets `Cache-Control: no-cache, no-store, must-revalidate` — verified on `next start` that it survives static file serving. The matcher skips `/api/`, `_next/static/`, `_next/image`, `/icons/`, `/favicon*` and link prefetches; matcher tests use `unstable_doesMiddlewareMatch` from `next/experimental/testing/server`. Style `'unsafe-inline'` stays (SECURITY.md §5).
 - **Ctx:** SECURITY.md §5. **Deps:** P0-07a
 
-#### [ ] P0-07c Auth pages
-- **Files:** `apps/web/src/app/{setup,login,recovery}/**`, `apps/web/src/features/auth/**`
-- **Do:** WebAuthn ceremonies via `@simplewebauthn/browser`; recovery codes shown once with copy/download.
-- **Done:** component tests for login and recovery forms (validation, error states).
-- **Ctx:** features/auth.md. **Deps:** P0-07b, P0-06f
+#### P0-07c Auth pages
+Split on 2026-11-30 (size rule) into c1–c4: the original scope (three pages, the recovery-codes view, the WebAuthn wrapper, error texts in core-i18n) was ~18 files. "Deps: P0-07c" elsewhere means all four are merged; the owner checkpoint "after P0-07c" comes after c4.
+
+#### [x] P0-07c1 Passkey ceremonies & auth flows (client)
+- **Files:** `apps/web/package.json` (+ lockfile), `apps/web/src/features/auth/{passkey-ceremony.ts,auth-flows.ts,auth-error.ts}` + tests, `packages/core-i18n/src/{sk,en}.ts`, ARCHITECTURE.md §11
+- **Do:** `@simplewebauthn/browser` wrapper: `createPasskey(options)` / `getPasskey(options)` → result with the response parsed by the core-schemas response schema, or a ceremony failure (`unsupported` | `cancelled` | `already-registered` | `failed`); auth flows over the API client (`login`, `setup`, `recover`, `registerRecoveryPasskey`), each options → ceremony → verify, returning a result instead of throwing; `authErrorMessage` maps every API error code of the auth routes and every ceremony failure to a sk/en text.
+- **Done:** unit tests: ceremony failures classified (browser errors mocked), each flow's happy path and failure at every step (fake `fetch`), error-message table complete in sk and en.
+- **Notes (done 2026-11-30):** `@simplewebauthn/browser` 14.0.0; the web app also depends on `zod` directly (`z.undefined()` for 204 answers). `passkey-ceremony.ts`: `createPasskey` / `getPasskey` → `CeremonyResult` (`{ ok, response }` or `{ ok: false, error: CeremonyFailure }`, `kind: 'ceremony'`, `reason`, browser error as `cause`); `NotAllowedError` (dismissed or timed out — WebAuthn does not say which) and an aborted ceremony are `cancelled`, a missing WebAuthn API or an authenticator without resident keys / user verification / a supported algorithm is `unsupported`; a browser result that fails the core-schemas response schema is `failed`. `auth-flows.ts`: `createAuthFlows({ api, ceremonies })` → `AuthFlows` (`login()`, `setup({ setupToken, nickname })` → `{ recoveryCodes }`, `recover(code)`, `registerRecoveryPasskey(nickname)`), each a `FlowResult` whose error is `AuthFailure = ApiError | CeremonyFailure`; pages use the `authFlows` instance (web API client + browser WebAuthn), tests build their own. `auth-error.ts`: `authErrorMessage(error, locale)`; the codes with their own text are `authApiErrorCodes` (dictionary `auth.errors.api`, keyed by the API code), any other code and `invalid-response` get `auth.errors.unexpected`, `network` its own text. A 401 has the generic `unauthorized` text; c4 decides by the code when to go back to step 1.
+- **Ctx:** features/auth.md, SECURITY.md §3. **Deps:** P0-07b, P0-06f
+
+#### [ ] P0-07c2 Login page
+- **Files:** `apps/web/src/app/login/page.tsx`, `apps/web/src/features/auth/login-form.tsx` + test, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** "Sign in with a passkey" button running the `login` flow → `/`; pending state; error text; link to `/recovery`.
+- **Done:** component test: success navigates home, a cancelled ceremony and an API error show their texts, the button is disabled while pending.
+- **Ctx:** features/auth.md. **Deps:** P0-07c1
+
+#### [ ] P0-07c3 Setup page & recovery codes
+- **Files:** `apps/web/src/app/setup/page.tsx`, `apps/web/src/features/auth/{setup-form.tsx,recovery-codes.tsx}` + tests, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** setup token + passkey nickname form (validated with the core-schemas rules) running the `setup` flow; then the 10 recovery codes shown once with copy (clipboard) and download (`.txt`), and a "saved them" step leading to `/`. `RecoveryCodes` is reused by P0-07d (regeneration).
+- **Done:** component tests: validation messages, invalid token / setup unavailable texts, codes shown after success, copy and download offered.
+- **Ctx:** features/auth.md. **Deps:** P0-07c1
+
+#### [ ] P0-07c4 Recovery page
+- **Files:** `apps/web/src/app/recovery/page.tsx`, `apps/web/src/features/auth/recovery-form.tsx` + test, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** step 1 recovery code (`recover` flow); step 2 nickname + new passkey (`registerRecoveryPasskey` flow) → `/`; an expired recovery session (401) returns to step 1 with its text.
+- **Done:** component tests: empty code rejected, invalid code text, passkey step after a valid code, expired recovery session back to step 1.
+- **Ctx:** features/auth.md. **Deps:** P0-07c1
 
 #### [ ] P0-07d Settings → Security page
 - **Files:** `apps/web/src/app/settings/security/**`, `apps/web/src/features/auth/**`

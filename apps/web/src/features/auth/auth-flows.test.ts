@@ -1,0 +1,284 @@
+import { cookieAuth, createApiClient, type FetchLike } from '@projectu/core-api-client';
+import type {
+  AuthenticationOptions,
+  AuthenticationResponse,
+  RegistrationOptions,
+  RegistrationResponse,
+} from '@projectu/core-schemas';
+import { describe, expect, it, vi } from 'vitest';
+import { createAuthFlows, type PasskeyCeremonies } from './auth-flows.ts';
+import type { CeremonyFailure } from './passkey-ceremony.ts';
+
+type Reply = { readonly status: number; readonly body?: unknown };
+type Sent = { readonly url: string; readonly body: unknown };
+
+const authenticationOptions: AuthenticationOptions = {
+  challenge: 'Y2hhbGxlbmdl',
+  rpId: 'localhost',
+  userVerification: 'required',
+};
+
+const registrationOptions: RegistrationOptions = {
+  challenge: 'Y2hhbGxlbmdl',
+  rp: { name: 'My Space', id: 'localhost' },
+  user: { id: 'dXNlcg', name: 'owner', displayName: 'Owner' },
+  pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
+};
+
+const assertion: AuthenticationResponse = {
+  id: 'Y3JlZA',
+  rawId: 'Y3JlZA',
+  type: 'public-key',
+  response: { clientDataJSON: 'e30', authenticatorData: 'YXV0aA', signature: 'c2ln' },
+  clientExtensionResults: {},
+};
+
+const attestation: RegistrationResponse = {
+  id: 'Y3JlZA',
+  rawId: 'Y3JlZA',
+  type: 'public-key',
+  response: { clientDataJSON: 'e30', attestationObject: 'o2Nm', transports: ['internal'] },
+  clientExtensionResults: {},
+};
+
+const recoveryCodes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map(
+  (letter) => `ABCD-EFGH-IJKL-MNO${letter}`,
+);
+
+const cancelled: CeremonyFailure = { kind: 'ceremony', reason: 'cancelled', cause: undefined };
+
+const apiError = (status: number, code: string): Reply => ({
+  status,
+  body: { error: { code, message: code } },
+});
+
+/** Flows over a real API client whose `fetch` answers per URL and records what was sent. */
+const setup = ({
+  replies,
+  ceremonies = {},
+}: {
+  replies: Readonly<Record<string, Reply>>;
+  ceremonies?: Partial<PasskeyCeremonies>;
+}) => {
+  const sent: Sent[] = [];
+  const fetch: FetchLike = (url, request) => {
+    const body: unknown = request.body === undefined ? undefined : JSON.parse(request.body);
+    sent.push({ url, body });
+    const reply = replies[url];
+    if (reply === undefined) return Promise.reject(new TypeError('Failed to fetch'));
+    return Promise.resolve({
+      ok: reply.status >= 200 && reply.status < 300,
+      status: reply.status,
+      text: () => Promise.resolve(reply.body === undefined ? '' : JSON.stringify(reply.body)),
+    });
+  };
+  const createPasskey = vi.fn<PasskeyCeremonies['createPasskey']>(() =>
+    Promise.resolve({ ok: true, response: attestation }),
+  );
+  const getPasskey = vi.fn<PasskeyCeremonies['getPasskey']>(() =>
+    Promise.resolve({ ok: true, response: assertion }),
+  );
+  const flows = createAuthFlows({
+    api: createApiClient({ baseUrl: '', auth: cookieAuth, fetch }),
+    ceremonies: { createPasskey, getPasskey, ...ceremonies },
+  });
+  return { flows, sent, createPasskey, getPasskey };
+};
+
+describe('login', () => {
+  const replies = {
+    '/api/auth/login/options': { status: 200, body: authenticationOptions },
+    '/api/auth/login/verify': { status: 204 },
+  };
+
+  it('asks for options, runs the passkey prompt and sends the assertion', async () => {
+    const { flows, sent, getPasskey } = setup({ replies });
+
+    const result = await flows.login();
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(getPasskey).toHaveBeenCalledWith(authenticationOptions);
+    expect(sent).toEqual([
+      { url: '/api/auth/login/options', body: {} },
+      { url: '/api/auth/login/verify', body: { response: assertion } },
+    ]);
+  });
+
+  it('stops before the prompt when the options are refused', async () => {
+    const { flows, sent, getPasskey } = setup({
+      replies: { ...replies, '/api/auth/login/options': apiError(429, 'rate-limited') },
+    });
+
+    const result = await flows.login();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'rate-limited' } });
+    expect(getPasskey).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('returns a failed prompt without calling verify', async () => {
+    const { flows, sent } = setup({
+      replies,
+      ceremonies: { getPasskey: () => Promise.resolve({ ok: false, error: cancelled }) },
+    });
+
+    const result = await flows.login();
+
+    expect(result).toEqual({ ok: false, error: cancelled });
+    expect(sent.map(({ url }) => url)).toEqual(['/api/auth/login/options']);
+  });
+
+  it('returns the error of a rejected assertion', async () => {
+    const { flows } = setup({
+      replies: { ...replies, '/api/auth/login/verify': apiError(400, 'unknown-passkey') },
+    });
+
+    const result = await flows.login();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'unknown-passkey' } });
+  });
+
+  it('returns a network failure', async () => {
+    const { flows } = setup({ replies: {} });
+
+    const result = await flows.login();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'network' } });
+  });
+});
+
+describe('setup', () => {
+  const replies = {
+    '/api/auth/setup/options': { status: 200, body: registrationOptions },
+    '/api/auth/setup/verify': { status: 200, body: { recoveryCodes } },
+  };
+  const input = { setupToken: 'token-from-cli', nickname: 'iPhone' };
+
+  it('registers the passkey with the token and answers the recovery codes', async () => {
+    const { flows, sent, createPasskey } = setup({ replies });
+
+    const result = await flows.setup(input);
+
+    expect(result).toEqual({ ok: true, data: { recoveryCodes } });
+    expect(createPasskey).toHaveBeenCalledWith(registrationOptions);
+    expect(sent).toEqual([
+      { url: '/api/auth/setup/options', body: { setupToken: 'token-from-cli' } },
+      {
+        url: '/api/auth/setup/verify',
+        body: { setupToken: 'token-from-cli', nickname: 'iPhone', response: attestation },
+      },
+    ]);
+  });
+
+  it.each([
+    { status: 401, code: 'invalid-setup-token' },
+    { status: 404, code: 'setup-unavailable' },
+  ])('stops before the prompt on $status $code', async ({ status, code }) => {
+    const { flows, createPasskey } = setup({
+      replies: { ...replies, '/api/auth/setup/options': apiError(status, code) },
+    });
+
+    const result = await flows.setup(input);
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', status, code } });
+    expect(createPasskey).not.toHaveBeenCalled();
+  });
+
+  it('returns a failed prompt without calling verify', async () => {
+    const failure: CeremonyFailure = { kind: 'ceremony', reason: 'unsupported', cause: undefined };
+    const { flows, sent } = setup({
+      replies,
+      ceremonies: { createPasskey: () => Promise.resolve({ ok: false, error: failure }) },
+    });
+
+    const result = await flows.setup(input);
+
+    expect(result).toEqual({ ok: false, error: failure });
+    expect(sent.map(({ url }) => url)).toEqual(['/api/auth/setup/options']);
+  });
+
+  it('treats a verify answer without the 10 codes as an invalid response', async () => {
+    const { flows } = setup({
+      replies: {
+        ...replies,
+        '/api/auth/setup/verify': { status: 200, body: { recoveryCodes: [] } },
+      },
+    });
+
+    const result = await flows.setup(input);
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'invalid-response', status: 200 } });
+  });
+});
+
+describe('recover', () => {
+  it('sends the code as typed', async () => {
+    const { flows, sent } = setup({ replies: { '/api/auth/recovery': { status: 204 } } });
+
+    const result = await flows.recover('abcd efgh-ijkl mnop');
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(sent).toEqual([{ url: '/api/auth/recovery', body: { code: 'abcd efgh-ijkl mnop' } }]);
+  });
+
+  it('returns the error of a rejected code', async () => {
+    const { flows } = setup({
+      replies: { '/api/auth/recovery': apiError(400, 'invalid-recovery-code') },
+    });
+
+    const result = await flows.recover('AAAA-BBBB-CCCC-DDDD');
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: 'api', code: 'invalid-recovery-code' },
+    });
+  });
+});
+
+describe('registerRecoveryPasskey', () => {
+  const replies = {
+    '/api/auth/recovery/passkey/options': { status: 200, body: registrationOptions },
+    '/api/auth/recovery/passkey/verify': { status: 204 },
+  };
+
+  it('registers the passkey with its nickname', async () => {
+    const { flows, sent, createPasskey } = setup({ replies });
+
+    const result = await flows.registerRecoveryPasskey('Laptop');
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(createPasskey).toHaveBeenCalledWith(registrationOptions);
+    expect(sent).toEqual([
+      { url: '/api/auth/recovery/passkey/options', body: {} },
+      {
+        url: '/api/auth/recovery/passkey/verify',
+        body: { nickname: 'Laptop', response: attestation },
+      },
+    ]);
+  });
+
+  it('returns an expired recovery session', async () => {
+    const { flows } = setup({
+      replies: { ...replies, '/api/auth/recovery/passkey/verify': apiError(401, 'unauthorized') },
+    });
+
+    const result = await flows.registerRecoveryPasskey('Laptop');
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: 'api', status: 401, code: 'unauthorized' },
+    });
+  });
+
+  it('returns a failed prompt without calling verify', async () => {
+    const { flows, sent } = setup({
+      replies,
+      ceremonies: { createPasskey: () => Promise.resolve({ ok: false, error: cancelled }) },
+    });
+
+    const result = await flows.registerRecoveryPasskey('Laptop');
+
+    expect(result).toEqual({ ok: false, error: cancelled });
+    expect(sent.map(({ url }) => url)).toEqual(['/api/auth/recovery/passkey/options']);
+  });
+});
