@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { AppShell } from '../features/shell/app-shell.tsx';
 import { getRequestLocale } from '../i18n/request-locale.ts';
 import { appName } from '../lib/app-name.ts';
 import { QueryProvider } from '../providers/query-provider.tsx';
@@ -14,7 +15,9 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
   return (
     <html lang={locale}>
       <body className="min-h-dvh antialiased">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <AppShell locale={locale}>{children}</AppShell>
+        </QueryProvider>
       </body>
     </html>
   );
