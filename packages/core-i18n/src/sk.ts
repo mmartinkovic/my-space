@@ -46,16 +46,31 @@ export const sk = {
       intro: 'Zadaj token na nastavenie zo servera a vytvor si prvý passkey.',
       tokenLabel: 'Token na nastavenie',
       tokenHint: 'SETUP_TOKEN zo súboru .env alebo token, ktorý vypísal príkaz auth:reset.',
-      nicknameLabel: 'Názov passkey',
-      nicknameHint: 'Napríklad iPhone alebo Notebook.',
       submit: 'Vytvoriť passkey',
       pending: 'Čakám na passkey…',
-      validation: {
-        tokenRequired: 'Zadaj token na nastavenie.',
-        nicknameRequired: 'Zadaj názov passkey.',
-        tooLong: ({ max }: Max) =>
-          `Najviac ${withNumber(max, pluralSk(max, { one: 'znak', few: 'znaky', many: 'znaku', other: 'znakov' }))}.`,
-      },
+    },
+    recovery: {
+      title: 'Obnova prístupu',
+      codeIntro: 'Zadaj jeden z kódov na obnovu. Každý kód funguje len raz.',
+      codeLabel: 'Kód na obnovu',
+      codeHint: 'Na medzerách, pomlčkách ani veľkosti písmen nezáleží.',
+      codeSubmit: 'Pokračovať',
+      codePending: 'Overujem kód…',
+      passkeyIntro: 'Kód je platný. Teraz si zaregistruj nový passkey na tomto zariadení.',
+      passkeySubmit: 'Vytvoriť passkey',
+      passkeyPending: 'Čakám na passkey…',
+    },
+    /** Fields shared by the auth forms. */
+    fields: {
+      nicknameLabel: 'Názov passkey',
+      nicknameHint: 'Napríklad iPhone alebo Notebook.',
+    },
+    validation: {
+      tokenRequired: 'Zadaj token na nastavenie.',
+      nicknameRequired: 'Zadaj názov passkey.',
+      codeRequired: 'Zadaj kód na obnovu.',
+      tooLong: ({ max }: Max) =>
+        `Najviac ${withNumber(max, pluralSk(max, { one: 'znak', few: 'znaky', many: 'znaku', other: 'znakov' }))}.`,
     },
     /** The batch of recovery codes, shown once after setup and after regeneration. */
     recoveryCodes: {

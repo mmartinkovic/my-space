@@ -7,11 +7,12 @@ import {
   type Locale,
 } from '@projectu/core-schemas';
 import { useRouter } from 'next/navigation';
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { authErrorMessage } from './auth-error.ts';
 import { authFlows, type AuthFlows } from './auth-flows.ts';
 import { RecoveryCodes } from './recovery-codes.tsx';
-import { checkTextField, type FieldCheck, type FieldProblem } from './text-field-check.ts';
+import { checkTextField, problemOf, type FieldProblem } from './text-field-check.ts';
+import { fieldErrorText, TextField } from './text-field.tsx';
 
 type SetupFormProps = {
   readonly locale: Locale;
@@ -34,52 +35,6 @@ const noProblems: FieldProblems = { setupToken: null, nickname: null };
 
 const setupTokenSchema = setupOptionsRequestSchema.shape.setupToken;
 
-const problemOf = (check: FieldCheck): FieldProblem | null => (check.ok ? null : check.problem);
-
-type TextFieldProps = {
-  readonly label: string;
-  readonly hint: string;
-  readonly value: string;
-  readonly error: string | null;
-  /** Typed exactly as given (a token): no auto-capitalisation or spell check. */
-  readonly verbatim: boolean;
-  readonly onChange: (value: string) => void;
-};
-
-const TextField = ({ label, hint, value, error, verbatim, onChange }: TextFieldProps) => {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-semibold">
-        {label}
-      </label>
-      <input
-        id={id}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        autoComplete="off"
-        autoCapitalize={verbatim ? 'none' : 'sentences'}
-        spellCheck={!verbatim}
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? hintId : `${hintId} ${errorId}`}
-        className="min-h-11 rounded-md border border-border bg-surface px-3 text-text"
-      />
-      <p id={hintId} className="text-sm text-muted">
-        {hint}
-      </p>
-      {error !== null && (
-        <p id={errorId} className="text-sm text-accent">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};
-
 /**
  * First passkey (or the one after `auth:reset`): setup token and passkey name, checked with the
  * API's rules before the ceremony; on success the recovery codes are shown once, then home.
@@ -90,15 +45,8 @@ export const SetupForm = ({ locale, setup = authFlows.setup }: SetupFormProps) =
   const [nickname, setNickname] = useState('');
   const [problems, setProblems] = useState<FieldProblems>(noProblems);
   const [state, setState] = useState<SetupState>({ status: 'idle' });
-  const texts = getDictionary(locale).auth.setup;
+  const { setup: texts, fields, validation } = getDictionary(locale).auth;
   const pending = state.status === 'pending';
-
-  const problemText = (problem: FieldProblem | null, requiredText: string): string | null => {
-    if (problem === null) return null;
-    return problem.kind === 'required'
-      ? requiredText
-      : texts.validation.tooLong({ max: problem.max });
-  };
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -135,15 +83,23 @@ export const SetupForm = ({ locale, setup = authFlows.setup }: SetupFormProps) =
         label={texts.tokenLabel}
         hint={texts.tokenHint}
         value={setupToken}
-        error={problemText(problems.setupToken, texts.validation.tokenRequired)}
+        error={fieldErrorText({
+          problem: problems.setupToken,
+          requiredText: validation.tokenRequired,
+          locale,
+        })}
         verbatim
         onChange={setSetupToken}
       />
       <TextField
-        label={texts.nicknameLabel}
-        hint={texts.nicknameHint}
+        label={fields.nicknameLabel}
+        hint={fields.nicknameHint}
         value={nickname}
-        error={problemText(problems.nickname, texts.validation.nicknameRequired)}
+        error={fieldErrorText({
+          problem: problems.nickname,
+          requiredText: validation.nicknameRequired,
+          locale,
+        })}
         verbatim={false}
         onChange={setNickname}
       />
