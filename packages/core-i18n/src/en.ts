@@ -69,6 +69,13 @@ export const en = {
       confirm: 'I have saved the codes',
       continue: 'Continue',
     },
+    stepUp: {
+      title: 'Confirm it is you',
+      intro: 'This is a sensitive action. Confirm it with your passkey.',
+      confirm: 'Confirm with passkey',
+      pending: 'Waiting for the passkey…',
+      cancel: 'Cancel',
+    },
     errors: {
       ceremony: {
         unsupported: 'This browser or device does not support passkeys.',

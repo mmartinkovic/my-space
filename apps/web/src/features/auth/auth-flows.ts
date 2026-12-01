@@ -3,6 +3,7 @@ import {
   authenticationOptionsSchema,
   registrationOptionsSchema,
   setupVerifyResponseSchema,
+  stepUpResponseSchema,
   type AuthenticationOptions,
   type AuthenticationResponse,
   type LoginVerifyRequest,
@@ -13,6 +14,8 @@ import {
   type SetupOptionsRequest,
   type SetupVerifyRequest,
   type SetupVerifyResponse,
+  type StepUpResponse,
+  type StepUpVerifyRequest,
 } from '@projectu/core-schemas';
 import { z } from 'zod';
 import { apiClient } from '../../lib/api-client.ts';
@@ -50,6 +53,8 @@ export type AuthFlows = {
   readonly recover: (code: string) => Promise<FlowResult<undefined>>;
   /** Registers a passkey from a recovery session; on success the session is a full one. */
   readonly registerRecoveryPasskey: (nickname: string) => Promise<FlowResult<undefined>>;
+  /** Re-confirms the signed-in owner with a passkey; opens the 10-minute step-up window. */
+  readonly stepUp: () => Promise<FlowResult<StepUpResponse>>;
 };
 
 /** Responses without a body (204). */
@@ -109,6 +114,19 @@ export const createAuthFlows = ({
     return api.post('/api/auth/recovery/passkey/verify', {
       schema: noContentSchema,
       body: { nickname, response: attestation.response } satisfies RecoveryPasskeyVerifyRequest,
+    });
+  },
+
+  stepUp: async () => {
+    const options = await api.post('/api/auth/step-up/options', {
+      schema: authenticationOptionsSchema,
+    });
+    if (!options.ok) return options;
+    const assertion = await ceremonies.getPasskey(options.data);
+    if (!assertion.ok) return assertion;
+    return api.post('/api/auth/step-up/verify', {
+      schema: stepUpResponseSchema,
+      body: { response: assertion.response } satisfies StepUpVerifyRequest,
     });
   },
 });

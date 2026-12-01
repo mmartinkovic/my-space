@@ -85,6 +85,14 @@ export const sk = {
       confirm: 'Kódy mám uložené',
       continue: 'Pokračovať',
     },
+    /** Confirmation before a sensitive action (step-up, SECURITY.md §3 (3)). */
+    stepUp: {
+      title: 'Potvrď, že si to ty',
+      intro: 'Táto akcia je citlivá. Potvrď ju svojím passkey.',
+      confirm: 'Potvrdiť passkey',
+      pending: 'Čakám na passkey…',
+      cancel: 'Zrušiť',
+    },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */
       ceremony: {

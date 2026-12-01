@@ -282,3 +282,57 @@ describe('registerRecoveryPasskey', () => {
     expect(sent.map(({ url }) => url)).toEqual(['/api/auth/recovery/passkey/options']);
   });
 });
+
+describe('stepUp', () => {
+  const elevatedUntil = '2026-12-01T12:10:00.000Z';
+  const replies = {
+    '/api/auth/step-up/options': { status: 200, body: authenticationOptions },
+    '/api/auth/step-up/verify': { status: 200, body: { elevatedUntil } },
+  };
+
+  it('asks for options, runs the passkey prompt and answers the end of the window', async () => {
+    const { flows, sent, getPasskey } = setup({ replies });
+
+    const result = await flows.stepUp();
+
+    expect(result).toEqual({ ok: true, data: { elevatedUntil } });
+    expect(getPasskey).toHaveBeenCalledWith(authenticationOptions);
+    expect(sent).toEqual([
+      { url: '/api/auth/step-up/options', body: {} },
+      { url: '/api/auth/step-up/verify', body: { response: assertion } },
+    ]);
+  });
+
+  it('stops before the prompt when the session is gone', async () => {
+    const { flows, getPasskey } = setup({
+      replies: { ...replies, '/api/auth/step-up/options': apiError(401, 'unauthorized') },
+    });
+
+    const result = await flows.stepUp();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'unauthorized' } });
+    expect(getPasskey).not.toHaveBeenCalled();
+  });
+
+  it('returns a failed prompt without calling verify', async () => {
+    const { flows, sent } = setup({
+      replies,
+      ceremonies: { getPasskey: () => Promise.resolve({ ok: false, error: cancelled }) },
+    });
+
+    const result = await flows.stepUp();
+
+    expect(result).toEqual({ ok: false, error: cancelled });
+    expect(sent.map(({ url }) => url)).toEqual(['/api/auth/step-up/options']);
+  });
+
+  it('returns the error of a rejected assertion', async () => {
+    const { flows } = setup({
+      replies: { ...replies, '/api/auth/step-up/verify': apiError(400, 'challenge-expired') },
+    });
+
+    const result = await flows.stepUp();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'challenge-expired' } });
+  });
+});
