@@ -21,3 +21,6 @@ export const checkTextField = (schema: z.ZodString, input: string): FieldCheck =
   }
   return { ok: false, problem: { kind: 'required' } };
 };
+
+export const problemOf = (check: FieldCheck): FieldProblem | null =>
+  check.ok ? null : check.problem;

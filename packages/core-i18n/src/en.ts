@@ -33,16 +33,30 @@ export const en = {
       intro: 'Enter the setup token from the server and create your first passkey.',
       tokenLabel: 'Setup token',
       tokenHint: 'SETUP_TOKEN from the .env file, or the token printed by auth:reset.',
-      nicknameLabel: 'Passkey name',
-      nicknameHint: 'For example iPhone or Laptop.',
       submit: 'Create passkey',
       pending: 'Waiting for the passkey…',
-      validation: {
-        tokenRequired: 'Enter the setup token.',
-        nicknameRequired: 'Enter a name for the passkey.',
-        tooLong: ({ max }) =>
-          `At most ${withNumber(max, pluralEn(max, { one: 'character', other: 'characters' }))}.`,
-      },
+    },
+    recovery: {
+      title: 'Recover access',
+      codeIntro: 'Enter one of your recovery codes. Each code works once.',
+      codeLabel: 'Recovery code',
+      codeHint: 'Spaces, dashes and letter case do not matter.',
+      codeSubmit: 'Continue',
+      codePending: 'Checking the code…',
+      passkeyIntro: 'The code is valid. Now register a new passkey on this device.',
+      passkeySubmit: 'Create passkey',
+      passkeyPending: 'Waiting for the passkey…',
+    },
+    fields: {
+      nicknameLabel: 'Passkey name',
+      nicknameHint: 'For example iPhone or Laptop.',
+    },
+    validation: {
+      tokenRequired: 'Enter the setup token.',
+      nicknameRequired: 'Enter a name for the passkey.',
+      codeRequired: 'Enter a recovery code.',
+      tooLong: ({ max }) =>
+        `At most ${withNumber(max, pluralEn(max, { one: 'character', other: 'characters' }))}.`,
     },
     recoveryCodes: {
       title: 'Recovery codes',
