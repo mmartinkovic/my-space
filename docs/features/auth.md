@@ -14,6 +14,7 @@ Design: [ADR 0005](../decisions/0005-auth-passkeys.md), [SECURITY.md §3](../SEC
 - Step-up (assertion ≤ 10 min old) required for: add/remove passkey, regenerate recovery codes, rotate iCal tokens, revoke other sessions.
 - The last remaining passkey cannot be deleted.
 - Security events → `auth_event` + Telegram system notification (setup, new passkey, recovery code used, codes regenerated, iCal rotated).
+- Settings → Security reads the remaining recovery-code count (`GET /api/auth/recovery-codes`) and the 50 newest `auth_event`s (`GET /api/auth/events`, no paging) with a full session and no step-up. An event shows its kind, time, IP and user agent; of `detail` only the passkey nickname is shown (`setup_completed`, `login_succeeded`, `passkey_added`, `passkey_removed`), every other detail is server-side text and stays in the database.
 
 ## Edge cases
 - Passkey registered in iCloud Keychain syncs to other Apple devices — counts as one credential (`backed_up = true`).

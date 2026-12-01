@@ -4,7 +4,7 @@ import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
 import { createJobRunner, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
-import { createAuthEventWriter } from './modules/auth/auth-event.ts';
+import { createAuthEventReader, createAuthEventWriter } from './modules/auth/auth-event.ts';
 import { createChallengeRepository } from './modules/auth/challenge.repository.ts';
 import { createCredentialRepository } from './modules/auth/credential.repository.ts';
 import { createRecoveryCodeRepository } from './modules/auth/recovery-codes.ts';
@@ -80,6 +80,7 @@ const app = buildApp({
         clock,
       }
     : undefined,
+  securityLog: isApi ? { authEvents: createAuthEventReader(database.db) } : undefined,
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')

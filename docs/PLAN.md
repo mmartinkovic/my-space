@@ -359,11 +359,39 @@ Split on 2026-11-30 (size rule) into c1–c4: the original scope (three pages, t
 - **Notes (done 2026-11-30):** `RecoveryForm({ locale, recover?, registerRecoveryPasskey? })` (client) holds the step (`code` with an optional notice | `passkey`); each step is its own form with `noValidate`, a pending label and a `role="alert"` failure line. The code is checked with `recoveryRequestSchema.shape.code.trim().min(1)` (the API schema only caps the length, an empty code would just be "invalid") and sent trimmed, otherwise as typed — the server normalises spaces, dashes and case. Step 2 checks the name with `passkeyNicknameSchema` and sends it trimmed; success → `router.replace('/')`. The way back to step 1 is decided by the error code `unauthorized` (expired or revoked recovery session, 401): step 1 is shown empty with the `auth.errors.api.unauthorized` text; every other failure (cancelled prompt, `challenge-expired`, `passkey-already-registered`, …) stays on step 2. Besides the listed files, to share code with the setup form: `TextField` and `fieldErrorText` moved from `setup-form.tsx` to `text-field.tsx`, `problemOf` to `text-field-check.ts`, and the nickname label/hint and validation texts from `auth.setup` to `auth.fields` / `auth.validation` (adds `codeRequired`). Texts under `auth.recovery`.
 - **Ctx:** features/auth.md. **Deps:** P0-07c1
 
-#### [ ] P0-07d Settings → Security page
-- **Files:** `apps/web/src/app/settings/security/**`, `apps/web/src/features/auth/**`
-- **Do:** passkeys list/add/rename/remove, recovery codes count/regenerate, sessions revoke, recent `auth_event`s; step-up prompt UX.
-- **Done:** component test: step-up prompt appears on a step-up-required error.
-- **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07c
+#### P0-07d Settings → Security page
+Split on 2026-12-01 (size rule) into d1–d5: the original scope (passkeys list/add/rename/remove, recovery codes count/regenerate, sessions revoke, recent `auth_event`s, step-up prompt UX) was web-only, but the backend had no route for the remaining recovery-code count or for recent `auth_event`s. "Deps: P0-07d" elsewhere means all five are merged.
+
+#### [x] P0-07d1 Security status endpoints (backend)
+- **Files:** `packages/core-schemas/src/auth.ts` (+ test), `apps/backend/src/modules/auth/{recovery.routes.ts,auth-event.ts}` + int tests, a new `apps/backend/src/modules/auth/auth-events.routes.ts` + int test (registered next to the other auth routes), `docs/features/auth.md`
+- **Do:** `GET /api/auth/recovery-codes` → `{ remaining }` (unused codes of the current batch); `GET /api/auth/events` → the most recent `auth_event`s (newest first, fixed cap, no paging) with type, time and only display-safe details (no ids of other records, no secrets, no raw user agent beyond what the sessions list already shows). Both need a session, no step-up, not on the public allowlist.
+- **Done:** int tests: count drops after a code is used and resets after regeneration; events listed newest first and capped; both answer 401 without a session; route-enumeration test green.
+- **Notes (done 2026-12-01):** schemas `recoveryCodeStatusResponseSchema` (`{ remaining }`, integer 0–10) and `authEventSchema` / `authEventListResponseSchema` (`id` branded `AuthEventId`, `kind` from `authEventKinds`, `createdAt`, `ip`, `userAgent`, `passkeyNickname`). `RecoveryCodeRepository.countUnused()` counts rows with `used_at IS NULL` (only the current batch is stored). `createAuthEventReader(db)` → `({ limit }) => rows` ordered `created_at DESC, id DESC`; the route returns `authEventListLimit` = 50 entries. `detail` is exposed only as `passkeyNickname` for the four kinds whose detail is a nickname; error codes, revoked session ids and reset counts stay server-side. Besides the listed files: `app.ts` gained the `securityLog` option (registered when the `api` role is on, wired in `main.ts`, `undefined` in `test/app.ts`), and the route-enumeration test in `plugins/auth.test.ts` lists both new routes.
+- **Ctx:** features/auth.md, DATA-MODEL.md (`recovery_code`, `auth_event`), SECURITY.md §4. **Deps:** P0-07c
+
+#### [ ] P0-07d2 Step-up prompt
+- **Files:** `apps/web/src/features/auth/{auth-flows.ts,step-up-prompt.tsx}` + tests, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** `stepUp` flow (options → ceremony → verify); a prompt that wraps a protected action: on a 403 `step-up-required` it asks to confirm with a passkey, runs `stepUp` and retries the action once; cancelling leaves the action undone.
+- **Done:** component test: the step-up prompt appears on a `step-up-required` error, a successful step-up retries the action, a cancelled ceremony does not; other errors pass through without the prompt.
+- **Ctx:** features/auth.md, SECURITY.md §3. **Deps:** P0-07c
+
+#### [ ] P0-07d3 Security page & passkeys section
+- **Files:** `apps/web/src/app/settings/security/page.tsx`, `apps/web/src/features/auth/{auth-flows.ts,passkeys-section.tsx}` + tests, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** `/settings/security` server page; passkeys list (nickname, created, last used) with add (nickname + ceremony), rename and remove, each through the step-up prompt; removing the last passkey is not offered.
+- **Done:** component tests: list rendered, add/rename/remove call the API and refresh the list, the last passkey has no remove action, API errors shown.
+- **Ctx:** features/settings-and-system.md "Settings" (Security row), features/auth.md. **Deps:** P0-07d2
+
+#### [ ] P0-07d4 Recovery codes & sessions sections
+- **Files:** `apps/web/src/features/auth/{recovery-codes-section.tsx,sessions-section.tsx}` + tests, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** remaining recovery-code count with regenerate (step-up, confirmation, new codes shown once via `RecoveryCodes`); active sessions list with the current one marked and revoke for the others (step-up).
+- **Done:** component tests: count shown, regenerate shows the new codes and refreshes the count, sessions listed with the current one marked, revoke refreshes the list.
+- **Ctx:** features/settings-and-system.md "Settings" (Security row), features/auth.md. **Deps:** P0-07d1, P0-07d3
+
+#### [ ] P0-07d5 Recent security events section
+- **Files:** `apps/web/src/features/auth/auth-events-section.tsx` + test, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** list of recent `auth_event`s with a sk/en text per event type and the time in Europe/Bratislava.
+- **Done:** component test: every event type has a text in sk and en, events shown newest first, empty state.
+- **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07d1, P0-07d3
 
 #### [ ] P0-07e Auth guard
 Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P0-07c2).

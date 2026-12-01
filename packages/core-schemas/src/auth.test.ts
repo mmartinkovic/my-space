@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  authEventSchema,
   authenticationResponseSchema,
   passkeyNicknameSchema,
   passkeySchema,
+  recoveryCodeStatusResponseSchema,
   registrationResponseSchema,
   setupVerifyResponseSchema,
   stepUpResponseSchema,
@@ -132,5 +134,47 @@ describe('setupVerifyResponseSchema', () => {
     ['a code with 0 or 1', [...codes.slice(1), 'ABCD-EFGH-0123-4567']],
   ])('rejects %s', (_name, recoveryCodes) => {
     expect(setupVerifyResponseSchema.safeParse({ recoveryCodes }).success).toBe(false);
+  });
+});
+
+describe('recoveryCodeStatusResponseSchema', () => {
+  it.each([0, 7, 10])('accepts %i remaining codes', (remaining) => {
+    expect(recoveryCodeStatusResponseSchema.safeParse({ remaining }).success).toBe(true);
+  });
+
+  it.each([-1, 11, 2.5])('rejects %d remaining codes', (remaining) => {
+    expect(recoveryCodeStatusResponseSchema.safeParse({ remaining }).success).toBe(false);
+  });
+});
+
+describe('authEventSchema', () => {
+  const event = {
+    id: '0192f3a4-5b6c-7d8e-9f01-23456789abcd',
+    kind: 'passkey_added',
+    createdAt: '2026-03-01T12:00:00.000Z',
+    ip: '192.0.2.1',
+    userAgent: 'Firefox',
+    passkeyNickname: 'Laptop',
+  };
+
+  it('accepts a request event and a CLI event without client context', () => {
+    expect(authEventSchema.safeParse(event).success).toBe(true);
+    expect(
+      authEventSchema.safeParse({
+        ...event,
+        kind: 'auth_reset',
+        ip: null,
+        userAgent: null,
+        passkeyNickname: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an unknown kind', { kind: 'password_changed' }],
+    ['a timestamp with an offset', { createdAt: '2026-03-01T13:00:00+01:00' }],
+    ['a missing nickname field', { passkeyNickname: undefined }],
+  ])('rejects %s', (_name, change) => {
+    expect(authEventSchema.safeParse({ ...event, ...change }).success).toBe(false);
   });
 });

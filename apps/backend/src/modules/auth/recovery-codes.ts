@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database, Transaction } from '../../db/client.ts';
 import { recoveryCode } from '../../db/schema/index.ts';
@@ -81,6 +81,8 @@ export type RecoveryCodeRepository = {
    * the same code only one succeeds.
    */
   readonly consume: (input: { readonly codeHash: Buffer; readonly now: Date }) => Promise<boolean>;
+  /** Unused codes; only the current batch is ever stored. */
+  readonly countUnused: () => Promise<number>;
 };
 
 export const createRecoveryCodeRepository = (db: Database): RecoveryCodeRepository => ({
@@ -95,6 +97,14 @@ export const createRecoveryCodeRepository = (db: Database): RecoveryCodeReposito
       .where(and(eq(recoveryCode.codeHash, codeHash), isNull(recoveryCode.usedAt)))
       .returning({ id: recoveryCode.id });
     return used.length > 0;
+  },
+
+  countUnused: async () => {
+    const [row] = await db
+      .select({ unused: count() })
+      .from(recoveryCode)
+      .where(isNull(recoveryCode.usedAt));
+    return row?.unused ?? 0;
   },
 });
 

@@ -1,5 +1,6 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod';
 import {
+  recoveryCodeStatusResponseSchema,
   recoveryCodesResponseSchema,
   recoveryPasskeyVerifyRequestSchema,
   recoveryRequestSchema,
@@ -28,7 +29,7 @@ import type { NewCredentialRow, WebAuthnService } from './webauthn.service.ts';
 
 /** Dependencies of the recovery routes; absent in a process without the `api` role. */
 export type RecoveryOptions = {
-  readonly recoveryCodes: Pick<RecoveryCodeRepository, 'consume' | 'replaceAll'>;
+  readonly recoveryCodes: Pick<RecoveryCodeRepository, 'consume' | 'replaceAll' | 'countUnused'>;
   readonly webauthn: Pick<WebAuthnService, 'registrationOptions' | 'verifyRegistration'>;
   readonly credentials: Pick<CredentialRepository, 'list' | 'userHandle' | 'add'>;
   readonly authEvents: AuthEventWriter;
@@ -43,7 +44,8 @@ export type RecoveryRoutesOptions = RecoveryOptions & { readonly sessions: Sessi
  * its own rate limit (SECURITY.md §4, §6); a valid code opens a `recovery` session, which the auth
  * hook lets reach only `POST /api/auth/recovery/passkey/{options,verify}` (SECURITY.md §2 (E1)).
  * Registering a passkey there ends the recovery session and opens a full one.
- * `POST /api/auth/recovery-codes` replaces the codes; it needs a full session with step-up.
+ * `GET /api/auth/recovery-codes` counts the unused codes (full session); `POST` replaces them and
+ * also needs step-up.
  */
 export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
   app,
@@ -177,6 +179,12 @@ export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
       writeSessionCookie(reply, token);
       return reply.code(204).send(null);
     },
+  );
+
+  app.get(
+    '/api/auth/recovery-codes',
+    { schema: { response: { 200: recoveryCodeStatusResponseSchema } } },
+    async () => ({ remaining: await recoveryCodes.countUnused() }),
   );
 
   app.post(

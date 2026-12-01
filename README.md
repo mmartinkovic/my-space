@@ -41,6 +41,12 @@ pnpm install
 cp .env.example .env          # set NODE_ENV=development, APP_ORIGIN=http://localhost:3000; the backend reads it via `node --env-file-if-exists`
 pnpm dev                      # web on http://localhost:3000, backend on http://localhost:4000
 ```
+On Windows, once `.env` is filled in, one script does the rest (Docker Desktop, dependencies, database, migrations, backend and web):
+```powershell
+.\start.ps1                   # Ctrl+C stops backend and web; PostgreSQL keeps running
+.\start.ps1 -Test             # all quality gates, including integration tests, without starting the app
+```
+
 The backend validates its environment at startup and exits with a list of missing/invalid variables (names and rules only, never values). Variables are added to `apps/backend/src/config.ts` by the subtask that first uses them.
 
 Database (from P0-04a; Docker Desktop must be running):

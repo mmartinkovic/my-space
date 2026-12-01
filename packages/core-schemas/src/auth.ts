@@ -154,6 +154,9 @@ export const setupVerifyResponseSchema = z.object({ recoveryCodes: recoveryCodeB
  */
 export const recoveryCodesResponseSchema = z.object({ recoveryCodes: recoveryCodeBatchSchema });
 
+/** `GET /api/auth/recovery-codes` — how many codes of the current batch are still unused. */
+export const recoveryCodeStatusResponseSchema = z.object({ remaining: z.int().min(0).max(10) });
+
 /**
  * `POST /api/auth/recovery` — a recovery code as the owner typed it; spaces, dashes and case are
  * ignored by the server (features/auth.md).
@@ -215,6 +218,44 @@ export const sessionSchema = z.object({
 /** `GET /api/auth/sessions` — most recently seen first. */
 export const sessionListResponseSchema = z.object({ sessions: z.array(sessionSchema) });
 
+/** `auth_event.id`: one entry of the security audit log. */
+export const authEventIdSchema = idSchema('AuthEventId');
+
+/** What a security audit entry records (DATA-MODEL.md `auth_event_kind`). */
+export const authEventKinds = [
+  'setup_completed',
+  'login_succeeded',
+  'login_failed',
+  'passkey_added',
+  'passkey_removed',
+  'recovery_code_used',
+  'recovery_codes_regenerated',
+  'session_revoked',
+  'ical_token_rotated',
+  'auth_reset',
+] as const;
+
+export const authEventKindSchema = z.enum(authEventKinds);
+
+/** One security audit entry as the settings screen shows it. */
+export const authEventSchema = z.object({
+  id: authEventIdSchema,
+  kind: authEventKindSchema,
+  createdAt: z.iso.datetime(),
+  /** `null` for events raised by the CLI. */
+  ip: z.string().nullable(),
+  /** `null` for the CLI or requests without the header; at most 300 characters. */
+  userAgent: z.string().nullable(),
+  /**
+   * The passkey the event is about (`setup_completed`, `login_succeeded`, `passkey_added`,
+   * `passkey_removed`); `null` for every other kind.
+   */
+  passkeyNickname: z.string().nullable(),
+});
+
+/** `GET /api/auth/events` — the most recent entries, newest first. */
+export const authEventListResponseSchema = z.object({ events: z.array(authEventSchema) });
+
 export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export type RegistrationOptions = z.infer<typeof registrationOptionsSchema>;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
@@ -236,3 +277,8 @@ export type PasskeyRenameRequest = z.input<typeof passkeyRenameRequestSchema>;
 export type SessionId = z.infer<typeof sessionIdSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;
+export type RecoveryCodeStatusResponse = z.infer<typeof recoveryCodeStatusResponseSchema>;
+export type AuthEventId = z.infer<typeof authEventIdSchema>;
+export type AuthEventKind = z.infer<typeof authEventKindSchema>;
+export type AuthEvent = z.infer<typeof authEventSchema>;
+export type AuthEventListResponse = z.infer<typeof authEventListResponseSchema>;
