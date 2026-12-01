@@ -31,3 +31,6 @@ age-key*.txt
 # Generated TypeScript files
 next-env.d.ts
 *.tsbuildinfo
+
+# Local dev helper script
+start.ps1
