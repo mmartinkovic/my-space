@@ -1,7 +1,10 @@
+import { desc } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import { authEvent } from '../../db/schema/index.ts';
 
 export type AuthEventKind = (typeof authEvent.$inferInsert)['kind'];
+
+export type AuthEventRow = typeof authEvent.$inferSelect;
 
 export type AuthEventInput = {
   readonly kind: AuthEventKind;
@@ -28,3 +31,16 @@ export const createAuthEventWriter =
       detail: detail ?? null,
     });
   };
+
+/** Reads the audit log back: the `limit` newest entries, newest first. */
+export type AuthEventReader = (input: { readonly limit: number }) => Promise<AuthEventRow[]>;
+
+export const createAuthEventReader =
+  (db: Database): AuthEventReader =>
+  ({ limit }) =>
+    db
+      .select()
+      .from(authEvent)
+      // The id only breaks ties between entries written in the same microsecond.
+      .orderBy(desc(authEvent.createdAt), desc(authEvent.id))
+      .limit(limit);

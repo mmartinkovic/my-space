@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 export {
+  authEventIdSchema,
+  authEventKindSchema,
+  authEventKinds,
+  authEventListResponseSchema,
+  authEventSchema,
   authenticationOptionsSchema,
   authenticationResponseSchema,
   authenticatorTransports,
@@ -11,6 +16,7 @@ export {
   passkeyNicknameSchema,
   passkeyRenameRequestSchema,
   passkeySchema,
+  recoveryCodeStatusResponseSchema,
   recoveryCodesResponseSchema,
   recoveryPasskeyVerifyRequestSchema,
   recoveryRequestSchema,
@@ -26,6 +32,10 @@ export {
   stepUpVerifyRequestSchema,
 } from './auth.ts';
 export type {
+  AuthEvent,
+  AuthEventId,
+  AuthEventKind,
+  AuthEventListResponse,
   AuthenticationOptions,
   AuthenticationResponse,
   AuthenticatorTransport,
@@ -35,6 +45,7 @@ export type {
   PasskeyId,
   PasskeyListResponse,
   PasskeyRenameRequest,
+  RecoveryCodeStatusResponse,
   RecoveryCodesResponse,
   RecoveryPasskeyVerifyRequest,
   RecoveryRequest,

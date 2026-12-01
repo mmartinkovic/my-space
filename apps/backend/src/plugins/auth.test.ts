@@ -3,6 +3,7 @@ import type { HTTPMethods, RouteOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildTestApp, testAppOrigin } from '../../test/app.ts';
 import { createTestSessions } from '../../test/sessions.ts';
+import type { AuthEventsRoutesOptions } from '../modules/auth/auth-events.routes.ts';
 import type { PasskeyOptions } from '../modules/auth/credentials.routes.ts';
 import type { LoginOptions } from '../modules/auth/login.routes.ts';
 import type { RecoveryOptions } from '../modules/auth/recovery.routes.ts';
@@ -45,12 +46,16 @@ const unreachablePasskeys: PasskeyOptions = {
 /** Recovery dependencies that are never called, for the same reason. */
 const unreachableRecovery: RecoveryOptions = {
   ...unreachablePasskeys,
-  recoveryCodes: { consume: notReached, replaceAll: notReached },
+  recoveryCodes: { consume: notReached, replaceAll: notReached, countUnused: notReached },
   securityAlerts: notReached,
 };
 
+/** Security log dependencies that are never called, for the same reason. */
+const unreachableSecurityLog: AuthEventsRoutesOptions = { authEvents: notReached };
+
 /**
- * The production app (with login, logout, step-up, sessions, passkeys and recovery) plus two
+ * The production app (with login, logout, step-up, sessions, passkeys, recovery and the security
+ * log) plus two
  * protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
  * the plugins of `buildApp` load only at `ready()`.
  */
@@ -60,6 +65,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     login: unreachableLogin,
     passkeys: unreachablePasskeys,
     recovery: unreachableRecovery,
+    securityLog: unreachableSecurityLog,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
@@ -107,7 +113,9 @@ describe('route enumeration', () => {
         'DELETE /api/auth/sessions/:id',
         'POST /api/auth/recovery/passkey/options',
         'POST /api/auth/recovery/passkey/verify',
+        'GET /api/auth/recovery-codes',
         'POST /api/auth/recovery-codes',
+        'GET /api/auth/events',
       ]),
     );
     for (const route of protectedRoutes) {

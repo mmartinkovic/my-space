@@ -6,7 +6,7 @@ export const testAppOrigin = 'https://app.example.test';
 
 /**
  * The production app with test defaults: no logging, no proxy, no readiness checks, no setup,
- * no login/logout, passkey or recovery routes.
+ * no login/logout, passkey, recovery or security log routes.
  */
 export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
   buildApp({
@@ -19,5 +19,6 @@ export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
     login: undefined,
     passkeys: undefined,
     recovery: undefined,
+    securityLog: undefined,
     ...options,
   });

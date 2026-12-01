@@ -1,5 +1,6 @@
 import {
   errorResponseSchema,
+  recoveryCodeStatusResponseSchema,
   recoveryCodesResponseSchema,
   registrationOptionsSchema,
 } from '@projectu/core-schemas';
@@ -575,5 +576,51 @@ describe('POST /api/auth/recovery-codes', () => {
 
     expect(response.statusCode).toBe(200);
     expect(await auditTrail()).toEqual([{ kind: 'recovery_codes_regenerated', detail: null }]);
+  });
+});
+
+describe('GET /api/auth/recovery-codes', () => {
+  const remaining = async (cookie: string) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/auth/recovery-codes',
+      headers: { cookie },
+    });
+    expect(response.statusCode).toBe(200);
+    return recoveryCodeStatusResponseSchema.parse(response.json()).remaining;
+  };
+
+  it('counts the unused codes, without step-up', async () => {
+    const cookie = await fullSessionCookie({ steppedUp: false });
+
+    expect(await remaining(cookie)).toBe(10);
+  });
+
+  it('drops after a code is used and is back at 10 after regeneration', async () => {
+    expect((await recover({ code: firstCode() })).statusCode).toBe(204);
+    const cookie = await fullSessionCookie({ steppedUp: true });
+
+    expect(await remaining(cookie)).toBe(9);
+    expect((await regenerate(cookie)).statusCode).toBe(200);
+    expect(await remaining(cookie)).toBe(10);
+  });
+
+  it('answers 0 when no codes are stored', async () => {
+    await db.delete(recoveryCode);
+
+    expect(await remaining(await fullSessionCookie({ steppedUp: false }))).toBe(0);
+  });
+
+  it('requires a full session', async () => {
+    const anonymous = await app.inject({ method: 'GET', url: '/api/auth/recovery-codes' });
+    expect(anonymous.statusCode).toBe(401);
+
+    const refused = await app.inject({
+      method: 'GET',
+      url: '/api/auth/recovery-codes',
+      headers: { cookie: await recoveryCookie() },
+    });
+    expect(refused.statusCode).toBe(403);
+    expect(errorCodeOf(refused)).toBe('recovery-session');
   });
 });

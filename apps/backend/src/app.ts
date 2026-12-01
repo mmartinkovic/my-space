@@ -5,6 +5,10 @@ import {
 } from '@fastify/type-provider-zod';
 import Fastify from 'fastify';
 import type { LoggerOptions } from './logger.ts';
+import {
+  authEventsRoutes,
+  type AuthEventsRoutesOptions,
+} from './modules/auth/auth-events.routes.ts';
 import { credentialsRoutes, type PasskeyOptions } from './modules/auth/credentials.routes.ts';
 import { loginRoutes, type LoginOptions } from './modules/auth/login.routes.ts';
 import { logoutRoutes } from './modules/auth/logout.routes.ts';
@@ -44,6 +48,8 @@ export type BuildAppOptions = {
   readonly passkeys: PasskeyOptions | undefined;
   /** Recovery with a one-time code; `undefined` leaves it unregistered (no `api` role). */
   readonly recovery: RecoveryOptions | undefined;
+  /** Recent security events; `undefined` leaves the route unregistered (no `api` role). */
+  readonly securityLog: AuthEventsRoutesOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -59,6 +65,7 @@ export const buildApp = ({
   login,
   passkeys,
   recovery,
+  securityLog,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -87,6 +94,9 @@ export const buildApp = ({
   }
   if (recovery !== undefined) {
     app.register(recoveryRoutes, { ...recovery, sessions });
+  }
+  if (securityLog !== undefined) {
+    app.register(authEventsRoutes, securityLog);
   }
   return app;
 };
