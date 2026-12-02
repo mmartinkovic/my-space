@@ -360,7 +360,7 @@ Split on 2026-11-30 (size rule) into c1–c4: the original scope (three pages, t
 - **Ctx:** features/auth.md. **Deps:** P0-07c1
 
 #### P0-07d Settings → Security page
-Split on 2026-12-01 (size rule) into d1–d5: the original scope (passkeys list/add/rename/remove, recovery codes count/regenerate, sessions revoke, recent `auth_event`s, step-up prompt UX) was web-only, but the backend had no route for the remaining recovery-code count or for recent `auth_event`s. "Deps: P0-07d" elsewhere means all five are merged.
+Split on 2026-12-01 (size rule) into d1–d5: the original scope (passkeys list/add/rename/remove, recovery codes count/regenerate, sessions revoke, recent `auth_event`s, step-up prompt UX) was web-only, but the backend had no route for the remaining recovery-code count or for recent `auth_event`s. d4c and d6 were added on 2026-12-02. "Deps: P0-07d" elsewhere means all of d1–d6 are merged.
 
 #### [x] P0-07d1 Security status endpoints (backend)
 - **Files:** `packages/core-schemas/src/auth.ts` (+ test), `apps/backend/src/modules/auth/{recovery.routes.ts,auth-event.ts}` + int tests, a new `apps/backend/src/modules/auth/auth-events.routes.ts` + int test (registered next to the other auth routes), `docs/features/auth.md`
@@ -385,7 +385,7 @@ Split on 2026-12-01 (size rule) into d1–d5: the original scope (passkeys list/
 - **Ctx:** features/settings-and-system.md "Settings" (Security row), features/auth.md. **Deps:** P0-07d2
 
 #### P0-07d4 Recovery codes & sessions sections
-Split on 2026-12-02 (size rule) into d4a and d4b: both sections need their API calls in `auth-flows.ts`, and the parts they share with the passkeys section had to be extracted first (~12 files together). "Deps: P0-07d" elsewhere includes both.
+Split on 2026-12-02 (size rule) into d4a and d4b: both sections need their API calls in `auth-flows.ts`, and the parts they share with the passkeys section had to be extracted first (~12 files together). d4c was added the same day (found in d4b). "Deps: P0-07d" elsewhere includes all three.
 
 #### [x] P0-07d4a Recovery codes section
 - **Files:** `apps/web/src/features/auth/{guarded-change.tsx,recovery-codes-section.tsx,auth-flows.ts,auth-error.ts,passkeys-section.tsx}` + tests, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
@@ -401,11 +401,25 @@ Split on 2026-12-02 (size rule) into d4a and d4b: both sections need their API c
 - **Notes (done 2026-12-02):** `createSessionManagement({ api })` in `auth-flows.ts` → `SessionManagement` (`list()`, `revoke(id)` = `DELETE /api/auth/sessions/:id`); the page uses the `sessionManagement` instance. `SessionsSection({ locale, management?, stepUp? })` (query key `['auth', 'sessions']`) keeps the server's order (most recently seen first). A row shows the user agent as recorded ("unknown device" when it is empty), signed in and last active (date + time; the latter is accurate to an hour) and the IP; a recovery session is pointed out. The current session has no action here: ending it is a logout. When a revoke answers `session-not-found`, the refreshed list drops the row, so its text is seen only if the refresh does not. Texts under `auth.security.sessions`.
 - **Ctx:** features/settings-and-system.md "Settings" (Security row), features/auth.md. **Deps:** P0-07d4a
 
+#### [ ] P0-07d4c Readable device names
+Added on 2026-12-02: the sessions list shows the raw user agent, which is hard to read (found in P0-07d4b).
+- **Files:** `apps/web/src/features/auth/device-name.ts` + test, `apps/web/src/features/auth/sessions-section.tsx` + test, `packages/core-i18n/src/{sk,en}.ts` (only if a new text is needed)
+- **Do:** pure function from a stored user agent (at most 300 characters, possibly empty) to a short name such as "Chrome · Windows" or "Safari · iPhone"; no new dependency. An unrecognised user agent is shown as recorded, an empty one as "unknown device". The sessions list shows the name and keeps the full user agent available. Display only: nothing may be decided by it, the client chooses its user agent.
+- **Done:** table-driven tests with real user agents (Chrome, Edge, Firefox and Safari on Windows, macOS, Linux, Android, iPhone; Edge and Chrome not mistaken for Safari), unrecognised and empty input; sessions section tests updated.
+- **Ctx:** features/auth.md. **Deps:** P0-07d4b
+
 #### [ ] P0-07d5 Recent security events section
 - **Files:** `apps/web/src/features/auth/auth-events-section.tsx` + test, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** list of recent `auth_event`s with a sk/en text per event type and the time in Europe/Bratislava.
 - **Done:** component test: every event type has a text in sk and en, events shown newest first, empty state.
-- **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07d1, P0-07d3
+- **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07d1, P0-07d3, P0-07d4c (if the events show the device)
+
+#### [ ] P0-07d6 Sign out
+Added on 2026-12-02: the backend has both logout routes (P0-06d2), but no subtask gave them a UI (found in P0-07d4b).
+- **Files:** `apps/web/src/features/auth/{sign-out-section.tsx,auth-flows.ts}` + tests, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** "Sign out" (`POST /api/auth/logout`) and "Sign out everywhere" (`POST /api/auth/logout/everywhere`, with a confirmation) on the security page; neither needs a step-up. On success the query cache is cleared, so no data of the ended session stays in memory, and the browser goes to `/login`.
+- **Done:** flow tests for both calls; component tests: sign out clears the cache and leads to `/login`, "everywhere" only after the confirmation, API errors shown and the owner stays on the page.
+- **Ctx:** features/settings-and-system.md "Settings" (Security row), features/auth.md, SECURITY.md §3 (6). **Deps:** P0-07d4b
 
 #### [ ] P0-07e Auth guard
 Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P0-07c2).

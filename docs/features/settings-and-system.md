@@ -10,7 +10,7 @@
 | Budget | Categories (name, slug, aliases, default limit, order, archive), monthly overrides |
 | Weather | Locations (search, add, reorder, remove), primary location, "show in brief" toggle per location |
 | Calendar feeds | Sports & school feed: masked URL, rotate (step-up), last accessed |
-| Security | Passkeys (list, add, rename, remove), recovery codes (remaining count, regenerate), active sessions (revoke), recent `auth_event`s |
+| Security | Passkeys (list, add, rename, remove), recovery codes (remaining count, regenerate), active sessions (revoke), sign out (here / everywhere), recent `auth_event`s |
 
 ## System page
 - Data sources: last success/failure, consecutive failures, last error.
