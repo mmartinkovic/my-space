@@ -20,6 +20,7 @@ export const authApiErrorCodes = [
   'validation',
   'passkey-not-found',
   'last-passkey',
+  'session-not-found',
 ] as const satisfies readonly (keyof ApiErrorMessages)[];
 
 type AuthApiErrorCode = (typeof authApiErrorCodes)[number];
