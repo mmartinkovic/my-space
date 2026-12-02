@@ -9,6 +9,8 @@ type OnDate = { date: string };
 
 type Nickname = { nickname: string };
 
+type IpAddress = { ip: string };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -151,6 +153,22 @@ export const sk = {
         regenerating: 'Generujem…',
         cancel: 'Zrušiť',
       },
+      sessions: {
+        title: 'Aktívne prihlásenia',
+        intro: 'Prehliadače a zariadenia, ktoré majú prístup k tvojmu účtu.',
+        loading: 'Načítavam prihlásenia…',
+        current: 'Toto prihlásenie',
+        recovery: 'Otvorené kódom na obnovu',
+        unknownDevice: 'Neznáme zariadenie',
+        signedIn: ({ date }: OnDate) => `Prihlásené ${date}`,
+        lastSeen: ({ date }: OnDate) => `Naposledy aktívne ${date}`,
+        ipAddress: ({ ip }: IpAddress) => `IP adresa ${ip}`,
+        revoke: 'Odhlásiť',
+        revokeConfirm: 'Ukončiť toto prihlásenie? Zariadenie sa bude musieť prihlásiť znova.',
+        revokeSubmit: 'Ukončiť prihlásenie',
+        revoking: 'Odhlasujem…',
+        cancel: 'Zrušiť',
+      },
     },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */
@@ -174,6 +192,7 @@ export const sk = {
         validation: 'Zadané údaje nie sú platné.',
         'passkey-not-found': 'Tento passkey už neexistuje.',
         'last-passkey': 'Posledný passkey nemožno odstrániť.',
+        'session-not-found': 'Toto prihlásenie už neexistuje.',
       },
       network: 'Server je nedostupný. Skontroluj pripojenie a skús to znova.',
       unexpected: 'Niečo sa pokazilo. Skús to znova.',

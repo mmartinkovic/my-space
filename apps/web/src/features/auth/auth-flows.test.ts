@@ -1,17 +1,20 @@
 import { cookieAuth, createApiClient, type FetchLike } from '@projectu/core-api-client';
 import {
   passkeyIdSchema,
+  sessionIdSchema,
   type AuthenticationOptions,
   type AuthenticationResponse,
   type Passkey,
   type RegistrationOptions,
   type RegistrationResponse,
+  type Session,
 } from '@projectu/core-schemas';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createAuthFlows,
   createPasskeyManagement,
   createRecoveryCodeManagement,
+  createSessionManagement,
   type PasskeyCeremonies,
 } from './auth-flows.ts';
 import type { CeremonyFailure } from './passkey-ceremony.ts';
@@ -91,7 +94,8 @@ const setup = ({
   const flows = createAuthFlows({ api, ceremonies: { createPasskey, getPasskey, ...ceremonies } });
   const passkeys = createPasskeyManagement({ api, ceremonies: { createPasskey, ...ceremonies } });
   const codes = createRecoveryCodeManagement({ api });
-  return { flows, passkeys, codes, sent, methods, createPasskey, getPasskey };
+  const sessions = createSessionManagement({ api });
+  return { flows, passkeys, codes, sessions, sent, methods, createPasskey, getPasskey };
 };
 
 describe('login', () => {
@@ -496,6 +500,50 @@ describe('recovery code management', () => {
     const { codes } = setup({ replies: { [codesUrl]: apiError(403, 'step-up-required') } });
 
     const result = await codes.regenerate();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
+  });
+});
+
+describe('session management', () => {
+  const session: Session = {
+    id: sessionIdSchema.parse('7c1e0b9e-3f5a-4d8e-9c2b-1a2b3c4d5e6f'),
+    scope: 'full',
+    clientKind: 'web',
+    createdAt: '2026-11-30T10:00:00.000Z',
+    lastSeenAt: '2026-12-02T08:15:00.000Z',
+    expiresAt: '2027-01-01T08:15:00.000Z',
+    userAgent: 'Firefox',
+    ip: '192.0.2.1',
+    current: false,
+  };
+  const sessionUrl = `/api/auth/sessions/${session.id}`;
+
+  it('lists the sessions', async () => {
+    const { sessions, methods } = setup({
+      replies: { '/api/auth/sessions': { status: 200, body: { sessions: [session] } } },
+    });
+
+    const result = await sessions.list();
+
+    expect(result).toEqual({ ok: true, data: { sessions: [session] } });
+    expect(methods).toEqual(['GET']);
+  });
+
+  it('revokes a session', async () => {
+    const { sessions, sent, methods } = setup({ replies: { [sessionUrl]: { status: 204 } } });
+
+    const result = await sessions.revoke(session.id);
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(sent.map(({ url }) => url)).toEqual([sessionUrl]);
+    expect(methods).toEqual(['DELETE']);
+  });
+
+  it('returns the request for a step-up', async () => {
+    const { sessions } = setup({ replies: { [sessionUrl]: apiError(403, 'step-up-required') } });
+
+    const result = await sessions.revoke(session.id);
 
     expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
   });

@@ -6,6 +6,7 @@ import {
   recoveryCodesResponseSchema,
   recoveryCodeStatusResponseSchema,
   registrationOptionsSchema,
+  sessionListResponseSchema,
   setupVerifyResponseSchema,
   stepUpResponseSchema,
   type AuthenticationOptions,
@@ -22,6 +23,8 @@ import {
   type RecoveryRequest,
   type RegistrationOptions,
   type RegistrationResponse,
+  type SessionId,
+  type SessionListResponse,
   type SetupOptionsRequest,
   type SetupVerifyRequest,
   type SetupVerifyResponse,
@@ -226,3 +229,23 @@ export const createRecoveryCodeManagement = ({
 
 /** Recovery code management over the web API client. */
 export const recoveryCodeManagement = createRecoveryCodeManagement({ api: apiClient });
+
+/** Active sessions of the signed-in owner (Settings → Security). */
+export type SessionManagement = {
+  /** Every session that can still be used, most recently seen first. */
+  readonly list: () => Promise<ApiResult<SessionListResponse>>;
+  /**
+   * Ends another session. Needs an open step-up window, so callers run it through `useStepUp`.
+   * The current session is ended by logging out, not from here.
+   */
+  readonly revoke: (id: SessionId) => Promise<ApiResult<undefined>>;
+};
+
+export const createSessionManagement = ({ api }: { api: ApiClient }): SessionManagement => ({
+  list: () => api.get('/api/auth/sessions', { schema: sessionListResponseSchema }),
+  revoke: (id) =>
+    api.delete(`/api/auth/sessions/${encodeURIComponent(id)}`, { schema: noContentSchema }),
+});
+
+/** Session management over the web API client. */
+export const sessionManagement = createSessionManagement({ api: apiClient });
