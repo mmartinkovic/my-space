@@ -1,6 +1,7 @@
 import { getDictionary } from '@projectu/core-i18n';
 import type { Metadata } from 'next';
 import { PasskeysSection } from '../../../features/auth/passkeys-section.tsx';
+import { RecoveryCodesSection } from '../../../features/auth/recovery-codes-section.tsx';
 import { getRequestLocale } from '../../../i18n/request-locale.ts';
 import { appName } from '../../../lib/app-name.ts';
 
@@ -15,6 +16,7 @@ const SecurityPage = async () => {
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">
       <h1 className="text-xl font-bold">{getDictionary(locale).auth.security.title}</h1>
       <PasskeysSection locale={locale} />
+      <RecoveryCodesSection locale={locale} />
     </main>
   );
 };
