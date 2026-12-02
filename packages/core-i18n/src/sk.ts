@@ -5,6 +5,10 @@ type Count = { count: number };
 
 type Max = { max: number };
 
+type OnDate = { date: string };
+
+type Nickname = { nickname: string };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -93,6 +97,34 @@ export const sk = {
       pending: 'Čakám na passkey…',
       cancel: 'Zrušiť',
     },
+    /** Settings → Security. */
+    security: {
+      title: 'Zabezpečenie',
+      passkeys: {
+        title: 'Passkey',
+        intro: 'Passkey, ktorými sa môžeš prihlásiť.',
+        loading: 'Načítavam passkey…',
+        added: ({ date }: OnDate) => `Pridaný ${date}`,
+        lastUsed: ({ date }: OnDate) => `Naposledy použitý ${date}`,
+        neverUsed: 'Zatiaľ nepoužitý',
+        onlyPasskey:
+          'Toto je tvoj jediný passkey, preto ho nemožno odstrániť. Najprv pridaj ďalší.',
+        rename: 'Premenovať',
+        save: 'Uložiť',
+        saving: 'Ukladám…',
+        cancel: 'Zrušiť',
+        remove: 'Odstrániť',
+        removeConfirm: ({ nickname }: Nickname) =>
+          `Odstrániť passkey „${nickname}“? Už sa ním nebudeš môcť prihlásiť.`,
+        removeSubmit: 'Odstrániť passkey',
+        removing: 'Odstraňujem…',
+        add: 'Pridať passkey',
+        addIntro: 'Vytvor passkey na tomto zariadení alebo na bezpečnostnom kľúči.',
+        addSubmit: 'Vytvoriť passkey',
+        addPending: 'Čakám na passkey…',
+        addDone: 'Passkey bol pridaný.',
+      },
+    },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */
       ceremony: {
@@ -113,6 +145,8 @@ export const sk = {
         'rate-limited': 'Príliš veľa pokusov. Chvíľu počkaj a skús to znova.',
         unauthorized: 'Platnosť prihlásenia vypršala. Začni odznova.',
         validation: 'Zadané údaje nie sú platné.',
+        'passkey-not-found': 'Tento passkey už neexistuje.',
+        'last-passkey': 'Posledný passkey nemožno odstrániť.',
       },
       network: 'Server je nedostupný. Skontroluj pripojenie a skús to znova.',
       unexpected: 'Niečo sa pokazilo. Skús to znova.',
