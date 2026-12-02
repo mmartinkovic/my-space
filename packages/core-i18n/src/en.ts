@@ -21,6 +21,13 @@ export const en = {
     hours: ({ count }) => withNumber(count, pluralEn(count, { one: 'hour', other: 'hours' })),
     minutes: ({ count }) => withNumber(count, pluralEn(count, { one: 'minute', other: 'minutes' })),
   },
+  pwa: {
+    offline: {
+      title: 'You are offline',
+      intro: 'The server cannot be reached. Check your connection and try again.',
+      retry: 'Try again',
+    },
+  },
   auth: {
     login: {
       title: 'Sign in',
