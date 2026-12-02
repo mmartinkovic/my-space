@@ -18,6 +18,7 @@ import {
   createPasskeyManagement,
   createRecoveryCodeManagement,
   createSessionManagement,
+  createSignOut,
   type PasskeyCeremonies,
 } from './auth-flows.ts';
 import type { CeremonyFailure } from './passkey-ceremony.ts';
@@ -99,7 +100,19 @@ const setup = ({
   const codes = createRecoveryCodeManagement({ api });
   const sessions = createSessionManagement({ api });
   const events = createAuthEventLog({ api });
-  return { flows, passkeys, codes, sessions, events, sent, methods, createPasskey, getPasskey };
+  const signOut = createSignOut({ api });
+  return {
+    flows,
+    passkeys,
+    codes,
+    sessions,
+    events,
+    signOut,
+    sent,
+    methods,
+    createPasskey,
+    getPasskey,
+  };
 };
 
 describe('login', () => {
@@ -571,5 +584,28 @@ describe('session management', () => {
     const result = await sessions.revoke(session.id);
 
     expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
+  });
+});
+
+describe.each([
+  { action: 'here', url: '/api/auth/logout' },
+  { action: 'everywhere', url: '/api/auth/logout/everywhere' },
+] as const)('sign out $action', ({ action, url }) => {
+  it('ends the access', async () => {
+    const { signOut, sent, methods } = setup({ replies: { [url]: { status: 204 } } });
+
+    const result = await signOut[action]();
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(sent).toEqual([{ url, body: {} }]);
+    expect(methods).toEqual(['POST']);
+  });
+
+  it('returns the error of a session that is already gone', async () => {
+    const { signOut } = setup({ replies: { [url]: apiError(401, 'unauthorized') } });
+
+    const result = await signOut[action]();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'unauthorized' } });
   });
 });

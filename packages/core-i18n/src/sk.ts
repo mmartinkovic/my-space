@@ -170,6 +170,17 @@ export const sk = {
         revoking: 'Odhlasujem…',
         cancel: 'Zrušiť',
       },
+      signOut: {
+        title: 'Odhlásenie',
+        intro: 'Ukonči svoj prístup na tomto zariadení alebo naraz na všetkých.',
+        here: 'Odhlásiť sa',
+        everywhere: 'Odhlásiť sa všade',
+        everywhereConfirm:
+          'Odhlásiť sa na všetkých zariadeniach vrátane tohto? Na každom sa budeš musieť prihlásiť znova.',
+        everywhereSubmit: 'Odhlásiť všetky zariadenia',
+        pending: 'Odhlasujem…',
+        cancel: 'Zrušiť',
+      },
       events: {
         title: 'Posledné udalosti',
         intro: 'Prihlásenia a zmeny zabezpečenia tvojho účtu, od najnovších.',

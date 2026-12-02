@@ -4,6 +4,7 @@ import { AuthEventsSection } from '../../../features/auth/auth-events-section.ts
 import { PasskeysSection } from '../../../features/auth/passkeys-section.tsx';
 import { RecoveryCodesSection } from '../../../features/auth/recovery-codes-section.tsx';
 import { SessionsSection } from '../../../features/auth/sessions-section.tsx';
+import { SignOutSection } from '../../../features/auth/sign-out-section.tsx';
 import { getRequestLocale } from '../../../i18n/request-locale.ts';
 import { appName } from '../../../lib/app-name.ts';
 
@@ -20,6 +21,7 @@ const SecurityPage = async () => {
       <PasskeysSection locale={locale} />
       <RecoveryCodesSection locale={locale} />
       <SessionsSection locale={locale} />
+      <SignOutSection locale={locale} />
       <AuthEventsSection locale={locale} />
     </main>
   );

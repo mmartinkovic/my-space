@@ -252,6 +252,22 @@ export const createSessionManagement = ({ api }: { api: ApiClient }): SessionMan
 /** Session management over the web API client. */
 export const sessionManagement = createSessionManagement({ api: apiClient });
 
+/** Ends the owner's own access (SECURITY.md §3 (6)). Neither call needs a step-up. */
+export type SignOut = {
+  /** Ends the current session only. */
+  readonly here: () => Promise<ApiResult<undefined>>;
+  /** Ends every session, the current one included. */
+  readonly everywhere: () => Promise<ApiResult<undefined>>;
+};
+
+export const createSignOut = ({ api }: { api: ApiClient }): SignOut => ({
+  here: () => api.post('/api/auth/logout', { schema: noContentSchema }),
+  everywhere: () => api.post('/api/auth/logout/everywhere', { schema: noContentSchema }),
+});
+
+/** Signing out over the web API client. */
+export const signOut = createSignOut({ api: apiClient });
+
 /** Security audit log of the signed-in owner (Settings → Security). */
 export type AuthEventLog = {
   /** The most recent entries, newest first; the server caps their number. */

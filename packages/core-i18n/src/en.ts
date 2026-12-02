@@ -131,6 +131,17 @@ export const en = {
         revoking: 'Signing out…',
         cancel: 'Cancel',
       },
+      signOut: {
+        title: 'Sign out',
+        intro: 'End your access on this device, or on all devices at once.',
+        here: 'Sign out',
+        everywhere: 'Sign out everywhere',
+        everywhereConfirm:
+          'Sign out on every device, including this one? You will have to sign in again on each of them.',
+        everywhereSubmit: 'Sign out on every device',
+        pending: 'Signing out…',
+        cancel: 'Cancel',
+      },
       events: {
         title: 'Recent events',
         intro: 'Sign-ins and security changes of your account, newest first.',
