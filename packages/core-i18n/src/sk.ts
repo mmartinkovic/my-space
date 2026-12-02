@@ -170,6 +170,28 @@ export const sk = {
         revoking: 'Odhlasujem…',
         cancel: 'Zrušiť',
       },
+      events: {
+        title: 'Posledné udalosti',
+        intro: 'Prihlásenia a zmeny zabezpečenia tvojho účtu, od najnovších.',
+        loading: 'Načítavam udalosti…',
+        empty: 'Zatiaľ žiadne udalosti.',
+        /**
+         * One text per `auth_event` kind. `session_revoked` is a logout or the end of another
+         * session, recorded with the device that asked for it, so its text names neither.
+         */
+        kinds: {
+          setup_completed: 'Prvé nastavenie dokončené',
+          login_succeeded: 'Prihlásenie cez passkey',
+          login_failed: 'Neúspešný pokus o prihlásenie',
+          passkey_added: 'Passkey pridaný',
+          passkey_removed: 'Passkey odstránený',
+          recovery_code_used: 'Použitý kód na obnovu',
+          recovery_codes_regenerated: 'Vygenerované nové kódy na obnovu',
+          session_revoked: 'Prihlásenie ukončené',
+          ical_token_rotated: 'Odkaz na odber kalendára zmenený',
+          auth_reset: 'Prístup resetovaný priamo na serveri',
+        },
+      },
     },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */

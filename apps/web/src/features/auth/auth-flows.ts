@@ -1,6 +1,7 @@
 import type { ApiClient, ApiError, ApiResult } from '@projectu/core-api-client';
 import {
   authenticationOptionsSchema,
+  authEventListResponseSchema,
   passkeyListResponseSchema,
   passkeySchema,
   recoveryCodesResponseSchema,
@@ -11,6 +12,7 @@ import {
   stepUpResponseSchema,
   type AuthenticationOptions,
   type AuthenticationResponse,
+  type AuthEventListResponse,
   type LoginVerifyRequest,
   type Passkey,
   type PasskeyAddVerifyRequest,
@@ -249,3 +251,16 @@ export const createSessionManagement = ({ api }: { api: ApiClient }): SessionMan
 
 /** Session management over the web API client. */
 export const sessionManagement = createSessionManagement({ api: apiClient });
+
+/** Security audit log of the signed-in owner (Settings → Security). */
+export type AuthEventLog = {
+  /** The most recent entries, newest first; the server caps their number. */
+  readonly list: () => Promise<ApiResult<AuthEventListResponse>>;
+};
+
+export const createAuthEventLog = ({ api }: { api: ApiClient }): AuthEventLog => ({
+  list: () => api.get('/api/auth/events', { schema: authEventListResponseSchema }),
+});
+
+/** The security audit log over the web API client. */
+export const authEventLog = createAuthEventLog({ api: apiClient });

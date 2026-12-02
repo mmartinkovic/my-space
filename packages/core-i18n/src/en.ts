@@ -131,6 +131,24 @@ export const en = {
         revoking: 'Signing out…',
         cancel: 'Cancel',
       },
+      events: {
+        title: 'Recent events',
+        intro: 'Sign-ins and security changes of your account, newest first.',
+        loading: 'Loading events…',
+        empty: 'No events yet.',
+        kinds: {
+          setup_completed: 'First setup completed',
+          login_succeeded: 'Signed in with a passkey',
+          login_failed: 'Failed sign-in attempt',
+          passkey_added: 'Passkey added',
+          passkey_removed: 'Passkey removed',
+          recovery_code_used: 'Recovery code used',
+          recovery_codes_regenerated: 'New recovery codes generated',
+          session_revoked: 'Session ended',
+          ical_token_rotated: 'Calendar subscription link changed',
+          auth_reset: 'Access reset directly on the server',
+        },
+      },
     },
     errors: {
       ceremony: {

@@ -1,5 +1,6 @@
 import { getDictionary } from '@projectu/core-i18n';
 import type { Metadata } from 'next';
+import { AuthEventsSection } from '../../../features/auth/auth-events-section.tsx';
 import { PasskeysSection } from '../../../features/auth/passkeys-section.tsx';
 import { RecoveryCodesSection } from '../../../features/auth/recovery-codes-section.tsx';
 import { SessionsSection } from '../../../features/auth/sessions-section.tsx';
@@ -19,6 +20,7 @@ const SecurityPage = async () => {
       <PasskeysSection locale={locale} />
       <RecoveryCodesSection locale={locale} />
       <SessionsSection locale={locale} />
+      <AuthEventsSection locale={locale} />
     </main>
   );
 };

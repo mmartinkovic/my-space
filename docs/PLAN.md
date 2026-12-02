@@ -409,10 +409,11 @@ Added on 2026-12-02: the sessions list shows the raw user agent, which is hard t
 - **Notes (done 2026-12-02):** `deviceName(userAgent)` in `device-name.ts` returns "browser · system", or only the recognised part: the app on the iPhone Home Screen sends no browser token, so it is "iPhone". An unrecognised or empty user agent comes back unchanged; the caller shows its own "unknown device" for the empty one. Opera and Samsung Internet are recognised too, because they would otherwise pass for Chrome. An iPad in desktop mode (the iPadOS default) cannot be told from a Mac. A sessions row keeps the full user agent in a `<details>` (a tooltip does not work on touch), left out when the name already is the user agent. Short names repeat more often, so the revoke button is now described by the device and its times. New text `auth.security.sessions.userAgent`.
 - **Ctx:** features/auth.md. **Deps:** P0-07d4b
 
-#### [ ] P0-07d5 Recent security events section
-- **Files:** `apps/web/src/features/auth/auth-events-section.tsx` + test, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+#### [x] P0-07d5 Recent security events section
+- **Files:** `apps/web/src/features/auth/{auth-events-section.tsx,auth-flows.ts,guarded-change.tsx}` + tests, `apps/web/src/app/settings/security/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** list of recent `auth_event`s with a sk/en text per event type and the time in Europe/Bratislava.
 - **Done:** component test: every event type has a text in sk and en, events shown newest first, empty state.
+- **Notes (done 2026-12-02):** `createAuthEventLog({ api })` in `auth-flows.ts` → `AuthEventLog` (`list()` = `GET /api/auth/events`); the page uses the `authEventLog` instance. `AuthEventsSection({ locale, log? })` (query key `authEventsQueryKey` = `['auth', 'events']`) keeps the server's order and shows all entries it sends (at most 50). A row shows the kind with the passkey nickname, the time, and the device (`deviceName`, without the full user agent the sessions list offers) with the IP; an event without an IP comes from the CLI and has no device line. Device and IP are those of the request, so ending another session shows the device it was ended from; the text of `session_revoked` is therefore the neutral "Session ended". `useGuardedChange` reloads the events after a change is done, so the log on the same page shows it at once. Texts under `auth.security.events`; a new `auth_event` kind without a text fails the typecheck. Not in the log: a passkey rename and a step-up (the backend records neither).
 - **Ctx:** features/settings-and-system.md "Settings" (Security row). **Deps:** P0-07d1, P0-07d3, P0-07d4c (if the events show the device)
 
 #### [ ] P0-07d6 Sign out
