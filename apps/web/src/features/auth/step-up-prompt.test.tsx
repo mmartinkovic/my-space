@@ -132,7 +132,10 @@ describe('useStepUp', () => {
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Confirm it is you' });
     expect(dialog.textContent).toContain('Confirm it with your passkey.');
-    expect(document.activeElement).toBe(confirmButton());
+    // The focus is set by an effect, which can run after the dialog is already in the document.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(confirmButton());
+    });
     expect(stepUp).not.toHaveBeenCalled();
 
     fireEvent.click(confirmButton());
