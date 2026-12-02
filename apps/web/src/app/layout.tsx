@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { ServiceWorkerRegistration } from '../features/pwa/service-worker-registration.tsx';
 import { AppShell } from '../features/shell/app-shell.tsx';
 import { getRequestLocale } from '../i18n/request-locale.ts';
 import { appIcons, iconSourcePath, squareIconSizes } from '../lib/app-icons.ts';
@@ -34,6 +35,7 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
         <QueryProvider>
           <AppShell locale={locale}>{children}</AppShell>
         </QueryProvider>
+        <ServiceWorkerRegistration />
       </body>
     </html>
   );

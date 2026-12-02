@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isPublicPage, loginPath, sessionCookieName } from './features/auth/page-access.ts';
+import { serviceWorkerPath } from './features/pwa/paths.ts';
 import { buildContentSecurityPolicy, createNonce } from './lib/csp.ts';
-
-/** Path of the service worker script (P0-08b); browsers must always revalidate it. */
-export const serviceWorkerPath = '/sw.js';
 
 /**
  * Sends visitors without a session cookie to the login page and sets the CSP on every other page.
@@ -15,6 +13,7 @@ export const serviceWorkerPath = '/sw.js';
  */
 export const proxy = (request: NextRequest): NextResponse => {
   if (request.nextUrl.pathname === serviceWorkerPath) {
+    // Browsers must always revalidate the script, or a new build would not reach them.
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     return response;

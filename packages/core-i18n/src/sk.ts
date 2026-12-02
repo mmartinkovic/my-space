@@ -40,6 +40,14 @@ export const sk = {
         pluralSk(count, { one: 'minúta', few: 'minúty', many: 'minúty', other: 'minút' }),
       ),
   },
+  pwa: {
+    /** Shown by the service worker when the server cannot be reached. */
+    offline: {
+      title: 'Si offline',
+      intro: 'Server je nedostupný. Skontroluj pripojenie a skús to znova.',
+      retry: 'Skúsiť znova',
+    },
+  },
   auth: {
     login: {
       title: 'Prihlásenie',

@@ -1,7 +1,8 @@
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { config, proxy, serviceWorkerPath } from './proxy.ts';
+import { serviceWorkerPath } from './features/pwa/paths.ts';
+import { config, proxy } from './proxy.ts';
 
 const noncePattern = /'nonce-([^']+)'/u;
 
@@ -54,6 +55,7 @@ describe('proxy', () => {
     { path: '/login', cookie: '' },
     { path: '/setup', cookie: '' },
     { path: '/recovery', cookie: '' },
+    { path: '/offline', cookie: '' },
   ])('renders $path with the cookie "$cookie"', ({ path, cookie }) => {
     const response = proxy(pageRequest(path, cookie));
     expect(response.headers.get('x-middleware-next')).toBe('1');
