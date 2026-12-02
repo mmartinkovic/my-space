@@ -1,12 +1,14 @@
 import { cookieAuth, createApiClient, type FetchLike } from '@projectu/core-api-client';
-import type {
-  AuthenticationOptions,
-  AuthenticationResponse,
-  RegistrationOptions,
-  RegistrationResponse,
+import {
+  passkeyIdSchema,
+  type AuthenticationOptions,
+  type AuthenticationResponse,
+  type Passkey,
+  type RegistrationOptions,
+  type RegistrationResponse,
 } from '@projectu/core-schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { createAuthFlows, type PasskeyCeremonies } from './auth-flows.ts';
+import { createAuthFlows, createPasskeyManagement, type PasskeyCeremonies } from './auth-flows.ts';
 import type { CeremonyFailure } from './passkey-ceremony.ts';
 
 type Reply = { readonly status: number; readonly body?: unknown };
@@ -61,9 +63,11 @@ const setup = ({
   ceremonies?: Partial<PasskeyCeremonies>;
 }) => {
   const sent: Sent[] = [];
+  const methods: string[] = [];
   const fetch: FetchLike = (url, request) => {
     const body: unknown = request.body === undefined ? undefined : JSON.parse(request.body);
     sent.push({ url, body });
+    methods.push(request.method);
     const reply = replies[url];
     if (reply === undefined) return Promise.reject(new TypeError('Failed to fetch'));
     return Promise.resolve({
@@ -78,11 +82,10 @@ const setup = ({
   const getPasskey = vi.fn<PasskeyCeremonies['getPasskey']>(() =>
     Promise.resolve({ ok: true, response: assertion }),
   );
-  const flows = createAuthFlows({
-    api: createApiClient({ baseUrl: '', auth: cookieAuth, fetch }),
-    ceremonies: { createPasskey, getPasskey, ...ceremonies },
-  });
-  return { flows, sent, createPasskey, getPasskey };
+  const api = createApiClient({ baseUrl: '', auth: cookieAuth, fetch });
+  const flows = createAuthFlows({ api, ceremonies: { createPasskey, getPasskey, ...ceremonies } });
+  const passkeys = createPasskeyManagement({ api, ceremonies: { createPasskey, ...ceremonies } });
+  return { flows, passkeys, sent, methods, createPasskey, getPasskey };
 };
 
 describe('login', () => {
@@ -334,5 +337,125 @@ describe('stepUp', () => {
     const result = await flows.stepUp();
 
     expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'challenge-expired' } });
+  });
+});
+
+const passkeyId = passkeyIdSchema.parse('0b9e7c1e-3f5a-4d8e-9c2b-1a2b3c4d5e6f');
+
+const passkey: Passkey = {
+  id: passkeyId,
+  nickname: 'Laptop',
+  deviceType: 'singleDevice',
+  backedUp: false,
+  createdAt: '2026-11-30T10:00:00.000Z',
+  lastUsedAt: null,
+};
+
+describe('passkey management', () => {
+  const passkeyUrl = `/api/auth/passkeys/${passkeyId}`;
+
+  it('lists the passkeys', async () => {
+    const { passkeys, methods } = setup({
+      replies: { '/api/auth/passkeys': { status: 200, body: { passkeys: [passkey] } } },
+    });
+
+    const result = await passkeys.list();
+
+    expect(result).toEqual({ ok: true, data: { passkeys: [passkey] } });
+    expect(methods).toEqual(['GET']);
+  });
+
+  describe('add', () => {
+    const replies = {
+      '/api/auth/passkeys/options': { status: 200, body: registrationOptions },
+      '/api/auth/passkeys/verify': { status: 201, body: passkey },
+    };
+
+    it('asks for options, runs the passkey prompt and sends the nickname with the attestation', async () => {
+      const { passkeys, sent, createPasskey } = setup({ replies });
+
+      const result = await passkeys.add('Laptop');
+
+      expect(result).toEqual({ ok: true, data: passkey });
+      expect(createPasskey).toHaveBeenCalledWith(registrationOptions);
+      expect(sent).toEqual([
+        { url: '/api/auth/passkeys/options', body: {} },
+        { url: '/api/auth/passkeys/verify', body: { nickname: 'Laptop', response: attestation } },
+      ]);
+    });
+
+    it('stops before the prompt when a step-up is required', async () => {
+      const { passkeys, sent, createPasskey } = setup({
+        replies: {
+          ...replies,
+          '/api/auth/passkeys/options': apiError(403, 'step-up-required'),
+        },
+      });
+
+      const result = await passkeys.add('Laptop');
+
+      expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
+      expect(createPasskey).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(1);
+    });
+
+    it('returns a failed prompt without calling verify', async () => {
+      const { passkeys, sent } = setup({
+        replies,
+        ceremonies: { createPasskey: () => Promise.resolve({ ok: false, error: cancelled }) },
+      });
+
+      const result = await passkeys.add('Laptop');
+
+      expect(result).toEqual({ ok: false, error: cancelled });
+      expect(sent.map(({ url }) => url)).toEqual(['/api/auth/passkeys/options']);
+    });
+
+    it('returns the error of a rejected attestation', async () => {
+      const { passkeys } = setup({
+        replies: {
+          ...replies,
+          '/api/auth/passkeys/verify': apiError(409, 'passkey-already-registered'),
+        },
+      });
+
+      const result = await passkeys.add('Laptop');
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: 'api', code: 'passkey-already-registered' },
+      });
+    });
+  });
+
+  it('renames a passkey', async () => {
+    const renamed = { ...passkey, nickname: 'Work laptop' };
+    const { passkeys, sent, methods } = setup({
+      replies: { [passkeyUrl]: { status: 200, body: renamed } },
+    });
+
+    const result = await passkeys.rename({ id: passkeyId, nickname: 'Work laptop' });
+
+    expect(result).toEqual({ ok: true, data: renamed });
+    expect(sent).toEqual([{ url: passkeyUrl, body: { nickname: 'Work laptop' } }]);
+    expect(methods).toEqual(['PATCH']);
+  });
+
+  it('removes a passkey', async () => {
+    const { passkeys, sent, methods } = setup({ replies: { [passkeyUrl]: { status: 204 } } });
+
+    const result = await passkeys.remove(passkeyId);
+
+    expect(result).toEqual({ ok: true, data: undefined });
+    expect(sent.map(({ url }) => url)).toEqual([passkeyUrl]);
+    expect(methods).toEqual(['DELETE']);
+  });
+
+  it('returns the refusal to remove the last passkey', async () => {
+    const { passkeys } = setup({ replies: { [passkeyUrl]: apiError(409, 'last-passkey') } });
+
+    const result = await passkeys.remove(passkeyId);
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'last-passkey' } });
   });
 });

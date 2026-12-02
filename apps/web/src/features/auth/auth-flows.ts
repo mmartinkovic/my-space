@@ -1,12 +1,19 @@
-import type { ApiClient, ApiError } from '@projectu/core-api-client';
+import type { ApiClient, ApiError, ApiResult } from '@projectu/core-api-client';
 import {
   authenticationOptionsSchema,
+  passkeyListResponseSchema,
+  passkeySchema,
   registrationOptionsSchema,
   setupVerifyResponseSchema,
   stepUpResponseSchema,
   type AuthenticationOptions,
   type AuthenticationResponse,
   type LoginVerifyRequest,
+  type Passkey,
+  type PasskeyAddVerifyRequest,
+  type PasskeyId,
+  type PasskeyListResponse,
+  type PasskeyRenameRequest,
   type RecoveryPasskeyVerifyRequest,
   type RecoveryRequest,
   type RegistrationOptions,
@@ -135,4 +142,60 @@ export const createAuthFlows = ({
 export const authFlows = createAuthFlows({
   api: apiClient,
   ceremonies: { createPasskey, getPasskey },
+});
+
+/**
+ * Passkey management of the signed-in owner (Settings → Security). Adding and removing need an
+ * open step-up window, so callers run them through `useStepUp`.
+ */
+export type PasskeyManagement = {
+  /** The registered passkeys, oldest first. */
+  readonly list: () => Promise<ApiResult<PasskeyListResponse>>;
+  /** Registers another passkey: options → passkey prompt → verify. */
+  readonly add: (nickname: string) => Promise<FlowResult<Passkey>>;
+  readonly rename: (input: {
+    readonly id: PasskeyId;
+    readonly nickname: string;
+  }) => Promise<FlowResult<Passkey>>;
+  /** Refused with `last-passkey` for the only remaining passkey. */
+  readonly remove: (id: PasskeyId) => Promise<FlowResult<undefined>>;
+};
+
+const passkeyPath = (id: PasskeyId): string => `/api/auth/passkeys/${encodeURIComponent(id)}`;
+
+export const createPasskeyManagement = ({
+  api,
+  ceremonies,
+}: {
+  api: ApiClient;
+  ceremonies: Pick<PasskeyCeremonies, 'createPasskey'>;
+}): PasskeyManagement => ({
+  list: () => api.get('/api/auth/passkeys', { schema: passkeyListResponseSchema }),
+
+  add: async (nickname) => {
+    const options = await api.post('/api/auth/passkeys/options', {
+      schema: registrationOptionsSchema,
+    });
+    if (!options.ok) return options;
+    const attestation = await ceremonies.createPasskey(options.data);
+    if (!attestation.ok) return attestation;
+    return api.post('/api/auth/passkeys/verify', {
+      schema: passkeySchema,
+      body: { nickname, response: attestation.response } satisfies PasskeyAddVerifyRequest,
+    });
+  },
+
+  rename: ({ id, nickname }) =>
+    api.patch(passkeyPath(id), {
+      schema: passkeySchema,
+      body: { nickname } satisfies PasskeyRenameRequest,
+    }),
+
+  remove: (id) => api.delete(passkeyPath(id), { schema: noContentSchema }),
+});
+
+/** Passkey management over the web API client and the browser's WebAuthn. */
+export const passkeyManagement = createPasskeyManagement({
+  api: apiClient,
+  ceremonies: { createPasskey },
 });

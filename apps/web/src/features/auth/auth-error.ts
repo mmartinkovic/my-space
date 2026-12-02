@@ -17,6 +17,8 @@ export const authApiErrorCodes = [
   'rate-limited',
   'unauthorized',
   'validation',
+  'passkey-not-found',
+  'last-passkey',
 ] as const satisfies readonly (keyof ApiErrorMessages)[];
 
 type AuthApiErrorCode = (typeof authApiErrorCodes)[number];
