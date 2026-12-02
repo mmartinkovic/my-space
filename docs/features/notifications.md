@@ -26,7 +26,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Rendering happens at send time in the user's locale; spoiler rule applied (see spoiler-mode.md).
 - Web Push payload: Declarative Web Push JSON (`web_push: 8030`, `notification.title`, `.body`, `.navigate` deep link, `.app_badge` = number of open deadlines due within 3 days). `TTL` = seconds until `expires_at` (default 12 h).
 - Telegram messages use HTML parse mode with escaped dynamic text; result messages include an inline button "👀 Watched" (`callback_data = watch:<eventId>`).
-- Push subscription UI: shown only when `display-mode: standalone` on iOS (otherwise explains "Add to Home Screen first"); permission requested only on button tap.
+- Push subscription UI: shown only when `display-mode: standalone` on iOS; permission requested only on button tap.
 - Test button per channel ("Send test notification").
 
 ## Assumptions
