@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthFlows, SessionManagement } from './auth-flows.ts';
+import { deviceName } from './device-name.ts';
 import { SessionsSection } from './sessions-section.tsx';
 
 afterEach(cleanup);
@@ -22,7 +23,7 @@ const laptop: Session = {
   createdAt: '2026-11-30T10:00:00.000Z',
   lastSeenAt: '2026-12-02T08:15:00.000Z',
   expiresAt: '2027-01-01T08:15:00.000Z',
-  userAgent: 'Firefox on a laptop',
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
   ip: '192.0.2.1',
   current: true,
 };
@@ -32,7 +33,8 @@ const phone: Session = {
   id: sessionIdSchema.parse('5d2f8a90-7b1c-4e3d-8f6a-9b0c1d2e3f40'),
   createdAt: '2026-12-01T09:00:00.000Z',
   lastSeenAt: '2026-12-01T23:30:00.000Z',
-  userAgent: 'Safari on a phone',
+  userAgent:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
   ip: '2001:db8::1',
   current: false,
 };
@@ -72,7 +74,8 @@ const renderSection = ({
   );
 };
 
-const row = ({ userAgent }: Session) => screen.findByRole('listitem', { name: userAgent });
+const row = ({ userAgent }: Session) =>
+  screen.findByRole('listitem', { name: deviceName(userAgent) });
 
 const confirmRevocation = async (session: Session) => {
   const sessionRow = await row(session);
@@ -136,10 +139,48 @@ describe('SessionsSection', () => {
     expect(within(await row(laptop)).queryByText('Opened with a recovery code')).toBeNull();
   });
 
+  it.each([
+    { locale: 'en', label: 'Full browser identification' },
+    { locale: 'sk', label: 'Úplná identifikácia prehliadača' },
+  ] as const)(
+    'names the device and keeps the full user agent available in $locale',
+    async ({ locale, label }) => {
+      renderSection({ locale, management: fakeManagement([laptop, phone]) });
+
+      const phoneRow = await screen.findByRole('listitem', { name: 'Safari · iPhone' });
+      const details = within(phoneRow).getByRole('group');
+      expect(within(details).getByText(label)).toBeDefined();
+      expect(within(details).getByText(phone.userAgent)).toBeDefined();
+      expect(screen.getByRole('listitem', { name: 'Firefox · Windows' })).toBeDefined();
+    },
+  );
+
+  it('shows an unrecognised user agent as recorded, without repeating it', async () => {
+    renderSection({ management: fakeManagement([laptop, { ...phone, userAgent: 'curl/8.14.1' }]) });
+
+    const unrecognisedRow = await screen.findByRole('listitem', { name: 'curl/8.14.1' });
+    expect(within(unrecognisedRow).queryByRole('group')).toBeNull();
+  });
+
   it('names a session without a user agent', async () => {
     renderSection({ management: fakeManagement([laptop, { ...phone, userAgent: '' }]) });
 
-    expect(await screen.findByRole('listitem', { name: 'Unknown device' })).toBeDefined();
+    const unknownRow = await screen.findByRole('listitem', { name: 'Unknown device' });
+    expect(within(unknownRow).queryByRole('group')).toBeNull();
+  });
+
+  it('tells apart the buttons of sessions on equally named devices', async () => {
+    const otherPhone: Session = {
+      ...phone,
+      id: sessionIdSchema.parse('7e4c1b2a-9d3f-4a5b-8c6d-2e1f0a9b8c7d'),
+      createdAt: '2026-11-20T09:00:00.000Z',
+    };
+    renderSection({ management: fakeManagement([laptop, phone, otherPhone]) });
+
+    for (const { createdAt, lastSeenAt } of [phone, otherPhone]) {
+      const description = `Safari · iPhone Signed in ${shownTime(createdAt, 'en')} · Last active ${shownTime(lastSeenAt, 'en')}`;
+      expect(await screen.findByRole('button', { name: 'Sign out', description })).toBeDefined();
+    }
   });
 
   it('ends a session after the confirmation and refreshes the list', async () => {
@@ -153,7 +194,7 @@ describe('SessionsSection', () => {
     fireEvent.click(within(phoneRow).getByRole('button', { name: 'End session' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('listitem', { name: phone.userAgent })).toBeNull();
+      expect(screen.queryByRole('listitem', { name: deviceName(phone.userAgent) })).toBeNull();
     });
     expect(management.revoke).toHaveBeenCalledExactlyOnceWith(phone.id);
     expect(management.list).toHaveBeenCalledTimes(2);
@@ -185,7 +226,7 @@ describe('SessionsSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm with passkey' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('listitem', { name: phone.userAgent })).toBeNull();
+      expect(screen.queryByRole('listitem', { name: deviceName(phone.userAgent) })).toBeNull();
     });
     expect(stepUp).toHaveBeenCalledOnce();
     expect(management.revoke).toHaveBeenCalledTimes(2);
