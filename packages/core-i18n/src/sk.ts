@@ -160,6 +160,7 @@ export const sk = {
         current: 'Toto prihlásenie',
         recovery: 'Otvorené kódom na obnovu',
         unknownDevice: 'Neznáme zariadenie',
+        userAgent: 'Úplná identifikácia prehliadača',
         signedIn: ({ date }: OnDate) => `Prihlásené ${date}`,
         lastSeen: ({ date }: OnDate) => `Naposledy aktívne ${date}`,
         ipAddress: ({ ip }: IpAddress) => `IP adresa ${ip}`,

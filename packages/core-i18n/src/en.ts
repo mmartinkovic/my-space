@@ -121,6 +121,7 @@ export const en = {
         current: 'This session',
         recovery: 'Opened with a recovery code',
         unknownDevice: 'Unknown device',
+        userAgent: 'Full browser identification',
         signedIn: ({ date }) => `Signed in ${date}`,
         lastSeen: ({ date }) => `Last active ${date}`,
         ipAddress: ({ ip }) => `IP address ${ip}`,

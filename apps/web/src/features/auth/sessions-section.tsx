@@ -14,6 +14,7 @@ import {
   type AuthFlows,
   type SessionManagement,
 } from './auth-flows.ts';
+import { deviceName } from './device-name.ts';
 import {
   ConfirmChange,
   secondaryButtonClassName,
@@ -26,8 +27,8 @@ const sessionsQueryKey = ['auth', 'sessions'] as const;
 type RevokeSessionProps = {
   readonly locale: Locale;
   readonly sessionId: Session['id'];
-  /** Id of the element naming the session, so the equal buttons of several rows can be told apart. */
-  readonly deviceElementId: string;
+  /** Ids of the elements describing the session, so the equal buttons of several rows can be told apart. */
+  readonly describedBy: string;
   readonly revoke: SessionManagement['revoke'];
   readonly stepUp: AuthFlows['stepUp'];
   readonly refresh: Refresh;
@@ -36,7 +37,7 @@ type RevokeSessionProps = {
 const RevokeSession = ({
   locale,
   sessionId,
-  deviceElementId,
+  describedBy,
   revoke,
   stepUp,
   refresh,
@@ -49,7 +50,7 @@ const RevokeSession = ({
     return (
       <button
         type="button"
-        aria-describedby={deviceElementId}
+        aria-describedby={describedBy}
         onClick={() => {
           setConfirming(true);
         }}
@@ -88,6 +89,8 @@ type SessionRowProps = {
 const SessionRow = ({ locale, session, revoke, stepUp, refresh }: SessionRowProps) => {
   const texts = getDictionary(locale).auth.security.sessions;
   const deviceElementId = useId();
+  const timesElementId = useId();
+  const device = deviceName(session.userAgent);
   const dateTime = (iso: string) =>
     formatDateTime({ instant: new Date(iso), locale, timeZone: displayTimeZone });
 
@@ -99,20 +102,26 @@ const SessionRow = ({ locale, session, revoke, stepUp, refresh }: SessionRowProp
           <p className="font-semibold text-accent">{texts.recovery}</p>
         )}
         <p id={deviceElementId} className="wrap-anywhere">
-          {session.userAgent === '' ? texts.unknownDevice : session.userAgent}
+          {device === '' ? texts.unknownDevice : device}
         </p>
-        <p className="text-sm text-muted">
+        <p id={timesElementId} className="text-sm text-muted">
           {texts.signedIn({ date: dateTime(session.createdAt) })}
           {' · '}
           {texts.lastSeen({ date: dateTime(session.lastSeenAt) })}
         </p>
         <p className="text-sm wrap-anywhere text-muted">{texts.ipAddress({ ip: session.ip })}</p>
+        {device !== session.userAgent && (
+          <details className="text-sm text-muted">
+            <summary className="w-fit cursor-pointer leading-11">{texts.userAgent}</summary>
+            <p className="wrap-anywhere">{session.userAgent}</p>
+          </details>
+        )}
       </div>
       {!session.current && (
         <RevokeSession
           locale={locale}
           sessionId={session.id}
-          deviceElementId={deviceElementId}
+          describedBy={`${deviceElementId} ${timesElementId}`}
           revoke={revoke}
           stepUp={stepUp}
           refresh={refresh}
