@@ -2,8 +2,10 @@
 
 import { assertNever } from '@projectu/core-domain';
 import type { Locale } from '@projectu/core-schemas';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { authErrorMessage } from './auth-error.ts';
+import { authEventsQueryKey } from './auth-events-section.tsx';
 import type { AuthFlows, FlowResult } from './auth-flows.ts';
 import { useStepUp } from './step-up-prompt.tsx';
 
@@ -30,7 +32,8 @@ export const FailureMessage = ({ submission }: { readonly submission: Submission
 /**
  * Runs a step-up guarded change of a Settings → Security section and reports whether it was done.
  * The data is refreshed after the change is done or refused (a refusal like `passkey-not-found`
- * means the shown data is stale), never after the owner cancelled the step-up.
+ * means the shown data is stale), never after the owner cancelled the step-up. A change that was
+ * done also reloads the security log, where the server has recorded it.
  */
 export const useGuardedChange = ({
   locale,
@@ -42,6 +45,7 @@ export const useGuardedChange = ({
   readonly refresh: Refresh;
 }) => {
   const { run, prompt } = useStepUp({ locale, stepUp });
+  const queryClient = useQueryClient();
   const [submission, setSubmission] = useState<Submission>({ status: 'idle' });
 
   const change = async <Data,>(action: () => Promise<FlowResult<Data>>): Promise<boolean> => {
@@ -56,6 +60,8 @@ export const useGuardedChange = ({
         await refresh();
         return false;
       case 'done':
+        // Not awaited: the change must not look pending while another section loads.
+        void queryClient.invalidateQueries({ queryKey: authEventsQueryKey });
         await refresh();
         setSubmission({ status: 'idle' });
         return true;

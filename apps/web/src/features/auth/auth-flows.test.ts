@@ -1,9 +1,11 @@
 import { cookieAuth, createApiClient, type FetchLike } from '@projectu/core-api-client';
 import {
+  authEventIdSchema,
   passkeyIdSchema,
   sessionIdSchema,
   type AuthenticationOptions,
   type AuthenticationResponse,
+  type AuthEvent,
   type Passkey,
   type RegistrationOptions,
   type RegistrationResponse,
@@ -11,6 +13,7 @@ import {
 } from '@projectu/core-schemas';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createAuthEventLog,
   createAuthFlows,
   createPasskeyManagement,
   createRecoveryCodeManagement,
@@ -95,7 +98,8 @@ const setup = ({
   const passkeys = createPasskeyManagement({ api, ceremonies: { createPasskey, ...ceremonies } });
   const codes = createRecoveryCodeManagement({ api });
   const sessions = createSessionManagement({ api });
-  return { flows, passkeys, codes, sessions, sent, methods, createPasskey, getPasskey };
+  const events = createAuthEventLog({ api });
+  return { flows, passkeys, codes, sessions, events, sent, methods, createPasskey, getPasskey };
 };
 
 describe('login', () => {
@@ -502,6 +506,27 @@ describe('recovery code management', () => {
     const result = await codes.regenerate();
 
     expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
+  });
+});
+
+describe('security log', () => {
+  it('lists the recent events', async () => {
+    const event: AuthEvent = {
+      id: authEventIdSchema.parse('3f5a7c1e-0b9e-4d8e-9c2b-1a2b3c4d5e6f'),
+      kind: 'login_succeeded',
+      createdAt: '2026-12-02T08:15:00.000Z',
+      ip: '192.0.2.1',
+      userAgent: 'Firefox',
+      passkeyNickname: 'Laptop',
+    };
+    const { events, methods } = setup({
+      replies: { '/api/auth/events': { status: 200, body: { events: [event] } } },
+    });
+
+    const result = await events.list();
+
+    expect(result).toEqual({ ok: true, data: { events: [event] } });
+    expect(methods).toEqual(['GET']);
   });
 });
 
