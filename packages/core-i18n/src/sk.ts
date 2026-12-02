@@ -124,6 +124,33 @@ export const sk = {
         addPending: 'Čakám na passkey…',
         addDone: 'Passkey bol pridaný.',
       },
+      recoveryCodes: {
+        title: 'Kódy na obnovu',
+        intro: 'Kódom na obnovu sa dostaneš späť, ak prídeš o všetky passkey.',
+        loading: 'Načítavam počet kódov…',
+        remaining: ({ count }: Count) => {
+          const verb = pluralSk(count, {
+            one: 'Zostáva',
+            few: 'Zostávajú',
+            many: 'Zostáva',
+            other: 'Zostáva',
+          });
+          const codes = pluralSk(count, {
+            one: 'nepoužitý kód',
+            few: 'nepoužité kódy',
+            many: 'nepoužitého kódu',
+            other: 'nepoužitých kódov',
+          });
+          return `${verb} ${withNumber(count, codes)}.`;
+        },
+        noneLeft: 'Nezostáva žiadny nepoužitý kód. Vygeneruj si nové.',
+        regenerate: 'Vygenerovať nové kódy',
+        regenerateConfirm:
+          'Vygenerovať nové kódy? Všetky doterajšie kódy okamžite prestanú fungovať.',
+        regenerateSubmit: 'Nahradiť kódy',
+        regenerating: 'Generujem…',
+        cancel: 'Zrušiť',
+      },
     },
     errors: {
       /** Failures of the browser's passkey prompt, by reason. */

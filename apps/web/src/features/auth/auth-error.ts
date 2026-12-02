@@ -1,6 +1,7 @@
 import { assertNever } from '@projectu/core-domain';
 import { getDictionary, type Dictionary } from '@projectu/core-i18n';
 import type { Locale } from '@projectu/core-schemas';
+import { ApiRequestError } from '../../lib/unwrap.ts';
 import type { AuthFailure } from './auth-flows.ts';
 
 type ApiErrorMessages = Dictionary['auth']['errors']['api'];
@@ -42,3 +43,9 @@ export const authErrorMessage = (error: AuthFailure, locale: Locale): string => 
       return assertNever(error);
   }
 };
+
+/** The text a Settings → Security section shows when its data could not be loaded. */
+export const loadErrorMessage = (error: Error, locale: Locale): string =>
+  error instanceof ApiRequestError
+    ? authErrorMessage(error.error, locale)
+    : getDictionary(locale).auth.errors.unexpected;

@@ -3,6 +3,8 @@ import {
   authenticationOptionsSchema,
   passkeyListResponseSchema,
   passkeySchema,
+  recoveryCodesResponseSchema,
+  recoveryCodeStatusResponseSchema,
   registrationOptionsSchema,
   setupVerifyResponseSchema,
   stepUpResponseSchema,
@@ -14,6 +16,8 @@ import {
   type PasskeyId,
   type PasskeyListResponse,
   type PasskeyRenameRequest,
+  type RecoveryCodesResponse,
+  type RecoveryCodeStatusResponse,
   type RecoveryPasskeyVerifyRequest,
   type RecoveryRequest,
   type RegistrationOptions,
@@ -199,3 +203,26 @@ export const passkeyManagement = createPasskeyManagement({
   api: apiClient,
   ceremonies: { createPasskey },
 });
+
+/** Recovery codes of the signed-in owner (Settings → Security). */
+export type RecoveryCodeManagement = {
+  /** How many codes of the current batch are still unused. */
+  readonly status: () => Promise<ApiResult<RecoveryCodeStatusResponse>>;
+  /**
+   * Replaces every earlier code with a new batch, answered exactly once. Needs an open step-up
+   * window, so callers run it through `useStepUp`.
+   */
+  readonly regenerate: () => Promise<ApiResult<RecoveryCodesResponse>>;
+};
+
+export const createRecoveryCodeManagement = ({
+  api,
+}: {
+  api: ApiClient;
+}): RecoveryCodeManagement => ({
+  status: () => api.get('/api/auth/recovery-codes', { schema: recoveryCodeStatusResponseSchema }),
+  regenerate: () => api.post('/api/auth/recovery-codes', { schema: recoveryCodesResponseSchema }),
+});
+
+/** Recovery code management over the web API client. */
+export const recoveryCodeManagement = createRecoveryCodeManagement({ api: apiClient });

@@ -8,7 +8,12 @@ import {
   type RegistrationResponse,
 } from '@projectu/core-schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { createAuthFlows, createPasskeyManagement, type PasskeyCeremonies } from './auth-flows.ts';
+import {
+  createAuthFlows,
+  createPasskeyManagement,
+  createRecoveryCodeManagement,
+  type PasskeyCeremonies,
+} from './auth-flows.ts';
 import type { CeremonyFailure } from './passkey-ceremony.ts';
 
 type Reply = { readonly status: number; readonly body?: unknown };
@@ -85,7 +90,8 @@ const setup = ({
   const api = createApiClient({ baseUrl: '', auth: cookieAuth, fetch });
   const flows = createAuthFlows({ api, ceremonies: { createPasskey, getPasskey, ...ceremonies } });
   const passkeys = createPasskeyManagement({ api, ceremonies: { createPasskey, ...ceremonies } });
-  return { flows, passkeys, sent, methods, createPasskey, getPasskey };
+  const codes = createRecoveryCodeManagement({ api });
+  return { flows, passkeys, codes, sent, methods, createPasskey, getPasskey };
 };
 
 describe('login', () => {
@@ -457,5 +463,40 @@ describe('passkey management', () => {
     const result = await passkeys.remove(passkeyId);
 
     expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'last-passkey' } });
+  });
+});
+
+describe('recovery code management', () => {
+  const codesUrl = '/api/auth/recovery-codes';
+
+  it('reads how many codes are left', async () => {
+    const { codes, methods } = setup({
+      replies: { [codesUrl]: { status: 200, body: { remaining: 8 } } },
+    });
+
+    const result = await codes.status();
+
+    expect(result).toEqual({ ok: true, data: { remaining: 8 } });
+    expect(methods).toEqual(['GET']);
+  });
+
+  it('generates a new batch', async () => {
+    const { codes, sent, methods } = setup({
+      replies: { [codesUrl]: { status: 200, body: { recoveryCodes } } },
+    });
+
+    const result = await codes.regenerate();
+
+    expect(result).toEqual({ ok: true, data: { recoveryCodes } });
+    expect(sent.map(({ url }) => url)).toEqual([codesUrl]);
+    expect(methods).toEqual(['POST']);
+  });
+
+  it('returns the request for a step-up', async () => {
+    const { codes } = setup({ replies: { [codesUrl]: apiError(403, 'step-up-required') } });
+
+    const result = await codes.regenerate();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', code: 'step-up-required' } });
   });
 });

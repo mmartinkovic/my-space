@@ -101,6 +101,19 @@ export const en = {
         addPending: 'Waiting for the passkey…',
         addDone: 'Passkey added.',
       },
+      recoveryCodes: {
+        title: 'Recovery codes',
+        intro: 'A recovery code gets you back in if you lose all your passkeys.',
+        loading: 'Loading the number of codes…',
+        remaining: ({ count }) =>
+          `${withNumber(count, pluralEn(count, { one: 'unused code', other: 'unused codes' }))} left.`,
+        noneLeft: 'No unused codes left. Generate new ones.',
+        regenerate: 'Generate new codes',
+        regenerateConfirm: 'Generate new codes? All earlier codes stop working immediately.',
+        regenerateSubmit: 'Replace codes',
+        regenerating: 'Generating…',
+        cancel: 'Cancel',
+      },
     },
     errors: {
       ceremony: {

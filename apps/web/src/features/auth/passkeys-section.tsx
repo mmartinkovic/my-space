@@ -6,83 +6,27 @@ import { passkeyNicknameSchema, type Locale, type Passkey } from '@projectu/core
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { displayTimeZone } from '../../lib/display-time-zone.ts';
-import { ApiRequestError, unwrap } from '../../lib/unwrap.ts';
-import { authErrorMessage } from './auth-error.ts';
+import { unwrap } from '../../lib/unwrap.ts';
+import { loadErrorMessage } from './auth-error.ts';
 import {
   authFlows,
   passkeyManagement,
   type AuthFlows,
-  type FlowResult,
   type PasskeyManagement,
 } from './auth-flows.ts';
-import { useStepUp } from './step-up-prompt.tsx';
+import {
+  ConfirmChange,
+  FailureMessage,
+  primaryButtonClassName,
+  secondaryButtonClassName,
+  useGuardedChange,
+  type Refresh,
+  type Submission,
+} from './guarded-change.tsx';
 import { checkTextField, problemOf, type FieldProblem } from './text-field-check.ts';
 import { fieldErrorText, TextField } from './text-field.tsx';
 
 const passkeysQueryKey = ['auth', 'passkeys'] as const;
-
-type Submission =
-  | { readonly status: 'idle' }
-  | { readonly status: 'pending' }
-  | { readonly status: 'failed'; readonly message: string };
-
-type Refresh = () => Promise<void>;
-
-const primaryClassName =
-  'min-h-11 rounded-md bg-fill px-4 font-semibold text-on-fill transition-opacity disabled:opacity-60';
-const secondaryClassName =
-  'min-h-11 rounded-md border border-border bg-surface px-4 font-semibold transition-opacity disabled:opacity-60';
-
-const FailureMessage = ({ submission }: { readonly submission: Submission }) =>
-  submission.status === 'failed' ? (
-    <p role="alert" className="text-sm text-accent">
-      {submission.message}
-    </p>
-  ) : null;
-
-/**
- * Runs a step-up guarded change and reports how it ended: the list is refreshed after it is done
- * or refused (a refusal like `passkey-not-found` means the list is stale), never after the owner
- * cancelled the step-up.
- */
-const useGuardedChange = ({
-  locale,
-  stepUp,
-  refresh,
-}: {
-  readonly locale: Locale;
-  readonly stepUp: AuthFlows['stepUp'];
-  readonly refresh: Refresh;
-}) => {
-  const { run, prompt } = useStepUp({ locale, stepUp });
-  const [submission, setSubmission] = useState<Submission>({ status: 'idle' });
-
-  const change = async <Data,>(action: () => Promise<FlowResult<Data>>): Promise<boolean> => {
-    setSubmission({ status: 'pending' });
-    const result = await run(action);
-    switch (result.status) {
-      case 'cancelled':
-        setSubmission({ status: 'idle' });
-        return false;
-      case 'failed':
-        setSubmission({ status: 'failed', message: authErrorMessage(result.error, locale) });
-        await refresh();
-        return false;
-      case 'done':
-        await refresh();
-        setSubmission({ status: 'idle' });
-        return true;
-      default:
-        return assertNever(result);
-    }
-  };
-
-  const reset = () => {
-    setSubmission({ status: 'idle' });
-  };
-
-  return { change, reset, submission, prompt };
-};
 
 type NicknameFormProps = {
   readonly locale: Locale;
@@ -129,10 +73,15 @@ const NicknameForm = ({
         onChange={setNickname}
       />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={pending} className={primaryClassName}>
+        <button type="submit" disabled={pending} className={primaryButtonClassName}>
           {pending ? pendingLabel : submitLabel}
         </button>
-        <button type="button" onClick={onCancel} disabled={pending} className={secondaryClassName}>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={pending}
+          className={secondaryButtonClassName}
+        >
           {security.passkeys.cancel}
         </button>
       </div>
@@ -166,7 +115,6 @@ const PasskeyRow = ({
   const { change, reset, submission, prompt } = useGuardedChange({ locale, stepUp, refresh });
   const texts = getDictionary(locale).auth.security.passkeys;
   const nicknameId = useId();
-  const pending = submission.status === 'pending';
   const zoned = (iso: string) => ({ instant: new Date(iso), locale, timeZone: displayTimeZone });
 
   const switchTo = (next: RowMode) => {
@@ -203,7 +151,7 @@ const PasskeyRow = ({
             onClick={() => {
               switchTo('renaming');
             }}
-            className={secondaryClassName}
+            className={secondaryButtonClassName}
           >
             {texts.rename}
           </button>
@@ -213,7 +161,7 @@ const PasskeyRow = ({
               onClick={() => {
                 switchTo('confirming-removal');
               }}
-              className={secondaryClassName}
+              className={secondaryButtonClassName}
             >
               {texts.remove}
             </button>
@@ -237,31 +185,18 @@ const PasskeyRow = ({
       )}
 
       {mode === 'confirming-removal' && (
-        <div className="flex flex-col gap-3">
-          <p>{texts.removeConfirm({ nickname: passkey.nickname })}</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void remove()}
-              disabled={pending}
-              className={primaryClassName}
-            >
-              {pending ? texts.removing : texts.removeSubmit}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                switchTo('view');
-              }}
-              disabled={pending}
-              className={secondaryClassName}
-            >
-              {texts.cancel}
-            </button>
-          </div>
-          {prompt}
-          <FailureMessage submission={submission} />
-        </div>
+        <ConfirmChange
+          question={texts.removeConfirm({ nickname: passkey.nickname })}
+          submitLabel={texts.removeSubmit}
+          pendingLabel={texts.removing}
+          cancelLabel={texts.cancel}
+          submission={submission}
+          prompt={prompt}
+          onConfirm={() => void remove()}
+          onCancel={() => {
+            switchTo('view');
+          }}
+        />
       )}
     </li>
   );
@@ -312,7 +247,7 @@ const AddPasskey = ({ locale, add, stepUp, refresh }: AddPasskeyProps) => {
             setAddedNotice(false);
             setOpen(true);
           }}
-          className={`${primaryClassName} self-start`}
+          className={`${primaryButtonClassName} self-start`}
         >
           {texts.add}
         </button>
@@ -323,11 +258,6 @@ const AddPasskey = ({ locale, add, stepUp, refresh }: AddPasskeyProps) => {
     </div>
   );
 };
-
-const loadErrorText = (error: Error, locale: Locale): string =>
-  error instanceof ApiRequestError
-    ? authErrorMessage(error.error, locale)
-    : getDictionary(locale).auth.errors.unexpected;
 
 type PasskeysSectionProps = {
   readonly locale: Locale;
@@ -365,7 +295,7 @@ export const PasskeysSection = ({
       case 'error':
         return (
           <p role="alert" className="text-sm text-accent">
-            {loadErrorText(passkeys.error, locale)}
+            {loadErrorMessage(passkeys.error, locale)}
           </p>
         );
       case 'success': {
