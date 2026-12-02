@@ -442,9 +442,6 @@ Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P
 - **Assumptions:** the maskable icon is `icon-512.png` listed a second time with `purpose: maskable` — `icon.svg` is full-bleed and the mark sits inside the safe zone, so a separate file would be identical. The iOS status bar keeps the `default` style (`black-translucent` would need safe-area padding in the shell); P0-10d checks it on the iPhone. The manifest has no `description`: it is static, and UI text must come from `core-i18n` per locale.
 - **Ctx:** DATA-SOURCES.md §7, DESIGN.md §2 (Browser & manifest colours), §6. **Deps:** P0-07a
 
-#### P0-08b Service worker & install guide
-Split on 2026-12-02: the worker with its offline page and the install guide are two concerns and together exceed the size rule.
-
 #### [x] P0-08b1 Service worker & offline page
 - **Files:** `apps/web/service-worker/**`, `apps/web/src/app/{sw.js,offline}/**`, `apps/web/src/features/pwa/**`, layout (registration), `apps/web/src/proxy.ts`, `apps/web/src/features/auth/page-access.ts`, `packages/core-i18n`
 - **Do:** SW scope `/`, caches app shell + offline fallback page only, versioned per build.
@@ -452,12 +449,6 @@ Split on 2026-12-02: the worker with its offline page and the install guide are 
 - **Notes (done 2026-12-02):** the worker is `service-worker/sw.ts`, with its own tsconfig because the `WebWorker` and `DOM` libs clash; `typecheck` runs both. The static route `/sw.js` renders it once per `next build`: `buildServiceWorkerScript` strips the types with Node's `stripTypeScriptTypes` (prints an `ExperimentalWarning` during the build) and prepends `buildVersion` (random UUID) and `offlinePath`. The worker must therefore stay one file without imports; new constants are added in `buildServiceWorkerScript`. On install it caches `/offline` and the `/_next/static/` and `/icons/` files that page links to. The network always wins and the cache only answers when `fetch` fails, so an HTTP error (e.g. a 502 from Caddy) is shown as it is. `/offline` is a public page. Paths live in `features/pwa/paths.ts`. The worker registers only in production builds. Checked in Chrome against `next start`: with the server stopped, a page shows the offline page with styles, and "Try again" loads the original address once the server is back.
 - **Assumption:** the offline page keeps the language it was cached in until the next build.
 - **Ctx:** ARCHITECTURE.md §7 (Service worker row). **Deps:** P0-08a, P0-07b
-
-#### [ ] P0-08b2 Install guide
-- **Files:** `apps/web/src/features/pwa/**`, the page that shows the guide, `packages/core-i18n`
-- **Do:** "Install on iPhone" guide in Safari when not standalone.
-- **Done:** unit test of the standalone detection helper. The iPhone install check happens in P0-10d.
-- **Ctx:** DATA-SOURCES.md §7. **Deps:** P0-08b1
 
 ### P0-09 Jobs & integration foundation
 #### [x] P0-09a pg-boss & job registry
@@ -484,7 +475,7 @@ Split on 2026-12-02: the worker with its offline page and the install guide are 
 - **Files:** `apps/backend/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore`, `.github/dependabot.yml` (add the `docker` ecosystem)
 - **Do:** multi-stage, non-root, pnpm pinned, Next.js standalone output; image label with the git SHA.
 - **Done:** both images build locally; containers start and answer health / home page.
-- **Ctx:** DEPLOYMENT.md §4. **Deps:** P0-08b2, P0-09c
+- **Ctx:** DEPLOYMENT.md §4. **Deps:** P0-08b1, P0-09c
 
 #### [ ] P0-10b Compose, Caddyfile, deploy script
 - **Files:** `compose.yaml`, `Caddyfile`, `ops/deploy.sh`
@@ -554,9 +545,9 @@ Split on 2026-12-02: the worker with its offline page and the install guide are 
 
 #### [ ] P1-01c Web: enable push on device (owner test)
 - **Files:** `apps/web/src/features/notifications/**`, SW `push` + `notificationclick` handlers, `docs/DATA-SOURCES.md` §7
-- **Do:** subscribe button only in standalone mode on iOS (explanation otherwise), permission requested on tap, test-notification button; verify the HTTPS requirement in Apple docs and note it in DATA-SOURCES.md §7.
+- **Do:** subscribe button only in standalone mode on iOS (hidden otherwise), permission requested on tap, test-notification button; verify the HTTPS requirement in Apple docs and note it in DATA-SOURCES.md §7.
 - **Done:** component test of the standalone gate; owner: push received on iPhone with the app closed (recorded).
-- **Ctx:** DATA-SOURCES.md §7. **Deps:** P1-01b, P0-08b2
+- **Ctx:** DATA-SOURCES.md §7. **Deps:** P1-01b, P0-08b1
 
 ### P1-02 Notification pipeline
 #### [ ] P1-02a Notification tables
