@@ -1,0 +1,232 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { inspect } from 'node:util';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { createFetchJson, describeIntegrationError, type IntegrationError } from './fetch-json.ts';
+import { createLimiter, type Limiter } from './limiter.ts';
+
+type Handler = (request: IncomingMessage, response: ServerResponse) => void;
+
+const now = new Date('2026-03-01T12:00:00Z');
+const schema = z.object({ id: z.number(), name: z.string() });
+const secret = 'secret-token';
+
+const reply =
+  (status: number, body: string, headers: Record<string, string> = {}): Handler =>
+  (_request, response) => {
+    response.writeHead(status, { 'content-type': 'application/json', ...headers });
+    response.end(body);
+  };
+const validReply = reply(200, '{"id":1,"name":"first","extra":true}');
+
+let handler = validReply;
+const requests: IncomingMessage[] = [];
+const server = createServer((request, response) => {
+  requests.push(request);
+  handler(request, response);
+});
+await new Promise<void>((resolve) => {
+  server.listen(0, '127.0.0.1', resolve);
+});
+const address = server.address();
+if (address === null || typeof address === 'string') {
+  throw new Error('fake provider has no TCP address');
+}
+const url = new URL(`http://127.0.0.1:${String(address.port)}/bot${secret}/items?key=${secret}`);
+
+afterAll(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const recorded: string[] = [];
+const logged: { readonly fields: object; readonly message: string }[] = [];
+const record = (fields: object, message: string) => logged.push({ fields, message });
+let limiter: Limiter;
+
+beforeEach(() => {
+  handler = validReply;
+  requests.length = 0;
+  recorded.length = 0;
+  logged.length = 0;
+  limiter = createLimiter([{ burst: 10, intervalMs: 1 }]);
+});
+
+const fetchJson = createFetchJson({
+  status: {
+    recordSuccess: (source) => {
+      recorded.push(`${source}: ok`);
+      return Promise.resolve();
+    },
+    recordFailure: (source, error) => {
+      recorded.push(`${source}: ${error}`);
+      return Promise.resolve();
+    },
+  },
+  log: { info: record, warn: record, error: record },
+  clock: () => now,
+});
+
+const fetchItem = (options: { readonly timeoutMs?: number; readonly signal?: AbortSignal } = {}) =>
+  fetchJson({ source: 'jolpica', url, schema, limiter, ...options });
+
+describe('successful request', () => {
+  it('returns the parsed data and records the success', async () => {
+    expect(await fetchItem()).toEqual({ ok: true, data: { id: 1, name: 'first' } });
+    expect(recorded).toEqual(['jolpica: ok']);
+    expect(logged).toEqual([]);
+  });
+
+  it('identifies the app and sends the headers of the source', async () => {
+    await fetchJson({
+      source: 'football_data',
+      url,
+      schema,
+      limiter,
+      headers: { 'X-Auth-Token': secret },
+    });
+
+    expect(requests[0]).toMatchObject({
+      method: 'GET',
+      headers: {
+        'user-agent': 'projectu-dashboard',
+        accept: 'application/json',
+        'x-auth-token': secret,
+      },
+    });
+  });
+});
+
+describe('failing source', () => {
+  it.each<{
+    readonly name: string;
+    readonly handler: Handler;
+    readonly error: IntegrationError;
+    readonly description: string;
+  }>([
+    {
+      name: 'an error status',
+      handler: reply(503, 'maintenance'),
+      error: { kind: 'http-status', status: 503, bodySample: 'maintenance' },
+      description: 'Unexpected HTTP status 503',
+    },
+    {
+      name: 'a redirect, which is not followed',
+      handler: reply(302, '', { location: '/elsewhere' }),
+      error: { kind: 'http-status', status: 302, bodySample: '' },
+      description: 'Unexpected HTTP status 302',
+    },
+    {
+      name: 'a body that is not JSON',
+      handler: reply(200, '<html>'),
+      error: { kind: 'invalid-response', reason: 'not valid JSON', bodySample: '<html>' },
+      description: 'Invalid response: not valid JSON',
+    },
+    {
+      name: 'a body that does not match the schema',
+      handler: reply(200, '{"id":"1","name":"first"}'),
+      error: {
+        kind: 'invalid-response',
+        reason: 'id: Invalid input: expected number, received string',
+        bodySample: '{"id":"1","name":"first"}',
+      },
+      description: 'Invalid response: id: Invalid input: expected number, received string',
+    },
+  ])('reports $name', async ({ handler: failing, error, description }) => {
+    handler = failing;
+
+    expect(await fetchItem()).toEqual({ ok: false, error });
+    expect(requests).toHaveLength(1);
+    expect(recorded).toEqual([`jolpica: ${description}`]);
+    expect(logged).toMatchObject([
+      {
+        fields: { source: 'jolpica', reason: description },
+        message: 'data source request failed',
+      },
+    ]);
+  });
+
+  it('keeps only the beginning of a long body', async () => {
+    handler = reply(500, 'x'.repeat(10_000));
+
+    expect(await fetchItem()).toEqual({
+      ok: false,
+      error: { kind: 'http-status', status: 500, bodySample: 'x'.repeat(500) },
+    });
+  });
+
+  it.each<[string, Handler]>([
+    ['never answers', () => undefined],
+    [
+      'stops in the middle of the body',
+      (_request, response) => {
+        response.writeHead(200);
+        response.write('{"id":');
+      },
+    ],
+  ])('times out when the source %s', async (_case, hanging) => {
+    handler = hanging;
+
+    expect(await fetchItem({ timeoutMs: 50 })).toEqual({
+      ok: false,
+      error: { kind: 'timeout', timeoutMs: 50 },
+    });
+    expect(recorded).toEqual(['jolpica: No complete response within 50 ms']);
+  });
+
+  it('reports a dropped connection without the URL, which can contain secrets', async () => {
+    handler = (request) => request.socket.destroy();
+
+    const result = await fetchItem();
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'network' } });
+    expect(recorded).toEqual(['jolpica: Connection failed']);
+    expect(logged).toMatchObject([{ fields: { err: { name: 'TypeError' } } }]);
+    expect(inspect([result, logged], { depth: null })).not.toContain(secret);
+  });
+});
+
+describe('429', () => {
+  it.each<[string, Record<string, string>, number]>([
+    ['seconds', { 'retry-after': '120' }, 120_000],
+    ['an HTTP date', { 'retry-after': 'Sun, 01 Mar 2026 12:00:30 GMT' }, 30_000],
+    ['an HTTP date in the past', { 'retry-after': 'Sun, 01 Mar 2026 11:00:00 GMT' }, 0],
+    ['an unreadable value', { 'retry-after': 'soon' }, 60_000],
+    ['no value', {}, 60_000],
+  ])('waits as told by Retry-After with %s', async (_case, headers, retryAfterMs) => {
+    handler = reply(429, '', headers);
+
+    expect(await fetchItem()).toEqual({ ok: false, error: { kind: 'rate-limited', retryAfterMs } });
+  });
+
+  it('sends nothing during the pause and counts it as one failure', async () => {
+    handler = reply(429, '', { 'retry-after': '120' });
+    await fetchItem();
+
+    const second = await fetchItem();
+
+    expect(second).toMatchObject({ ok: false, error: { kind: 'rate-limited' } });
+    expect(requests).toHaveLength(1);
+    expect(recorded).toEqual(['jolpica: Rate limited, retry in 120 s']);
+  });
+});
+
+describe('abort by the caller', () => {
+  it('rejects and is not counted against the source', async () => {
+    const controller = new AbortController();
+    handler = () => {
+      controller.abort();
+    };
+
+    await expect(fetchItem({ signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(recorded).toEqual([]);
+  });
+});
+
+it('describes a pause in whole seconds', () => {
+  expect(describeIntegrationError({ kind: 'rate-limited', retryAfterMs: 1_001 })).toBe(
+    'Rate limited, retry in 2 s',
+  );
+});

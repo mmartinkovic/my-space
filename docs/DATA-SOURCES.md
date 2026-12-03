@@ -3,11 +3,11 @@
 Verified against official documentation on **2026-11-25**. "Unverified" means the docs did not state it; verify before relying on it (the implementing task lists the check). Never call an endpoint not listed here without first checking official docs and adding it here.
 
 Common rules for every backend integration:
-- HTTP via native `fetch` with `AbortSignal.timeout(10_000)`, `User-Agent: projectu-dashboard/<version>` (no personal data).
+- HTTP via `fetchJson` (`apps/backend/src/integrations/http/`): native `fetch`, 10 s timeout, `User-Agent: projectu-dashboard` (no version, no personal data), redirects are not followed. URLs never appear in logs or errors: they can hold secrets (Telegram) or coordinates.
 - Every response parsed with a zod schema in `apps/backend/src/integrations/<source>/schemas.ts`; parse failure = source failure (logged with sample, never crashes the process).
-- Per-source token-bucket limiter set **below** the documented limit; respect `429` + `Retry-After`.
+- Per-source token-bucket limiter (`createLimiter`) set **below** the documented limit; a bucket lets through `burst + window / intervalMs` requests per window, so count the burst in (10/min → e.g. burst 2, one token per 7.5 s). A source with two limits gets two buckets. `429` pauses the source for `Retry-After` (60 s without it); calls during the pause fail at once without a request.
 - Responses cached in `api_cache`; on failure serve last good data with `stale: true`.
-- Health tracked in `data_source_status`; 3 consecutive failures → system notification (Telegram).
+- Health tracked in `data_source_status` by `fetchJson`; from 3 consecutive failures → system notification (Telegram). Calls refused during a pause and calls aborted by the worker are not failures.
 
 ---
 

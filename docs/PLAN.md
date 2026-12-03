@@ -465,10 +465,11 @@ Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P
 - **Notes (done 2026-12-03):** migration `0003_system_tables` (enum `data_source` + the three tables). `createCleanupJob({ db, clock, log })` deletes rows with `expires_at <= now` and logs the counts. `createHeartbeatJobs({ pingUrl })` returns no job without a URL, so nothing is scheduled; with one it accepts only 200 with body `OK` (DATA-SOURCES.md §9). Besides the listed files: `config.ts` (`HEALTHCHECKS_HEARTBEAT_URL`, https only) and `main.ts` (both jobs registered). The ping sends `User-Agent: projectu-dashboard` without a version: the app has none yet, P0-09c settles the shared header. `auth_event` rows (kept 1 year, DATA-MODEL.md) are not deleted by any job yet (P0-09d).
 - **Ctx:** DATA-MODEL.md "Briefs, cache, system", DATA-SOURCES.md §9. **Deps:** P0-09a
 
-#### [ ] P0-09c HTTP integration base
+#### [x] P0-09c HTTP integration base
 - **Files:** `apps/backend/src/integrations/http/{fetch-json.ts,limiter.ts,source-status.ts}`, tests
 - **Do:** token-bucket limiter; `fetchJson({ source, url, schema, limiter, timeoutMs })` → `Result`; failure counting + system-notification hook (no-op until P1-03b).
 - **Done:** limiter tests (fake clock); `fetchJson` tests against a local HTTP server: timeout, non-2xx, schema mismatch, 429 `Retry-After`.
+- **Notes (done 2026-12-03):** `createLimiter([{ burst, intervalMs }, …])` → `acquire(signal)` / `pauseFor(ms)`, in-process state. `createSourceStatus({ db, clock, log, notifyOutage })` → `recordSuccess` / `recordFailure`, which never reject; `notifyOutage` (`discardSourceOutage` until P1-03b) is called for the 3rd consecutive failure **and every further one**, so P1-03b limits it to once a day. `createFetchJson({ status, log, clock })` → `fetchJson({ source, url: URL, schema, limiter, headers?, timeoutMs?, signal? })` → `IntegrationResult`; only an aborted `signal` rejects. Nothing is wired in `main.ts` yet: the first integration client does that. The shared `userAgent` has no version (also used by `system.heartbeat`). `fetchJson` only does GET and returns only the parsed data: POST and `retry_after` in the body come with P1-03a, quota headers with P3-01b (their *Files* were extended).
 - **Ctx:** DATA-SOURCES.md "Common rules", ARCHITECTURE.md §4. **Deps:** P0-09b
 
 #### [ ] P0-09d Audit log retention
@@ -590,7 +591,7 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 
 ### P1-03 Telegram outbound
 #### [ ] P1-03a Telegram client
-- **Files:** `apps/backend/src/integrations/telegram/{client.ts,html.ts,schemas.ts}`, `docs/DATA-SOURCES.md` §6, tests
+- **Files:** `apps/backend/src/integrations/telegram/{client.ts,html.ts,schemas.ts}`, `apps/backend/src/integrations/http/fetch-json.ts` (POST, `retry_after` from the body), `docs/DATA-SOURCES.md` §6, tests
 - **Do:** verify HTML formatting rules in the Bot API docs and record them; escaping; `sendMessage`, `editMessageText`, `answerCallbackQuery`; 429 `retry_after`; ≤ 4096 truncation helper.
 - **Done:** escaping tests (all special chars, user content with `<`, `&`); client tests against a local fake Bot API.
 - **Ctx:** DATA-SOURCES.md §6. **Deps:** P0-09c
@@ -678,7 +679,7 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Ctx:** DATA-MODEL.md "Sports" (`competition` … `football_match`). **Deps:** P0-04c
 
 #### [ ] P3-01b football-data client & mapper (recorded fixtures)
-- **Files:** `apps/backend/src/integrations/football-data/{client.ts,schemas.ts,mapper.ts,__fixtures__/*}`, `docs/DATA-SOURCES.md` §2
+- **Files:** `apps/backend/src/integrations/football-data/{client.ts,schemas.ts,mapper.ts,__fixtures__/*}`, `apps/backend/src/integrations/http/fetch-json.ts` (quota headers), `docs/DATA-SOURCES.md` §2
 - **Do:** record real responses (needs the API token); status mapping; limiter ≤ 8 req/min honouring `X-RequestsAvailable`; confirm team ids 64/81; record field semantics (`SCHEDULED` vs `TIMED`).
 - **Done:** mapper unit tests on the fixtures.
 - **Ctx:** DATA-SOURCES.md §2. **Deps:** P0-09c

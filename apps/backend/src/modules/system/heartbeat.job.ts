@@ -1,3 +1,4 @@
+import { userAgent } from '../../integrations/http/fetch-json.ts';
 import type { JobDefinition } from '../../jobs/registry.ts';
 
 const pingTimeoutMs = 10_000;
@@ -21,7 +22,7 @@ export const createHeartbeatJobs = ({
       cronUtc: '*/5 * * * *',
       handler: async ({ signal }) => {
         const response = await fetch(pingUrl, {
-          headers: { 'user-agent': 'projectu-dashboard' },
+          headers: { 'user-agent': userAgent },
           signal: AbortSignal.any([signal, AbortSignal.timeout(pingTimeoutMs)]),
         });
         const body = await response.text();
