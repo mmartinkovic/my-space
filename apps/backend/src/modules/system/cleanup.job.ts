@@ -1,6 +1,6 @@
-import { lte } from 'drizzle-orm';
+import { lt, lte } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
-import { session, webauthnChallenge } from '../../db/schema/index.ts';
+import { authEvent, session, webauthnChallenge } from '../../db/schema/index.ts';
 import type { JobLogger } from '../../jobs/boss.ts';
 import type { JobDefinition } from '../../jobs/registry.ts';
 
@@ -10,9 +10,17 @@ export type CleanupJobOptions = {
   readonly log: JobLogger;
 };
 
+/** One calendar year, so a leap day does not shorten the retention of the audit log. */
+const oneYearBefore = (now: Date): Date => {
+  const date = new Date(now);
+  date.setUTCFullYear(date.getUTCFullYear() - 1);
+  return date;
+};
+
 /**
- * Deletes rows nothing can use any more. Expired sessions and challenges are already refused when
- * read, so this only keeps the tables small. Safe to repeat: a retry finds nothing left to delete.
+ * Deletes rows nothing can use any more and audit log entries past their one-year retention.
+ * Expired sessions and challenges are already refused when read, so deleting them only keeps the
+ * tables small. Safe to repeat: a retry finds nothing left to delete.
  */
 export const createCleanupJob = ({ db, clock, log }: CleanupJobOptions): JobDefinition => ({
   name: 'system.cleanup',
@@ -24,8 +32,15 @@ export const createCleanupJob = ({ db, clock, log }: CleanupJobOptions): JobDefi
       .delete(webauthnChallenge)
       .where(lte(webauthnChallenge.expiresAt, now));
     const sessions = await db.delete(session).where(lte(session.expiresAt, now));
+    const authEvents = await db
+      .delete(authEvent)
+      .where(lt(authEvent.createdAt, oneYearBefore(now)));
     log.info(
-      { deletedChallenges: challenges.rowCount, deletedSessions: sessions.rowCount },
+      {
+        deletedChallenges: challenges.rowCount,
+        deletedSessions: sessions.rowCount,
+        deletedAuthEvents: authEvents.rowCount,
+      },
       'expired rows deleted',
     );
   },
