@@ -24,6 +24,8 @@ const rpNameRule = 'must be 1-64 characters';
 const setupTokenMinLength = 43;
 const setupTokenRule = `must be at least ${String(setupTokenMinLength)} characters of [A-Za-z0-9_-], e.g. from \`openssl rand -hex 32\``;
 
+const heartbeatUrlRule = 'must be an https URL, e.g. https://hc-ping.com/<uuid>';
+
 /** WebAuthn: the RP ID must equal the origin's host or be a parent domain of it. */
 const isRpIdOfOrigin = ({ rpId, origin }: { readonly rpId: string; readonly origin: string }) => {
   const host = new URL(origin).hostname;
@@ -108,6 +110,10 @@ const envSchema = z
         .regex(/^[A-Za-z0-9_-]+$/, { error: setupTokenRule })
         .optional(),
     ),
+    HEALTHCHECKS_HEARTBEAT_URL: z.preprocess(
+      emptyToUndefined,
+      z.url({ protocol: /^https$/, error: heartbeatUrlRule }).optional(),
+    ),
   })
   .refine((env) => isRpIdOfOrigin({ rpId: env.WEBAUTHN_RP_ID, origin: env.APP_ORIGIN }), {
     path: ['WEBAUTHN_RP_ID'],
@@ -128,6 +134,8 @@ const envSchema = z
     webauthnRpName: env.WEBAUTHN_RP_NAME,
     /** `undefined` = only a reset token from `auth:reset` opens setup (SECURITY.md §3 (5)). */
     setupToken: env.SETUP_TOKEN,
+    /** `undefined` = no heartbeat job. Anyone who knows the URL can fake a ping: never log it. */
+    healthchecksHeartbeatUrl: env.HEALTHCHECKS_HEARTBEAT_URL,
   }));
 
 /**

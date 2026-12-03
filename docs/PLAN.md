@@ -458,10 +458,11 @@ Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P
 - **Notes (done 2026-11-30):** `pg-boss` 12.40.0 (own pool of 3, schema `pgboss` created/migrated by pg-boss, LISTEN/NOTIFY off). `JobName` is the union of `jobNames` (ARCHITECTURE.md §4 table); a `JobDefinition` = `{ name, cronUtc?, queue?, handler }`, handler gets `{ jobId, data: unknown, signal }` and throws to fail. Queue defaults: 3 retries, exponential backoff from 30 s (`retryDelayMax` is rejected by pg-boss without backoff, so it is not exposed). `createJobRunner({ connectionString, definitions, log, stopTimeoutMs })` → `start/send/stop`; `start` creates/updates each queue, schedules crons with `tz: 'UTC'`, removes schedules no longer in the registry and logs every run (`job completed` / `job failed` with attempt and duration). `main.ts` starts it only for the `worker` role with `definitions: []` (modules add theirs from P0-09b); one `onClose` hook stops the runner (7 s grace) before the DB pool closes.
 - **Ctx:** ADR 0004, ARCHITECTURE.md §4 (job table). **Deps:** P0-04b
 
-#### [ ] P0-09b System tables, cleanup, heartbeat
+#### [x] P0-09b System tables, cleanup, heartbeat
 - **Files:** `apps/backend/src/db/schema/system.ts`, migration, `apps/backend/src/modules/system/{cleanup.job.ts,heartbeat.job.ts}`, `docs/DATA-SOURCES.md` §9, tests
 - **Do:** tables `api_cache`, `data_source_status`, `backup_run`; `system.cleanup` (expired sessions/challenges for now); `system.heartbeat` pings `HEALTHCHECKS_HEARTBEAT_URL` when set. Verify the Healthchecks ping API and update DATA-SOURCES.md §9.
 - **Done:** integration: cleanup deletes only expired rows; heartbeat calls a local fake server and is skipped when the env var is empty.
+- **Notes (done 2026-12-03):** migration `0003_system_tables` (enum `data_source` + the three tables). `createCleanupJob({ db, clock, log })` deletes rows with `expires_at <= now` and logs the counts. `createHeartbeatJobs({ pingUrl })` returns no job without a URL, so nothing is scheduled; with one it accepts only 200 with body `OK` (DATA-SOURCES.md §9). Besides the listed files: `config.ts` (`HEALTHCHECKS_HEARTBEAT_URL`, https only) and `main.ts` (both jobs registered). The ping sends `User-Agent: projectu-dashboard` without a version: the app has none yet, P0-09c settles the shared header. `auth_event` rows (kept 1 year, DATA-MODEL.md) are not deleted by any job yet.
 - **Ctx:** DATA-MODEL.md "Briefs, cache, system", DATA-SOURCES.md §9. **Deps:** P0-09a
 
 #### [ ] P0-09c HTTP integration base

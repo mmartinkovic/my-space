@@ -13,6 +13,8 @@ import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
+import { createCleanupJob } from './modules/system/cleanup.job.ts';
+import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -86,8 +88,10 @@ const app = buildApp({
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
   ? createJobRunner({
       connectionString: config.databaseUrl,
-      // Job definitions are added by the modules that own them (from P0-09b).
-      definitions: [],
+      definitions: [
+        createCleanupJob({ db: database.db, clock, log: app.log }),
+        ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
+      ],
       log: app.log,
       stopTimeoutMs: jobStopTimeoutMs,
     })

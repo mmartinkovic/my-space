@@ -180,4 +180,11 @@ Unverified: APNs web-push payload size limit, TTL/Urgency header handling. Keep 
 ## 9. Healthchecks.io (ops monitoring)
 
 **Chosen (D6).** Free hosted dead-man's switch: a check expects a ping every *period*; after *period + grace* without a ping it e-mails the owner. Two checks: `heartbeat` (period 5 min, grace 10 min — pinged by `system.heartbeat`) and `backup` (period 1 day, grace 2 h — pinged by `ops/backup.sh`). Ping URLs are secrets-light but kept in `.env` (`HEALTHCHECKS_HEARTBEAT_URL`, `HEALTHCHECKS_BACKUP_URL`).
-Ping endpoints (success `GET <ping-url>`, start `<ping-url>/start`, failure `<ping-url>/fail`) — **verify against <https://healthchecks.io/docs/http_api/> in P0-09b** and update this section.
+
+Ping API (verified 2026-12-03 against <https://healthchecks.io/docs/http_api/>; the answers marked † also with live requests):
+- `<ping-url>` is the UUID form `https://hc-ping.com/<uuid>` shown in the web UI. Success `GET <ping-url>`, start `<ping-url>/start`, failure `<ping-url>/fail`; `HEAD` and `POST` work too, a `POST` body is stored as diagnostics (first 100 kB).
+- **Status 200 alone does not mean the ping counted.** Body `OK` = accepted; `OK (not found)` † = no check with this UUID; `OK (rate limited)` = ignored. A malformed URL → 400 `invalid url format` †.
+- Limit: at most 5 pings per minute per check.
+- Slug URLs (`https://hc-ping.com/<ping-key>/<slug>`) answer with other status codes (201, 404, 409, 429); we do not use them.
+
+`system.heartbeat` (`apps/backend/src/modules/system/heartbeat.job.ts`) sends the success ping with a 10 s timeout and fails on anything but 200 with body `OK`, so a wrong URL shows up in the log as a failed job; pg-boss retries it. Without `HEALTHCHECKS_HEARTBEAT_URL` (https only) the job is not registered.

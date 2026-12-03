@@ -25,3 +25,12 @@ export const authEventKindEnum = pgEnum('auth_event_kind', [
   'ical_token_rotated',
   'auth_reset',
 ]);
+
+export const dataSourceEnum = pgEnum('data_source', [
+  'open_meteo',
+  'football_data',
+  'jolpica',
+  'openf1',
+  'telegram',
+  'web_push',
+]);

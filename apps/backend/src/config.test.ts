@@ -16,6 +16,8 @@ const rpIdOriginRule = 'must be the host of APP_ORIGIN or a parent domain of it'
 const setupTokenRule =
   'must be at least 43 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
 const setupToken = 'a1b2c3d4'.repeat(8);
+const heartbeatUrlRule = 'must be an https URL, e.g. https://hc-ping.com/<uuid>';
+const heartbeatUrl = 'https://hc-ping.com/00000000-0000-4000-8000-000000000000';
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -33,6 +35,7 @@ describe('loadConfig', () => {
         webauthnRpId: 'localhost',
         webauthnRpName: 'Dashboard',
         setupToken: undefined,
+        healthchecksHeartbeatUrl: undefined,
       },
     });
   });
@@ -51,6 +54,7 @@ describe('loadConfig', () => {
         WEBAUTHN_RP_ID: 'example.com',
         WEBAUTHN_RP_NAME: 'My space',
         SETUP_TOKEN: setupToken,
+        HEALTHCHECKS_HEARTBEAT_URL: heartbeatUrl,
       }),
     ).toEqual({
       ok: true,
@@ -66,6 +70,7 @@ describe('loadConfig', () => {
         webauthnRpId: 'example.com',
         webauthnRpName: 'My space',
         setupToken,
+        healthchecksHeartbeatUrl: heartbeatUrl,
       },
     });
   });
@@ -159,6 +164,16 @@ describe('loadConfig', () => {
     ],
     [{ ...validEnv, SETUP_TOKEN: 'a'.repeat(42) }, 'SETUP_TOKEN', setupTokenRule],
     [{ ...validEnv, SETUP_TOKEN: `${'a'.repeat(43)}+` }, 'SETUP_TOKEN', setupTokenRule],
+    [
+      { ...validEnv, HEALTHCHECKS_HEARTBEAT_URL: 'hc-ping.com/abc' },
+      'HEALTHCHECKS_HEARTBEAT_URL',
+      heartbeatUrlRule,
+    ],
+    [
+      { ...validEnv, HEALTHCHECKS_HEARTBEAT_URL: 'http://hc-ping.com/abc' },
+      'HEALTHCHECKS_HEARTBEAT_URL',
+      heartbeatUrlRule,
+    ],
   ])('%j → %s %s', (env, variable, message) => {
     expect(loadConfig(env)).toEqual({ ok: false, issues: [{ variable, message }] });
   });
