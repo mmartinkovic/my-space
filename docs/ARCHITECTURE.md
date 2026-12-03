@@ -73,6 +73,7 @@ apps/backend/src/
   config.ts               # zod-validated env (fails fast on startup)
   db/                     # drizzle schema, migrations, client
   plugins/                # auth (session), rate-limit, security headers, error handler, request logging
+  integrations/http/      # shared base: fetchJson, rate limiter, data_source_status
   integrations/<source>/  # client.ts (fetch + limiter), schemas.ts (zod), mapper.ts (→ domain)
   modules/<module>/       # routes.ts, service.ts, repository.ts, jobs.ts
      auth, settings, notifications, push, telegram, brief, weather,
@@ -176,7 +177,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 
 - Typed errors: `AppError` discriminated union (`kind: 'not-found' | 'validation' | 'bad-request' | 'unauthorized' | 'forbidden' | 'conflict' | 'rate-limited' | 'upstream-unavailable'`) mapped to HTTP status in one Fastify error handler; response body `{ error: { code, message, issues? } }` (`errorResponseSchema` in `core-schemas`) without stack traces. `code` defaults to the kind (`not-found`, `validation`, …) or a specific code (`last-passkey`, 400 `challenge-expired` / `passkey-verification-failed` of kind `bad-request`); framework client errors map to `bad-request`, `payload-too-large`, `unsupported-media-type`; everything unexpected becomes `internal` (500) and is logged with details.
 - Every `catch` either handles (with a log entry including context) or rethrows with `cause`. No empty catch.
-- Integrations return `Result<T, IntegrationError>`; sync jobs throw to let pg-boss retry.
+- Integrations return `IntegrationResult<T>` (data or an `IntegrationError`); sync jobs throw (`describeIntegrationError`) to let pg-boss retry.
 - Unhandled rejections / uncaught exceptions → log fatal, exit (Docker restarts the container).
 - UI: each dashboard widget is an independent boundary; failure renders a compact error card, never blanks the page.
 
