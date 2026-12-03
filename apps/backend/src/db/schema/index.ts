@@ -6,8 +6,10 @@ export {
   authEventKindEnum,
   challengeKindEnum,
   clientKindEnum,
+  dataSourceEnum,
   localeEnum,
   sessionScopeEnum,
 } from './enums.ts';
 export { appSettings } from './settings.ts';
 export { authEvent, recoveryCode, session, webauthnChallenge, webauthnCredential } from './auth.ts';
+export { apiCache, backupRun, dataSourceStatus } from './system.ts';
