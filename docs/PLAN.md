@@ -472,11 +472,12 @@ Added on 2026-11-30: no subtask sent signed-out visitors to `/login` (found in P
 - **Notes (done 2026-12-03):** `createLimiter([{ burst, intervalMs }, …])` → `acquire(signal)` / `pauseFor(ms)`, in-process state. `createSourceStatus({ db, clock, log, notifyOutage })` → `recordSuccess` / `recordFailure`, which never reject; `notifyOutage` (`discardSourceOutage` until P1-03b) is called for the 3rd consecutive failure **and every further one**, so P1-03b limits it to once a day. `createFetchJson({ status, log, clock })` → `fetchJson({ source, url: URL, schema, limiter, headers?, timeoutMs?, signal? })` → `IntegrationResult`; only an aborted `signal` rejects. Nothing is wired in `main.ts` yet: the first integration client does that. The shared `userAgent` has no version (also used by `system.heartbeat`). `fetchJson` only does GET and returns only the parsed data: POST and `retry_after` in the body come with P1-03a, quota headers with P3-01b (their *Files* were extended).
 - **Ctx:** DATA-SOURCES.md "Common rules", ARCHITECTURE.md §4. **Deps:** P0-09b
 
-#### [ ] P0-09d Audit log retention
+#### [x] P0-09d Audit log retention
 Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask deleted older rows (found in P0-09b). Not urgent: the first rows reach that age at the end of November 2027.
 - **Files:** `apps/backend/src/modules/system/cleanup.job.ts` + its test, `docs/ARCHITECTURE.md` §4 (job table)
 - **Do:** `system.cleanup` also deletes `auth_event` rows older than 1 year and logs their count.
 - **Done:** integration: a row older than 1 year is deleted, a younger one stays.
+- **Notes (done 2026-12-03):** "1 year" is a calendar year in UTC, not 365 days; a row exactly one year old stays until the next run. The count is logged as `deletedAuthEvents`.
 - **Ctx:** DATA-MODEL.md `auth_event`. **Deps:** P0-09b
 
 ### P0-10 Containers, compose, first deploy

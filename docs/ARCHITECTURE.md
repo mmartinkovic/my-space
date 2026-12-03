@@ -112,7 +112,7 @@ on failure: retry with backoff (pg-boss), data_source_status.consecutive_failure
 | `weather.refresh` | every 30 min | all locations in one call |
 | `notifications.dispatch` | every minute | claims due rows |
 | `brief.prepare` | materialised as notification | content built at send time |
-| `system.cleanup` | daily 03:00 | expired sessions/challenges, old telegram updates, delivered notifications > 90 d |
+| `system.cleanup` | daily 03:00 | expired sessions/challenges, `auth_event` older than 1 year, old telegram updates, delivered notifications > 90 d |
 | `system.heartbeat` | every 5 min | pings Healthchecks.io (optional) |
 
 ## 5. Notification pipeline

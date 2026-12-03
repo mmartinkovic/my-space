@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/db.ts';
-import { session, webauthnChallenge } from '../../db/schema/index.ts';
+import { authEvent, session, webauthnChallenge } from '../../db/schema/index.ts';
 import { createCleanupJob } from './cleanup.job.ts';
 
 const database = await createTestDatabase();
@@ -56,12 +56,23 @@ const insertChallenge = async ({
   return row.id;
 };
 
-const runCleanup = async () => {
+const insertAuthEvent = async (eventCreatedAt: Date): Promise<string> => {
+  const [row] = await db
+    .insert(authEvent)
+    .values({ kind: 'login_succeeded', createdAt: eventCreatedAt })
+    .returning({ id: authEvent.id });
+  if (row === undefined) {
+    throw new Error('auth event insert returned no row');
+  }
+  return row.id;
+};
+
+const runCleanup = async (at = now) => {
   const entries: object[] = [];
   const record = (fields: object) => entries.push(fields);
   const job = createCleanupJob({
     db,
-    clock: () => now,
+    clock: () => at,
     log: { info: record, warn: record, error: record },
   });
   await job.handler({ jobId: 'test', data: null, signal: new AbortController().signal });
@@ -73,12 +84,14 @@ const remainingIds = async () => ({
   challenges: (await db.select({ id: webauthnChallenge.id }).from(webauthnChallenge)).map(
     ({ id }) => id,
   ),
+  authEvents: (await db.select({ id: authEvent.id }).from(authEvent)).map(({ id }) => id),
 });
 
 describe('system.cleanup', () => {
   beforeEach(async () => {
     await db.delete(webauthnChallenge);
     await db.delete(session);
+    await db.delete(authEvent);
   });
 
   it('deletes only expired sessions and challenges', async () => {
@@ -94,8 +107,29 @@ describe('system.cleanup', () => {
     expect(await remainingIds()).toEqual({
       sessions: [activeSession],
       challenges: [activeChallenge],
+      authEvents: [],
     });
-    expect(entries).toEqual([{ deletedChallenges: 2, deletedSessions: 2 }]);
+    expect(entries).toEqual([{ deletedChallenges: 2, deletedSessions: 2, deletedAuthEvents: 0 }]);
+  });
+
+  it('deletes only audit log entries older than one year', async () => {
+    await insertAuthEvent(new Date('2025-03-01T02:59:59.999Z'));
+    const exactlyOneYearOld = await insertAuthEvent(new Date('2025-03-01T03:00:00Z'));
+    const recent = await insertAuthEvent(fromNow(-1));
+
+    const entries = await runCleanup();
+
+    const { authEvents } = await remainingIds();
+    expect(new Set(authEvents)).toEqual(new Set([exactlyOneYearOld, recent]));
+    expect(entries).toEqual([{ deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 1 }]);
+  });
+
+  it('keeps audit log entries for the whole year when it contains a leap day', async () => {
+    const exactlyOneYearOld = await insertAuthEvent(new Date('2027-03-01T03:00:00Z'));
+
+    await runCleanup(new Date('2028-03-01T03:00:00Z'));
+
+    expect((await remainingIds()).authEvents).toEqual([exactlyOneYearOld]);
   });
 
   it('can run again with nothing left to delete', async () => {
@@ -104,7 +138,11 @@ describe('system.cleanup', () => {
     await runCleanup();
     const entries = await runCleanup();
 
-    expect(await remainingIds()).toEqual({ sessions: [activeSession], challenges: [] });
-    expect(entries).toEqual([{ deletedChallenges: 0, deletedSessions: 0 }]);
+    expect(await remainingIds()).toEqual({
+      sessions: [activeSession],
+      challenges: [],
+      authEvents: [],
+    });
+    expect(entries).toEqual([{ deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 0 }]);
   });
 });
