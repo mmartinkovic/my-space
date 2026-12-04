@@ -40,6 +40,8 @@ Routing (single origin `https://<APP_DOMAIN>`): `/api/*`, `/ical/*` → backend;
 | `backend` | `ghcr.io/<owner>/projectu-backend:<tag>` | 320 MB | `BACKEND_ROLES=api,worker`; healthcheck `GET /api/health/ready` |
 | `postgres` | `postgres:18` | 384 MB | `shared_buffers=128MB`, `effective_cache_size=384MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=30`; volume `pgdata` |
 
+Images are built from the repository root with `apps/web/Dockerfile` and `apps/backend/Dockerfile` (Node.js slim base pinned by digest, user `node`); the label `org.opencontainers.image.revision` holds the git SHA: `docker inspect -f '{{json .Config.Labels}}' <image>`.
+
 All services: `restart: unless-stopped`, `security_opt: [no-new-privileges:true]`, log driver `json-file` with `max-size: 10m, max-file: 5`. Expected steady-state total ≈ 0.8–1.1 GB.
 
 ## 5. Caddyfile (shape)

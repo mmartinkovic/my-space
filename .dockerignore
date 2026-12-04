@@ -1,0 +1,28 @@
+# Build context of apps/*/Dockerfile is the repository root. Allowlist: anything not named here
+# (.env, .git, dumps, keys, docs) never reaches the Docker daemon or an image layer.
+*
+!apps
+!packages
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+
+# Secrets, also inside the allowed directories
+**/.env
+**/.env.*
+
+# Installed and generated inside the image
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/dist
+**/next-env.d.ts
+**/*.tsbuildinfo
+**/*.log
+
+# Not needed to build or run
+**/Dockerfile
+**/*.test.ts
+**/*.test.tsx
+**/test

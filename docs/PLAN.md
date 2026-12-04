@@ -481,10 +481,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Ctx:** DATA-MODEL.md `auth_event`. **Deps:** P0-09b
 
 ### P0-10 Containers, compose, first deploy
-#### [ ] P0-10a Dockerfiles
+#### [x] P0-10a Dockerfiles
 - **Files:** `apps/backend/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore`, `.github/dependabot.yml` (add the `docker` ecosystem)
 - **Do:** multi-stage, non-root, pnpm pinned, Next.js standalone output; image label with the git SHA.
 - **Done:** both images build locally; containers start and answer health / home page.
+- **Notes (done 2026-12-04):** the build context is the repository root (`docker build -f apps/<app>/Dockerfile --build-arg GIT_SHA=<sha> .`); `.dockerignore` is an allowlist. Base `node:26.13.1-trixie-slim` pinned by digest, newer than `.nvmrc` (26.1.0) so that production gets current patches (unit and integration tests also pass on it); Dependabot updates both Dockerfiles in one group and skips Node majors. pnpm comes from `packageManager` (Node 26 has no Corepack). The backend image keeps the workspace layout instead of `pnpm deploy`: Node does not strip types under `node_modules`. Its install uses `--filter-prod`, otherwise the `core-config` dev dependency brings ESLint and Vitest along. The images set `BACKEND_HOST=0.0.0.0` and `HOSTNAME=0.0.0.0`, so P0-10b must not override `BACKEND_HOST` with the local-dev value from `.env`. The container healthcheck belongs to `compose.yaml` (P0-10b); the slim image has no `curl`, use `node -e` with `fetch`. The web image contains the native `sharp` of its build platform (P0-10c must build it per architecture). Measured idle memory: backend 75 MB, web 59 MB. Only `linux/amd64` was built.
 - **Ctx:** DEPLOYMENT.md §4. **Deps:** P0-08b1, P0-09c
 
 #### [ ] P0-10b Compose, Caddyfile, deploy script
