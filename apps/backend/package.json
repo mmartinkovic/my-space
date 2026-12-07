@@ -16,20 +16,20 @@
   "dependencies": {
     "@fastify/cookie": "11.1.5",
     "@fastify/rate-limit": "11.3.0",
-    "@fastify/type-provider-zod": "1.0.3",
+    "@fastify/type-provider-zod": "1.0.4",
     "@projectu/core-domain": "workspace:*",
     "@projectu/core-schemas": "workspace:*",
     "@simplewebauthn/server": "14.1.0",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "pg": "8.23.1",
-    "pg-boss": "12.40.0",
+    "pg-boss": "12.41.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@projectu/core-config": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11"
   }
