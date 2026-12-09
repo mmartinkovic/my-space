@@ -1,6 +1,6 @@
 # projectU — personal dashboard
 
-A single-user personal dashboard with automations: morning brief, school deadlines, football and Formula 1 (with spoiler mode), quick capture, student budget and networking tools. Runs as a PWA on iPhone (Add to Home Screen) and in desktop browsers, self-hosted on a home server. Notifications go to Web Push and Telegram.
+A single-user personal dashboard with automations: morning brief, school deadlines, football and Formula 1 (with spoiler mode), quick capture, student budget and networking tools. Runs as a PWA on iPhone (Add to Home Screen) and in desktop browsers, self-hosted on a VPS. Notifications go to Web Push and Telegram.
 
 > Status: planning complete, implementation starts with Phase 0 — see [docs/PLAN.md](docs/PLAN.md). Commands marked *(Phase 0)* are confirmed during bootstrap.
 
@@ -75,10 +75,10 @@ All variables are documented in [.env.example](.env.example) and validated at ba
 | Ops | `ACME_EMAIL`, `HEALTHCHECKS_HEARTBEAT_URL`, `AGE_RECIPIENT`, `RCLONE_DESTINATION`, `HEALTHCHECKS_BACKUP_URL` |
 
 ## Deployment (overview)
-Docker Compose on the home server: Caddy (HTTPS) → `web` + `backend` → PostgreSQL. Images are built by GitHub Actions and pulled by the server; `ops/deploy.sh` pulls, migrates and restarts. Nightly encrypted backups go to Backblaze B2. Full guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Docker Compose on the server: Caddy (HTTPS) → `web` + `backend` → PostgreSQL. Images are built by GitHub Actions and pulled by the server; `ops/deploy.sh` pulls, migrates and restarts. Nightly encrypted backups go to Backblaze B2. Full guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 First deployment checklist:
-1. Router: forward TCP 80 and 443 to the server; DNS A record → public IP.
+1. Server: Docker Engine + Compose plugin installed, inbound TCP 80 and 443 open; DNS A record → public IP.
 2. `cp .env.example .env`, fill in, `chmod 600 .env`.
 3. `./ops/deploy.sh`
 4. Generate VAPID keys (`docker compose run --rm backend node src/cli.ts vapid:generate`), put them in `.env`, redeploy.

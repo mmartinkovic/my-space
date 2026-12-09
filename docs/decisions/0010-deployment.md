@@ -1,4 +1,4 @@
-# ADR 0010 — Deployment: Docker Compose + Caddy on the home server
+# ADR 0010 — Deployment: Docker Compose + Caddy on a single server
 
 - Status: Accepted
 - Date: 2026-11-25
@@ -22,3 +22,11 @@ Physical Ubuntu server at home, 2 GB RAM, port forwarding available, own domain,
 ## Consequences
 - + Reproducible, one command to update.
 - − Home internet/power outages = missed notifications; mitigated by an external dead-man's-switch (Healthchecks.io free) alerting by e-mail.
+
+## Amendment (2026-12-09)
+The production server is a **VPS**, not the home server (PLAN D14): Ubuntu 24.04, x86_64, 7.8 GB RAM, public IPv4 on its own interface, no web server installed. The decision above stands; what changes:
+- No router, port forwarding or Apache to disable; the Cloudflare Tunnel fallback no longer applies.
+- Images are built for `linux/amd64` only. Building in CI stays: the server remains pull-only.
+- No swap file: the memory limits total ≈ 1.1 GB.
+- The owner deploys over SSH from anywhere; host hardening (SSH, firewall, OS updates) is managed outside the repository (D15).
+- Outages are now the provider's rather than the home's; Healthchecks.io still detects them.
