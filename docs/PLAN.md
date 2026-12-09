@@ -32,7 +32,7 @@ Test instructions always name the exact branch: before the PR is merged they sta
 ## Milestones
 | Phase | Theme | Outcome |
 |---|---|---|
-| 0 | Foundation | Monorepo, CI, DB, auth, PWA shell, jobs, deploy & backups on the home server |
+| 0 | Foundation | Monorepo, CI, DB, auth, PWA shell, jobs, deploy & backups on the production server |
 | 1 | Notifications core | Web Push + Telegram delivery pipeline with quiet hours |
 | 2 | School & inbox | Deadlines with reminders, quick capture (app + Telegram) |
 | 3 | Sports core | Football + F1 schedule/results, spoiler mode, unified calendar, iCal |
@@ -50,7 +50,8 @@ Test instructions always name the exact branch: before the PR is merged they sta
 | Node 26, pnpm 11, Docker Desktop (WSL2), `gh` login on the dev PC | P0-01a | done 2026-11-26 |
 | Public GitHub repo `my-space`, commits with GitHub noreply e-mail | P0-02 | noreply set 2026-11-26; repo published after the docs commit |
 | Healthchecks.io account + checks `heartbeat`, `backup` | P0-09b, P0-11b | `heartbeat` created 2026-12-03; `backup` open |
-| Server: Apache disabled, Docker installed (DEPLOYMENT.md §3) | P0-10d | — |
+| Server: Docker Engine + Compose plugin installed (DEPLOYMENT.md §3) | P0-10d | done 2026-12-09 |
+| Server: `age` + `rclone` installed (DEPLOYMENT.md §3) | P0-11b | done 2026-12-09 |
 | Backblaze B2 bucket + bucket-scoped key without delete permission | P0-11b | account exists |
 | `age` key pair generated on the PC (private key in password manager) | P0-11b | — |
 | Telegram bot via @BotFather | P1-03a | — |
@@ -496,13 +497,13 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 
 #### [ ] P0-10c Release workflow
 - **Files:** `.github/workflows/release.yml`
-- **Do:** on `main` after CI: build multi-arch images (`linux/amd64,linux/arm64`, D9), tag `sha-<short>` + `main`, push to GHCR (public).
+- **Do:** on `main` after CI: build `linux/amd64` images (D14), tag `sha-<short>` + `main`, push to GHCR (public).
 - **Done:** images visible in GHCR after merge.
 - **Ctx:** DEPLOYMENT.md §6. **Deps:** P0-10b, P0-02
 
 #### [ ] P0-10d First production deploy (owner)
 - **Files:** `docs/PLAN.md` (Deployment records), `docs/DEPLOYMENT.md` (corrections)
-- **Do:** owner follows DEPLOYMENT.md §2–3 (incl. step 0: disable Apache) and the §6 first-deploy one-offs; confirm the remote-access method doesn't expose password-based SSH; record network checks.
+- **Do:** owner follows DEPLOYMENT.md §3 and the §6 first-deploy one-offs; checks from mobile data that 80/443 answer from the internet; records results.
 - **Done:** HTTPS certificate issued; headers checked with `curl -I`; `/setup` completed on iPhone; `SETUP_TOKEN` removed; PWA installs on iPhone and shows the offline page in airplane mode; results recorded.
 - **Ctx:** DEPLOYMENT.md, SECURITY.md §9. **Deps:** P0-10c
 
@@ -1041,9 +1042,9 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 ## Risks & mitigations
 | # | Risk | Impact | Mitigation |
 |---|---|---|---|
-| R1 | ISP blocks ports or router forwarding misconfigured (static IP + DNS confirmed by owner) | App unreachable, no webhook/TLS | Check from mobile data in P0-10d; Cloudflare Tunnel fallback |
-| R2 | 2 GB RAM pressure | OOM kills | Images built in CI; memory limits; Postgres tuning; 2 GB swap; single backend process |
-| R3 | Home power/internet outage | Missed notifications | Expiry semantics; Healthchecks.io alert (D6); UPS recommended |
+| R1 | Inbound 80/443 blocked by a host or provider firewall (public IPv4 + DNS checked 2026-12-09) | App unreachable, no webhook/TLS | Check from mobile data in P0-10d |
+| R2 | Memory pressure (7.8 GB server) | OOM kills | Images built in CI; memory limits; Postgres tuning; single backend process |
+| R3 | Server or provider outage | Missed notifications | Expiry semantics; Healthchecks.io alert (D6) |
 | R4 | iOS evicts push subscription (ITP) / push unreliable | Missed push | Declarative Web Push; critical types also via Telegram; System page shows subscription health |
 | R5 | football-data free scores delayed | Late result notifications | Accepted by the owner (D7); €12/mo plan possible later without code changes |
 | R6 | Jolpica limits decrease / volunteer outage | F1 data stale | Low request budget; caching; OpenF1 fallback for schedule/results (2023+ format) |
@@ -1053,7 +1054,7 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 | R10 | Lockout (lost passkeys + codes) | No access | Second passkey, recovery codes in password manager, CLI reset via server access |
 | R11 | Spoiler leak through a new surface | Ruined match | Single domain rule; integration test covering every surface; checklist item |
 | R12 | Scope creep for a solo developer | Never finishing | MVP cut; phases independently shippable; small subtasks (D12) |
-| R13 | Apache left enabled on the server | Caddy cannot bind 80/443 | DEPLOYMENT.md §3 step 0, checked in P0-10d |
+| R13 | Another service listening on 80/443 | Caddy cannot bind 80/443 | Ports free on 2026-12-09 (no web server installed); P0-10d re-checks with `ss -tlnp` |
 
 ## Decisions confirmed by the owner
 | # | Date | Decision |
@@ -1071,6 +1072,8 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 | D11 | 2026-11-26 | One branch + PR per subtask (`feat/<id>-<slug>`); the planning docs are committed once as a separate `docs:` commit on `main`. |
 | D12 | 2026-11-26 | The plan is split into small, self-contained subtasks (see "How to work this plan"). |
 | D13 | 2026-11-26 | The owner already has working remote access to the server and can deploy from anywhere. |
+| D14 | 2026-12-09 | The production server is a **VPS** (Ubuntu 24.04, x86_64, 7.8 GB RAM, public IPv4 on its interface), not the home server. Supersedes D5 (port forwarding), the Apache part of D8 (no Apache on the VPS) and D9 (images `linux/amd64` only). Facts: DEPLOYMENT.md §2. |
+| D15 | 2026-12-09 | Host security (SSH, firewall, OS updates) is managed by the owner outside this project; project docs and tasks cover only what the app needs on the host. The owner connects over SSH from anywhere (phone). |
 
 ### Confirmed assumptions (2026-11-26)
 | # | Rule |
@@ -1087,7 +1090,10 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 ## Open questions
 | # | Question | Blocks |
 |---|---|---|
-| Q4 | Server CPU (x86_64 vs ARM) — owner runs `lscpu` later; multi-arch until then (D9). | — |
+| — | *None open. Q4 (server CPU) answered 2026-12-09: x86_64 (D14).* | — |
 
 ## Deployment records
 *(Filled in by owner subtasks: P0-10d network checks and smoke test, P0-11b backup facts, P1-01c and P3-07c iPhone checks, P4-04 checklist.)*
+
+### 2026-12-09 Server inventory (owner, read-only script)
+Production VPS checked before P0-10d; facts recorded in DEPLOYMENT.md §2. Summary: x86_64, 7.8 GB RAM, 94 GB free disk, Ubuntu 24.04.5; public IPv4 on `eth0` and the `APP_DOMAIN` A record matches it; 80/443 free; all external services reachable over HTTPS. The same day the owner installed Docker Engine (official apt repository; `hello-world` ran, service enabled and active), Compose v5.8.1, `age` 1.1.1 and `rclone` 1.60.1 (Ubuntu apt), and created `/opt/projectu`.

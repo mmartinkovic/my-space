@@ -13,7 +13,7 @@ flowchart LR
     EXPO["Expo app (future)"]
   end
 
-  subgraph Server["Home server (Docker Compose)"]
+  subgraph Server["Server (VPS, Docker Compose)"]
     CADDY["Caddy<br/>TLS, HSTS, routing"]
     WEB["web<br/>Next.js standalone"]
     subgraph BE["backend (Fastify)"]
@@ -186,7 +186,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 - Structured JSON logs (Fastify's pino) with `reqId`, `jobName`, `jobId`, `notificationId`; secrets/cookies/tokens redacted via pino `redact`.
 - `GET /api/health/live` (process up) and `GET /api/health/ready` (DB query + pg-boss started) — unauthenticated, no details beyond status.
 - In-app **System** page: `data_source_status`, failed jobs (last 7 days, from pg-boss), last notifications with delivery results, last backup timestamp (written by backup script to a status table via CLI).
-- External dead-man's switch: `system.heartbeat` → Healthchecks.io; backup script pings its own check. Outage of the home server → e-mail.
+- External dead-man's switch: `system.heartbeat` → Healthchecks.io; backup script pings its own check. Outage of the server → e-mail.
 - Docker log rotation (`json-file`, 10 MB × 5).
 
 ## 10. Expo readiness

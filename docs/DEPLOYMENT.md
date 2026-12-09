@@ -1,36 +1,38 @@
 # Deployment
 
-Target: physical Ubuntu server at home, 2 GB RAM, Docker + Docker Compose, router port forwarding, own domain. The app is served at the **root of the owner's existing subdomain** (`APP_DOMAIN`; the real name lives only in the server `.env`, never in the repository). That subdomain currently serves an empty placeholder page from Apache on the same server — Apache is disabled during first deploy (§3 step 0). See [ADR 0010](decisions/0010-deployment.md).
+Target: a VPS (Ubuntu 24.04 LTS, x86_64) with a static public IPv4 on its own network interface, Docker + Docker Compose, own domain. The app is served at the **root of the owner's existing subdomain** (`APP_DOMAIN`; the real name lives only in the server `.env`, never in the repository); its DNS A record already points to the server. See [ADR 0010](decisions/0010-deployment.md).
 
 ## 1. Topology
 
 ```
-Internet ──► router (forward TCP 80, 443) ──► server
-                                               └─ docker compose
-                                                  ├─ caddy    :80 :443  (only published ports)
-                                                  ├─ web      :3000     (internal)
-                                                  ├─ backend  :4000     (internal)
-                                                  └─ postgres :5432     (internal, volume pgdata)
+Internet ──► server (public IPv4; inbound TCP 80, 443)
+               └─ docker compose
+                  ├─ caddy    :80 :443  (only published ports)
+                  ├─ web      :3000     (internal)
+                  ├─ backend  :4000     (internal)
+                  └─ postgres :5432     (internal, volume pgdata)
 ```
 Routing (single origin `https://<APP_DOMAIN>`): `/api/*`, `/ical/*` → backend; everything else → web.
 
-## 2. Network prerequisites (check before Phase 0 deploy)
-| Check | How | If it fails |
-|---|---|---|
-| Public IPv4 (no CGNAT) | Router WAN IP equals the IP shown by an external "what is my IP" site | Ask ISP for public IP, or use **Cloudflare Tunnel** (no port forwarding; TLS terminated at Cloudflare) |
-| Ports 80/443 not blocked by ISP | From mobile data: `curl -I http://<public-ip>` after forwarding | Cloudflare Tunnel |
-| Static public IP | **Confirmed by owner** (static IP, domain DNS points to it) | — |
-| DNS A record | `<APP_DOMAIN>` → public IPv4 (no AAAA needed; Telegram webhooks are IPv4-only anyway) | — |
+## 2. Server facts (inventory by the owner, 2026-12-09)
+| Item | Value |
+|---|---|
+| Machine | KVM virtual server: 4 vCPU (AMD EPYC), **x86_64**, 7.8 GB RAM, no swap, 100 GB SSD (94 GB free) |
+| OS | Ubuntu 24.04.5 LTS, kernel 6.8 |
+| Network | Public IPv4 assigned directly to `eth0` — no router, NAT or port forwarding. One global IPv6 address; no AAAA record (not needed: Telegram webhooks are IPv4-only) |
+| DNS | `APP_DOMAIN` A record resolves to the server's public IPv4 |
+| Ports 80/443 | Free: no web server installed (no Apache/nginx); only SSH listens |
+| Outbound HTTPS | Reachable: GHCR, Let's Encrypt, Telegram, football-data.org, Open-Meteo, Jolpica, OpenF1, Healthchecks.io, Backblaze B2, Apple and FCM push |
+| Time | NTP synchronised; host zone `Europe/Berlin` (same rules as `Europe/Bratislava`) |
+| Tools | `curl`, `jq`, `git`, `openssl` present. Installed 2026-12-09 (§3): Docker Engine from Docker's apt repository (service enabled), Compose v5.8.1, `age` 1.1.1 and `rclone` 1.60.1 from Ubuntu apt; `/opt/projectu` created |
 
 ## 3. Server preparation (one-time)
-0. Free ports 80/443: `sudo systemctl disable --now apache2`, then `sudo ss -tlnp | grep -E ':(80|443) '` must print nothing. Keep `/etc/apache2` untouched (easy rollback); uninstall later once the app is live. Record the result in PLAN.md (P0-10d).
-1. Ubuntu LTS, updated; `unattended-upgrades` enabled; create a non-root user with sudo.
-2. Install Docker Engine + Compose plugin from Docker's official apt repository.
-3. Create 2 GB swap: `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` + `/etc/fstab`; `vm.swappiness=10`.
-4. `ufw default deny incoming; ufw allow 80,443/tcp; ufw allow from 192.168.0.0/16 to any port 22` (adjust LAN range). Note: Docker-published ports bypass ufw — only Caddy publishes ports, intentionally.
-5. `apt install age rclone` (or rclone from rclone.org if the apt version is old).
-6. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`).
-7. Log in to GHCR with a read-only token (`docker login ghcr.io`) if the repo/images are private.
+Host security (SSH, firewall, OS updates) is managed by the owner outside this repository (PLAN D15). The project needs only:
+1. Docker Engine + Compose plugin from Docker's official apt repository (not the Ubuntu `docker.io` package, not snap).
+2. `apt install age rclone` (or rclone from rclone.org if the apt version is old).
+3. Inbound TCP 80 and 443 reachable from the internet (Let's Encrypt HTTP-01/TLS-ALPN-01, Telegram webhook, the PWA) and nothing else listening on them. If a host or provider firewall is enabled, it must allow both. Docker-published ports bypass `ufw`; only Caddy publishes ports, intentionally.
+4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`).
+5. Log in to GHCR with a read-only token (`docker login ghcr.io`) only if the images are private (they are public, P0-10c).
 
 ## 4. Compose services (finalised in P0-10b)
 | Service | Image | Memory limit | Notes |
@@ -42,7 +44,7 @@ Routing (single origin `https://<APP_DOMAIN>`): `/api/*`, `/ical/*` → backend;
 
 Images are built from the repository root with `apps/web/Dockerfile` and `apps/backend/Dockerfile` (Node.js slim base pinned by digest, user `node`); the label `org.opencontainers.image.revision` holds the git SHA: `docker inspect -f '{{json .Config.Labels}}' <image>`.
 
-All services: `restart: unless-stopped`, `security_opt: [no-new-privileges:true]`, log driver `json-file` with `max-size: 10m, max-file: 5`. Expected steady-state total ≈ 0.8–1.1 GB.
+All services: `restart: unless-stopped`, `security_opt: [no-new-privileges:true]`, log driver `json-file` with `max-size: 10m, max-file: 5`. Expected steady-state total ≈ 0.8–1.1 GB of the server's 7.8 GB, so no swap file is set up; the limits are guard rails against a runaway process and can be raised if a service needs more.
 
 ## 5. Caddyfile (shape)
 ```
@@ -71,9 +73,9 @@ Certificates: Let's Encrypt via HTTP-01 (port 80) / TLS-ALPN-01 (port 443), auto
 ## 6. CI/CD
 GitHub Actions (`.github/workflows/`):
 1. `ci.yml` on every push/PR: install (pnpm, cached) → `typecheck` → `lint` → `test` (unit) → `test:integration` (Testcontainers PostgreSQL) → `build`.
-2. `release.yml` on push to `main` (after CI green): build `web` and `backend` images (multi-stage; `linux/amd64` once the server CPU is confirmed as x86_64, otherwise multi-arch `linux/amd64,linux/arm64` via buildx), tag `sha-<short>` + `main`, push to GHCR.
+2. `release.yml` on push to `main` (after CI green): build `web` and `backend` images (multi-stage, `linux/amd64` only — the server is x86_64, D14), tag `sha-<short>` + `main`, push to GHCR.
 
-Deploy (manual, on the server; no inbound SSH from the internet):
+Deploy (manual, on the server, from the owner's SSH session — possible from anywhere, D13):
 ```
 cd /opt/projectu && ./ops/deploy.sh [tag]   # default: main
 ```
@@ -90,7 +92,7 @@ Post-first-deploy one-offs:
 - Open `https://<APP_DOMAIN>/setup`, register the first passkey with `SETUP_TOKEN`, store recovery codes, remove `SETUP_TOKEN` from `.env`, `docker compose up -d backend`.
 
 ## 7. Backups
-`ops/backup.sh`, run by a systemd timer at 02:30 local time:
+`ops/backup.sh`, run by a systemd timer at 02:30 `Europe/Bratislava` (the zone is written into `OnCalendar=`, so the host's time zone does not matter):
 ```
 pg_dump (inside postgres container, -Fc) | age -r "$AGE_RECIPIENT" > /var/backups/projectu/db-YYYYMMDD.dump.age
 rclone copy /var/backups/projectu b2-projectu:projectu-backups --max-age 48h
@@ -115,12 +117,13 @@ backend cli backup:record (success/size)  +  curl Healthchecks.io ping (success 
 
 ## 9. Updates
 - App: merge to `main` → images built → `./ops/deploy.sh`.
-- OS: `unattended-upgrades` (security); monthly `apt full-upgrade` + reboot.
+- OS: managed by the owner outside this repository (D15); `unattended-upgrades` is already active on the server.
 - Base images: Renovate/Dependabot PRs; Postgres minor upgrades by pulling `postgres:18` (same major). Major upgrade = dump/restore, planned task.
 
 ## 10. Facts and assumptions
-- Server CPU architecture unknown (owner checks `lscpu` later) → multi-arch images `linux/amd64,linux/arm64` until confirmed. *(Owner decision.)*
-- The server runs 24/7; a UPS is recommended but not required. *(Confirmed by owner, A9.)*
-- Static public IP and DNS A record confirmed by the owner.
-- The owner already has working remote access to the server and can deploy from anywhere; the method is managed outside this repository. P0-10d checks that it does not expose password-based SSH to the internet.
+- The production server is the VPS of §2, not the originally planned home server. *(Owner decision D14, 2026-12-09.)*
+- CPU is x86_64 → images are built for `linux/amd64` only (D14, replaces D9).
+- The server runs 24/7. *(A9.)*
+- Static public IPv4 and DNS A record checked on the server (§2).
+- The owner connects over SSH from anywhere (phone) and deploys from there; host access and hardening are managed outside this repository. *(D13, D15.)*
 - Off-site backups: Backblaze B2 (owner already has an account). Outage/backup monitoring: Healthchecks.io. *(Owner decision D6.)*

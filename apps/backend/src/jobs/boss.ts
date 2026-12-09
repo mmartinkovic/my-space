@@ -22,8 +22,8 @@ export type JobRunnerOptions = {
 };
 
 /**
- * pg-boss keeps its own pool (schema `pgboss`, created and migrated by pg-boss on start). Small on
- * the 2 GB server: workers poll, LISTEN/NOTIFY is off, so no connection is held for listening.
+ * pg-boss keeps its own pool (schema `pgboss`, created and migrated by pg-boss on start). Kept small:
+ * workers poll, LISTEN/NOTIFY is off, so no connection is held for listening.
  */
 const bossPoolSize = 3;
 

@@ -4,7 +4,7 @@ import * as schema from './schema/index.ts';
 
 export type DatabaseOptions = {
   readonly url: string;
-  /** Pool size; keep small on the 2 GB server (Postgres `max_connections=30`, pg-boss uses its own). */
+  /** Pool size; keep small (Postgres `max_connections=30`, pg-boss uses its own). */
   readonly maxConnections: number;
   /**
    * Errors of idle pooled clients (e.g. the server restarted). pg emits them as an `error` event,

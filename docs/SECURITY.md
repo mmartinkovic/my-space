@@ -1,11 +1,11 @@
 # Security
 
-Single-user app, publicly reachable from the internet, hosted on a home server. Assets worth protecting: personal data (deadlines, budget, notes), the ability to send messages to the owner (Telegram/push), the home server itself, and API keys.
+Single-user app, publicly reachable from the internet, hosted on a VPS. Assets worth protecting: personal data (deadlines, budget, notes), the ability to send messages to the owner (Telegram/push), the server itself, and API keys.
 
 ## 1. Trust boundaries
 | Boundary | Crossing | Control |
 |---|---|---|
-| Internet → Caddy | all traffic | TLS 1.2+, HSTS, only ports 80/443 forwarded |
+| Internet → Caddy | all traffic | TLS 1.2+, HSTS, only ports 80/443 published (Caddy) |
 | Caddy → backend/web | internal Docker network | backend/web/postgres not published on host ports |
 | Browser → API | authenticated requests | session cookie + Origin check + zod validation |
 | Telegram → webhook | unauthenticated POST | secret header + chat allowlist + rate limit + dedupe |
@@ -221,13 +221,11 @@ Backend validates all env vars with zod at startup and exits on missing/invalid 
 - Monthly restore drill into a scratch container (`ops/restore-test.sh`), result recorded in `backup_run`.
 - Details: [DEPLOYMENT.md](DEPLOYMENT.md#backups).
 
-## 9. Host hardening (home server)
-- Only 80/443 forwarded on the router. The owner's existing remote-access method must not expose password-based SSH to the internet (key-only or VPN/tunnel) — checked in P0-10d.
-- The previously installed Apache is disabled (`systemctl disable --now apache2`) so only Caddy listens on 80/443.
-- `ufw` default deny inbound except 80/443 (+ SSH from LAN).
-- Unattended security upgrades (`unattended-upgrades`).
-- Docker: containers non-root, `no-new-privileges`, Postgres not published on host.
-- Router admin password changed, UPnP disabled.
+## 9. Host (VPS)
+Host hardening (SSH, firewall, OS updates) is the owner's responsibility and is managed outside this repository (PLAN D15). What the project itself guarantees on the host:
+- Only Caddy publishes ports (80/443); `web`, `backend` and `postgres` are reachable only on the internal Docker network. Docker-published ports bypass `ufw`, so this holds whatever the host firewall does.
+- Containers run as non-root with `no-new-privileges`.
+- Secrets live in `/opt/projectu/.env` and `rclone.conf` (both `chmod 600`); the `age` private key is never on the server (§7).
 
 ## 10. Per-change checklist (also in CLAUDE.md)
 - [ ] New route is authenticated, or added to the public allowlist with a written reason.
