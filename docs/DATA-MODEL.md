@@ -139,7 +139,7 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 | `sport_event_id` | uuid NULL | FK `sport_event` ON DELETE CASCADE |
 | `deadline_id` | uuid NULL | FK `deadline` ON DELETE CASCADE |
 | `category_id` | uuid NULL | FK `budget_category` ON DELETE CASCADE |
-| `params` | `jsonb` | small typed payload (e.g. `{ minutesBefore }`, `{ thresholdPercent, month }`, `{ localDate }`); validated by a zod discriminated union keyed by `type` on read/write — justified: varies per type, never queried |
+| `params` | `jsonb` | small typed payload (e.g. `{ minutesBefore }`, `{ thresholdPercent, month }`, `{ localDate }`); validated by a zod discriminated union keyed by `type` on read/write (`notificationParamsSchema` in `core-schemas`) — justified: varies per type, never queried; `CHECK (jsonb_typeof(params) = 'object')` |
 | `attempts` | `smallint` | default 0, `CHECK (0..10)` |
 | `last_error` | `text NULL` | |
 | `created_at`, `updated_at` | | |
@@ -147,10 +147,17 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 
 `CHECK (num_nonnulls(sport_event_id, deadline_id, category_id) <= 1)` and per-type reference check (e.g. `type IN ('football_kickoff','football_result','f1_session_start','f1_result')` ⇒ `sport_event_id IS NOT NULL`).
 Indexes: partial `(scheduled_for) WHERE status = 'pending'`; `(sport_event_id)`, `(deadline_id)`, `(category_id)`; `(created_at DESC)` for the System page.
+The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`deadline` P2-01a, `sport_event` P3-01a, `budget_category` P5-01b); the table itself exists since P1-02a.
 
 ### `notification_delivery`
-`id` uuid PK · `notification_id` FK ON DELETE CASCADE · `channel channel` · `status delivery_status` · `provider_message_id text NULL` (Telegram `message_id`, used to edit on "watched") · `error text NULL` · `attempted_at`.
-`UNIQUE (notification_id, channel)`.
+`id` uuid PK · `notification_id` FK ON DELETE CASCADE · `channel channel` · `status delivery_status` · `provider_message_id text NULL` (Telegram `message_id`, used to edit on "watched") · `error text NULL` (`CHECK ((status = 'failed') = (error IS NOT NULL))`) · `attempted_at`.
+`UNIQUE (notification_id, channel)` (also serves as the index of the FK).
+
+### Assumptions (P1-02a, 2026-12-10)
+- `notification` is created before `sport_event`, `deadline` and `budget_category`, so its reference columns arrive with those tables (same rule as enums: created by the migration of the first table that needs them).
+- `notification_preference` is seeded with all 16 type × channel rows (enabled or not), so the settings matrix never depends on the "missing row = disabled" fallback.
+- `params` per type (`notificationParamsSchema`): `morning_brief` `{ localDate }`; `deadline_reminder` `{ offsetDays }` (1–30); `football_kickoff` / `f1_session_start` `{ minutesBefore }` (5–1440, as `event_reminder_rule`); `football_result` / `f1_result` `{}` (results are rendered at send time, never stored here); `budget_limit` `{ thresholdPercent: 80 | 100, month: 'YYYY-MM' }`; `system` `{ reason: 'source_failing', source }` / `{ reason: 'backup_failed' }` / `{ reason: 'security_event', authEvent }` — the reason lets the dispatcher exempt security events from quiet hours.
+- `sport` and `f1_session_type` are created here (first used by `event_reminder_rule`); the notification enums take their values from `core-schemas`.
 
 ### `telegram_update` (webhook dedupe)
 `update_id bigint` PK · `received_at`. Cleanup after 7 days.

@@ -604,10 +604,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Ctx:** DATA-SOURCES.md §7. **Deps:** P1-01b, P0-08b1
 
 ### P1-02 Notification pipeline
-#### [ ] P1-02a Notification tables
+#### [x] P1-02a Notification tables
 - **Files:** `apps/backend/src/db/schema/notifications.ts`, migration (+ seeded preferences), `packages/core-schemas/src/notifications.ts`, tests
 - **Do:** `notification`, `notification_delivery`, `notification_preference`, `event_reminder_rule`.
 - **Done:** constraint tests (unique `dedupe_key`, unique delivery per channel).
+- **Notes (done 2026-12-10):** migrations `0006_notifications` (DDL) and the custom `0007_seed_notification_defaults` (all 16 type × channel preference rows per "Default routing", reminder rules per DATA-MODEL.md). `notification` is created without `sport_event_id` / `deadline_id` / `category_id`: their tables do not exist yet, so P2-01a, P3-01a and P5-01b add the column, FK, index and reference checks (their Files/Do updated). Enums `sport` and `f1_session_type` are created here; the four notification enums derive from `core-schemas`. `core-schemas/notifications.ts` holds the enums, `reminderMinutesBeforeSchema` and `notificationParamsSchema` (`{ type, params }` discriminated union; `system` params carry a `reason` so security events can bypass quiet hours). Extra checks beyond DATA-MODEL.md, now recorded there: `params` must be a JSON object; a delivery has `error` exactly when `failed`. Also touched: `db/schema/{enums,index}.ts`, `core-schemas/src/index.ts`, DATA-MODEL.md (assumptions).
 - **Ctx:** DATA-MODEL.md "Notifications", features/notifications.md "Default routing". **Deps:** P1-01a1
 
 #### [ ] P1-02b Deferral & expiry decision
@@ -665,9 +666,10 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 
 ### P2-01 Subjects & deadlines
 #### [ ] P2-01a Deadlines backend
-- **Files:** `apps/backend/src/db/schema/school.ts`, migration, `apps/backend/src/modules/deadlines/**`, `packages/core-schemas/src/deadlines.ts`, tests
+- **Files:** `apps/backend/src/db/schema/{school,notifications}.ts`, migration, `apps/backend/src/modules/deadlines/**`, `packages/core-schemas/src/deadlines.ts`, tests
+- **Do:** also add `notification.deadline_id` (FK ON DELETE CASCADE, index, `deadline_reminder` ⇒ NOT NULL, `num_nonnulls` check over the reference columns that exist) per DATA-MODEL.md `notification`.
 - **Done:** integration CRUD + validation + constraint (`done` ⇔ `completed_at`).
-- **Ctx:** features/deadlines.md, DATA-MODEL.md "School". **Deps:** P0-06a
+- **Ctx:** features/deadlines.md, DATA-MODEL.md "School", `notification`. **Deps:** P0-06a, P1-02a
 
 #### [ ] P2-01b School UI: list, filters, form
 - **Files:** `apps/web/src/features/school/**`, `apps/web/src/app/school/**`, countdown formatter in `core-i18n`
@@ -718,10 +720,10 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 
 ### P3-01 football-data integration & fixtures sync
 #### [ ] P3-01a Sports tables & seeds
-- **Files:** `apps/backend/src/db/schema/sports.ts`, migration, seeds (competitions PL, PD, CL)
-- **Do:** `competition`, `team`, `sport_event`, `football_match`.
+- **Files:** `apps/backend/src/db/schema/{sports,notifications}.ts`, migration, seeds (competitions PL, PD, CL)
+- **Do:** `competition`, `team`, `sport_event`, `football_match`; add `notification.sport_event_id` (FK ON DELETE CASCADE, index, per-type reference check, `num_nonnulls` check) per DATA-MODEL.md `notification`. Reuse the `sport` and `f1_session_type` enums from P1-02a.
 - **Done:** constraint tests (unique `(provider, external_id)`, one headline per matchday).
-- **Ctx:** DATA-MODEL.md "Sports" (`competition` … `football_match`). **Deps:** P0-04c
+- **Ctx:** DATA-MODEL.md "Sports" (`competition` … `football_match`), `notification`. **Deps:** P0-04c, P1-02a
 
 #### [ ] P3-01b football-data client & mapper (recorded fixtures)
 - **Files:** `apps/backend/src/integrations/football-data/{client.ts,schemas.ts,mapper.ts,__fixtures__/*}`, `apps/backend/src/integrations/http/fetch-json.ts` (quota headers), `docs/DATA-SOURCES.md` §2
@@ -910,9 +912,9 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Ctx:** features/budget.md "Rules". **Deps:** P0-01c
 
 #### [ ] P5-01b Budget backend
-- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), migration, `apps/backend/src/modules/budget/**`, tests
+- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), `notification.category_id` in `apps/backend/src/db/schema/notifications.ts` (FK ON DELETE CASCADE, index, `budget_limit` ⇒ NOT NULL, `num_nonnulls` check), migration, `apps/backend/src/modules/budget/**`, tests
 - **Done:** integration CRUD, idempotent create, alias uniqueness, monthly overview endpoint.
-- **Ctx:** features/budget.md, DATA-MODEL.md "Budget". **Deps:** P5-01a, P0-06a
+- **Ctx:** features/budget.md, DATA-MODEL.md "Budget", `notification`. **Deps:** P5-01a, P0-06a, P1-02a
 
 ### P5-02 Budget UI
 #### [ ] P5-02a Quick add & transaction list
