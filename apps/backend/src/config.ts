@@ -26,6 +26,10 @@ const setupTokenRule = `must be at least ${String(setupTokenMinLength)} characte
 
 const heartbeatUrlRule = 'must be an https URL, e.g. https://hc-ping.com/<uuid>';
 
+const gitShaRule = 'must be a lower-case hex git commit hash (7-40 characters) or "unknown"';
+/** What the Dockerfile sets when the image was built without `--build-arg GIT_SHA=…`. */
+const unknownGitSha = 'unknown';
+
 /** WebAuthn: the RP ID must equal the origin's host or be a parent domain of it. */
 const isRpIdOfOrigin = ({ rpId, origin }: { readonly rpId: string; readonly origin: string }) => {
   const host = new URL(origin).hostname;
@@ -114,6 +118,14 @@ const envSchema = z
       emptyToUndefined,
       z.url({ protocol: /^https$/, error: heartbeatUrlRule }).optional(),
     ),
+    GIT_SHA: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: gitShaRule })
+        .regex(/^(?:[0-9a-f]{7,40}|unknown)$/, { error: gitShaRule })
+        .transform((value) => (value === unknownGitSha ? undefined : value))
+        .optional(),
+    ),
   })
   .refine((env) => isRpIdOfOrigin({ rpId: env.WEBAUTHN_RP_ID, origin: env.APP_ORIGIN }), {
     path: ['WEBAUTHN_RP_ID'],
@@ -136,6 +148,8 @@ const envSchema = z
     setupToken: env.SETUP_TOKEN,
     /** `undefined` = no heartbeat job. Anyone who knows the URL can fake a ping: never log it. */
     healthchecksHeartbeatUrl: env.HEALTHCHECKS_HEARTBEAT_URL,
+    /** Commit the image was built from (set by the Dockerfile); `undefined` = unknown. */
+    gitSha: env.GIT_SHA,
   }));
 
 /**

@@ -532,10 +532,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Ctx:** DEPLOYMENT.md §7 (Restore). **Deps:** P0-11b
 
 ### P0-12 System page (skeleton)
-#### [ ] P0-12a System summary endpoint
+#### [x] P0-12a System summary endpoint
 - **Files:** `apps/backend/src/modules/system/{summary.routes.ts,summary.service.ts}`, `packages/core-schemas/src/system.ts`, tests
 - **Do:** `data_source_status`, failed pg-boss jobs (7 days), last `backup_run`, app version (image label), DB size.
 - **Done:** integration test of the endpoint (session required).
+- **Notes (done 2026-12-10):** `GET /api/system/summary` → `{ dataSources, failedJobs: { total, recent }, lastBackup, appVersion, databaseSizeBytes }` (`systemSummaryResponseSchema`). Data sources in enum order, only those already called. Failed jobs: runs in state `failed` (no retries left) with `completed_on` in the last 7 days, the newest 50 listed with the error message (cut to 500 characters, never the stack) and `total` counting all; read with SQL from `pgboss.job` because `findJobs()` cannot filter by state (pg-boss keeps finished jobs 7 days by default). Without the `pgboss` schema (worker never started) the section is empty instead of failing. The integration test runs a real pg-boss, so a change of its table shows up on upgrade. App version: a process cannot read its image labels, so `apps/backend/Dockerfile` also sets `ENV GIT_SHA` from the same build arg; `config.ts` accepts 7–40 lower-case hex or `unknown` (= no version). Checked by building the image: env and label carry the same SHA. The `data_source` values moved to `core-schemas` (`dataSources`), the `pgEnum` takes them from there (no migration change). Also touched: `app.ts`, `main.ts`, `test/app.ts`, `config.ts` + test, `db/schema/enums.ts`, `plugins/auth.test.ts` (route enumeration), ARCHITECTURE.md §9, DEPLOYMENT.md §4. Not included: "next scheduled runs" of features/settings-and-system.md (not in this subtask's *Do*).
 - **Ctx:** features/settings-and-system.md "System page". **Deps:** P0-09c, P0-06a
 
 #### [ ] P0-12b System page UI

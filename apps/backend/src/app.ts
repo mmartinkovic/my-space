@@ -18,6 +18,10 @@ import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
+import {
+  systemSummaryRoutes,
+  type SystemSummaryRoutesOptions,
+} from './modules/system/summary.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
 import { registerErrorHandling } from './plugins/error-handler.ts';
@@ -50,6 +54,8 @@ export type BuildAppOptions = {
   readonly recovery: RecoveryOptions | undefined;
   /** Recent security events; `undefined` leaves the route unregistered (no `api` role). */
   readonly securityLog: AuthEventsRoutesOptions | undefined;
+  /** System page summary; `undefined` leaves the route unregistered (no `api` role). */
+  readonly systemSummary: SystemSummaryRoutesOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -66,6 +72,7 @@ export const buildApp = ({
   passkeys,
   recovery,
   securityLog,
+  systemSummary,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -97,6 +104,9 @@ export const buildApp = ({
   }
   if (securityLog !== undefined) {
     app.register(authEventsRoutes, securityLog);
+  }
+  if (systemSummary !== undefined) {
+    app.register(systemSummaryRoutes, systemSummary);
   }
   return app;
 };
