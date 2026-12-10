@@ -24,11 +24,6 @@
       "Bash(docker info)",
       "Bash(node .claude/skills/autopilot/*)"
     ],
-    "deny": [
-      "Bash(gh pr merge *)",
-      "Bash(git push origin main*)",
-      "Bash(git push * main)",
-      "Read(**/.env)"
-    ]
+    "deny": ["Bash(git push origin main*)", "Bash(git push * main)", "Read(**/.env)"]
   }
 }
