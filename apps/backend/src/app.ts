@@ -17,6 +17,7 @@ import type { SessionService } from './modules/auth/session.service.ts';
 import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
+import { pushRoutes, type PushRoutesOptions } from './modules/push/routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import {
   systemSummaryRoutes,
@@ -56,6 +57,11 @@ export type BuildAppOptions = {
   readonly securityLog: AuthEventsRoutesOptions | undefined;
   /** System page summary; `undefined` leaves the route unregistered (no `api` role). */
   readonly systemSummary: SystemSummaryRoutesOptions | undefined;
+  /**
+   * Web Push subscriptions and the VAPID public key; `undefined` leaves them unregistered (no `api`
+   * role, or no VAPID keys configured).
+   */
+  readonly push: PushRoutesOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -73,6 +79,7 @@ export const buildApp = ({
   recovery,
   securityLog,
   systemSummary,
+  push,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -107,6 +114,9 @@ export const buildApp = ({
   }
   if (systemSummary !== undefined) {
     app.register(systemSummaryRoutes, systemSummary);
+  }
+  if (push !== undefined) {
+    app.register(pushRoutes, push);
   }
   return app;
 };

@@ -11,6 +11,7 @@ import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
 } from '../modules/auth/session.service.ts';
+import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
 import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
 
@@ -57,10 +58,15 @@ const unreachableSecurityLog: AuthEventsRoutesOptions = { authEvents: notReached
 /** System summary dependencies that are never called, for the same reason. */
 const unreachableSystemSummary: SystemSummaryRoutesOptions = { summary: notReached };
 
+/** Push subscription dependencies that are never called, for the same reason. */
+const unreachablePush: PushRoutesOptions = {
+  subscriptions: { upsert: notReached, list: notReached, rename: notReached, remove: notReached },
+  vapidPublicKey: `BA${'a'.repeat(85)}`,
+};
+
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log and the system summary) plus two
- * protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
+ * log, the system summary and Web Push) plus two protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
  * the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
@@ -71,6 +77,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     recovery: unreachableRecovery,
     securityLog: unreachableSecurityLog,
     systemSummary: unreachableSystemSummary,
+    push: unreachablePush,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
@@ -122,6 +129,10 @@ describe('route enumeration', () => {
         'POST /api/auth/recovery-codes',
         'GET /api/auth/events',
         'GET /api/system/summary',
+        'POST /api/push/subscriptions',
+        'GET /api/push/subscriptions',
+        'PATCH /api/push/subscriptions/:id',
+        'DELETE /api/push/subscriptions/:id',
       ]),
     );
     for (const route of protectedRoutes) {
@@ -138,11 +149,14 @@ describe('route enumeration', () => {
     }
   });
 
-  it('keeps registered public routes reachable without a session', async () => {
-    const app = createApp();
-    const response = await app.inject({ method: 'GET', url: '/api/health/live' });
-    expect(response.statusCode).toBe(200);
-  });
+  it.each(['/api/health/live', '/api/push/vapid-public-key'])(
+    'keeps the registered public route %s reachable without a session',
+    async (url) => {
+      const app = createApp();
+      const response = await app.inject({ method: 'GET', url });
+      expect(response.statusCode).toBe(200);
+    },
+  );
 });
 
 describe('isPublicRoute', () => {

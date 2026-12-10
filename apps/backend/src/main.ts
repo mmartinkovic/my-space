@@ -13,6 +13,7 @@ import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
+import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
@@ -93,6 +94,14 @@ const app = buildApp({
         }),
       }
     : undefined,
+  // Without VAPID keys Web Push is disabled: no subscriptions, and the public key route answers 404.
+  push:
+    isApi && config.vapid !== undefined
+      ? {
+          subscriptions: createPushSubscriptionRepository(database.db),
+          vapidPublicKey: config.vapid.publicKey,
+        }
+      : undefined,
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
