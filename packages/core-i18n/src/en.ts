@@ -194,4 +194,52 @@ export const en = {
       unexpected: 'Something went wrong. Try again.',
     },
   },
+  system: {
+    title: 'System',
+    loading: 'Loading the server status…',
+    never: 'Never',
+    dataSources: {
+      title: 'Data sources',
+      intro: 'How the external services the server talks to are responding.',
+      empty: 'The server has not called any source yet.',
+      names: {
+        open_meteo: 'Open-Meteo',
+        football_data: 'football-data.org',
+        jolpica: 'Jolpica F1',
+        openf1: 'OpenF1',
+        telegram: 'Telegram',
+        web_push: 'Web Push',
+      },
+      healthy: 'Healthy',
+      failing: ({ count }) =>
+        `Failing · ${withNumber(count, pluralEn(count, { one: 'failure', other: 'failures' }))} in a row`,
+      lastSuccess: 'Last success',
+      lastFailure: 'Last failure',
+      lastError: 'Last error',
+    },
+    failedJobs: {
+      title: 'Failed jobs',
+      intro: 'Background jobs that failed after their last retry, in the last 7 days.',
+      empty: 'No job failed in the last 7 days.',
+      noError: 'No error message',
+      partial: ({ shown, total }) =>
+        `Showing the newest ${formatNumber({ value: shown, locale: 'en' })} of ${formatNumber({ value: total, locale: 'en' })}.`,
+    },
+    backup: {
+      title: 'Backup',
+      intro: "The latest run of the server's backup script.",
+      empty: 'The backup script has not reported a run yet.',
+      status: { running: 'Running', succeeded: 'Succeeded', failed: 'Failed' },
+      startedAt: 'Started',
+      finishedAt: 'Finished',
+      size: 'Size',
+      message: 'Message',
+    },
+    server: {
+      title: 'Server',
+      appVersion: 'App version',
+      unknownVersion: 'Unknown (local run)',
+      databaseSize: 'Database size',
+    },
+  },
 } satisfies Dictionary;
