@@ -1,5 +1,5 @@
 // Picks the next PLAN.md subtask for /autopilot from origin/main.
-// Usage: node .claude/skills/autopilot/next-task.ts [--skip P1-02a,P3-01b]
+// Usage: node .claude/skills/autopilot/next-task.ts [--skip P1-02a,P3-01b] [--skip-prs 84,91]
 // Prints one JSON object: { next, eligible, skipped, conflictingPrs }.
 //
 // A subtask is eligible when, on origin/main, it is "[ ]", every Deps entry is
@@ -7,7 +7,12 @@
 // open PR or remote branch exists for it, and it is not in --skip. Phase 9
 // (polish) waits until phases 0-8 have no open subtasks. Only one open PR may
 // carry a database migration at a time (parallel migrations conflict).
-import { execFileSync } from 'node:child_process';
+//
+// conflictingPrs lists the open, non-draft autopilot PRs (branch
+// feat/p<phase>-...) that no longer merge cleanly into origin/main, minus
+// --skip-prs. The check runs locally with `git merge-tree`, because GitHub
+// reports `mergeable` as UNKNOWN until something asks it to compute it.
+import { execFileSync, spawnSync } from 'node:child_process';
 
 type Task = {
   id: string;
@@ -23,11 +28,12 @@ type PullRequest = {
   number: number;
   url: string;
   headRefName: string;
-  mergeable: string;
+  isDraft: boolean;
   touchesMigrations: boolean;
 };
 
 const MIGRATIONS_DIR = 'apps/backend/src/db/migrations/';
+const AUTOPILOT_BRANCH = /^feat\/p\d+-/;
 
 const run = (command: string, args: string[]): string =>
   execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -76,7 +82,7 @@ const parsePullRequests = (json: string): PullRequest[] => {
     const number = field(item, 'number');
     const url = field(item, 'url');
     const headRefName = field(item, 'headRefName');
-    const mergeable = field(item, 'mergeable');
+    const isDraft = field(item, 'isDraft');
     const files = field(item, 'files');
     if (typeof number !== 'number' || typeof url !== 'string' || typeof headRefName !== 'string') {
       return [];
@@ -87,7 +93,7 @@ const parsePullRequests = (json: string): PullRequest[] => {
         number,
         url,
         headRefName,
-        mergeable: typeof mergeable === 'string' ? mergeable : 'UNKNOWN',
+        isDraft: isDraft === true,
         touchesMigrations: paths.some(
           (path) => typeof path === 'string' && path.startsWith(MIGRATIONS_DIR),
         ),
@@ -96,8 +102,8 @@ const parsePullRequests = (json: string): PullRequest[] => {
   });
 };
 
-const parseSkip = (argv: string[]): Set<string> => {
-  const index = argv.indexOf('--skip');
+const parseList = (argv: string[], flag: string): Set<string> => {
+  const index = argv.indexOf(flag);
   const value = index === -1 ? undefined : argv[index + 1];
   return new Set(
     (value ?? '')
@@ -107,6 +113,28 @@ const parseSkip = (argv: string[]): Set<string> => {
   );
 };
 
+// Exit code 0: merges cleanly, 1 with a tree id: conflicts; anything else is a git error.
+const conflictsWithMain = (branch: string): boolean => {
+  const result = spawnSync(
+    'git',
+    [
+      'merge-tree',
+      '--write-tree',
+      '--name-only',
+      '--no-messages',
+      'origin/main',
+      `origin/${branch}`,
+    ],
+    { encoding: 'utf8' },
+  );
+  if (result.status === 0) return false;
+  // A conflict prints the merged tree id; an unknown ref also exits 1, but prints nothing.
+  if (result.status === 1 && /^[0-9a-f]{40}/.test(result.stdout)) return true;
+  throw new Error(`git merge-tree failed for ${branch}: ${result.stderr}`, {
+    cause: result.error,
+  });
+};
+
 // "(owner)" and "(owner checklist)" need the owner's hands; "(owner test)"
 // subtasks are code the agent writes, which the owner then tries out.
 const needsOwner = (task: Task): boolean => /\(owner(?! test\))[^)]*\)/i.test(task.title);
@@ -114,8 +142,10 @@ const needsOwner = (task: Task): boolean => /\(owner(?! test\))[^)]*\)/i.test(ta
 const needsCredential = (task: Task): boolean => /needs (the|an?) API (token|key)/i.test(task.body);
 
 const main = (): void => {
-  const skip = parseSkip(process.argv.slice(2));
-  run('git', ['fetch', 'origin', 'main', '--quiet']);
+  const argv = process.argv.slice(2);
+  const skip = parseList(argv, '--skip');
+  const skipPrs = parseList(argv, '--skip-prs');
+  run('git', ['fetch', 'origin', '--prune', '--quiet']);
   const tasks = parseTasks(run('git', ['show', 'origin/main:docs/PLAN.md']));
   const pullRequests = parsePullRequests(
     run('gh', [
@@ -126,7 +156,7 @@ const main = (): void => {
       '--limit',
       '200',
       '--json',
-      'number,url,headRefName,mergeable,files',
+      'number,url,headRefName,isDraft,files',
     ]),
   );
   const remoteBranches = run('git', ['ls-remote', '--heads', 'origin'])
@@ -175,7 +205,13 @@ const main = (): void => {
         eligible: eligible.map((task) => task.id),
         skipped,
         conflictingPrs: pullRequests
-          .filter((pr) => pr.headRefName.startsWith('feat/') && pr.mergeable === 'CONFLICTING')
+          .filter(
+            (pr) =>
+              AUTOPILOT_BRANCH.test(pr.headRefName) &&
+              !pr.isDraft &&
+              !skipPrs.has(String(pr.number)) &&
+              conflictsWithMain(pr.headRefName),
+          )
           .map(({ number, url, headRefName }) => ({ number, url, headRefName })),
       },
       null,
