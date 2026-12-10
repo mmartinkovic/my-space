@@ -2,6 +2,11 @@ import { type Config, formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase, type DatabaseHandle } from './db/client.ts';
 import { runMigrations } from './db/migrate.ts';
 import { resetAuth } from './modules/auth/reset.ts';
+import {
+  backupRecordUsage,
+  parseBackupRecordArgs,
+  recordBackupRun,
+} from './modules/system/backup-record.ts';
 
 const withDatabase = async (
   databaseUrl: string,
@@ -48,6 +53,21 @@ const commands = {
         'Running auth:reset again replaces the token.',
       ].join('\n');
     }),
+
+  /** Called by ops/backup.sh at the end of every run (DEPLOYMENT.md §7). */
+  'backup:record': async (config: Config, args: readonly string[]): Promise<string> => {
+    const parsed = parseBackupRecordArgs(args);
+    if (!parsed.ok) {
+      throw new Error(`invalid arguments: ${parsed.error}\nUsage: ${backupRecordUsage}`);
+    }
+    const { report } = parsed;
+    return withDatabase(config.databaseUrl, async ({ db }) => {
+      const id = await recordBackupRun({ db, report, now: new Date() });
+      const outcome =
+        report.outcome === 'success' ? `success, ${String(report.sizeBytes)} bytes` : 'failure';
+      return `Backup run recorded (${outcome}; id ${id}).`;
+    });
+  },
 } as const;
 
 type CommandName = keyof typeof commands;
@@ -73,7 +93,7 @@ const describeErrorChain = (error: unknown): string => {
 
 const usage = `Usage: node src/cli.ts <command>\nCommands: ${Object.keys(commands).join(', ')}\n`;
 
-const [commandName] = process.argv.slice(2);
+const [commandName, ...commandArgs] = process.argv.slice(2);
 if (!isCommandName(commandName)) {
   process.stderr.write(usage);
   process.exit(2);
@@ -86,7 +106,7 @@ if (!result.ok) {
 }
 
 try {
-  const message = await commands[commandName](result.config);
+  const message = await commands[commandName](result.config, commandArgs);
   process.stdout.write(`${message}\n`);
 } catch (error: unknown) {
   process.stderr.write(`${commandName} failed: ${describeErrorChain(error)}\n`);

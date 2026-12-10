@@ -512,10 +512,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Ctx:** DEPLOYMENT.md, SECURITY.md §9. **Deps:** P0-10c
 
 ### P0-11 Backups
-#### [ ] P0-11a Backup script, systemd units, `backup:record`
+#### [x] P0-11a Backup script, systemd units, `backup:record`
 - **Files:** `ops/backup.sh`, `ops/systemd/projectu-backup.{service,timer}`, `apps/backend/src/modules/system/backup-record.ts`, `apps/backend/src/cli.ts`, tests
 - **Do:** `pg_dump -Fc | age -r` → `rclone copy` → 7-day local retention → `backup:record` → Healthchecks ping (success or `/fail`); weekly encrypted `.env` + `caddy_data` archive.
 - **Done:** `shellcheck` clean; integration test of `backup:record`.
+- **Notes (done 2026-12-10):** `backup:record --started-at <ISO> --outcome success --size-bytes <n> [--message]` / `--outcome failure --message <text>` stores one finished run (`finished_at` = now; no "running" rows); options parsed with `node:util` `parseArgs` + zod, message trimmed and cut to 1000 characters. CLI commands now receive their arguments. Archive names carry the time (`db-YYYYMMDD-HHMM.dump.age`, `secrets-…tar.age`) so a manual run does not overwrite the nightly one. The weekly archive is due when no local one is younger than 6.5 days (self-healing after a failed week). `rclone.conf` lives in `/opt/projectu` next to `.env`. Script behaviour and install steps: DEPLOYMENT.md §7. Also touched: `docs/DEPLOYMENT.md` §7, `.env.example`, `CLAUDE.md` (CLI commands). Checked with `shellcheck` 0.12.0 (also `deploy.sh`), `systemd-analyze verify` + `calendar` in `ubuntu:24.04` (systemd 255: 02:30 CEST/CET across the October change), and end to end on Docker Desktop against the production `compose.yaml` with a backend image of this branch, from an `ubuntu:24.04` runner (apt `age` 1.1.1, `rclone` 1.60.1 with a `local` remote): dump decrypts and `pg_restore --list` reads it; the secrets archive holds `.env` + `caddy_data.tar`; local retention, the weekly rule, an unknown remote, an invalid `AGE_RECIPIENT`, a held lock and Healthchecks `OK (not found)` behave as described and land in `backup_run`.
 - **Ctx:** DEPLOYMENT.md §7, SECURITY.md §8. **Deps:** P0-10b, P0-09b
 
 #### [ ] P0-11b B2, age, rclone on the server (owner)

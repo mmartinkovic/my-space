@@ -1,0 +1,20 @@
+# Runs ops/backup.sh once (DEPLOYMENT.md §7); started by projectu-backup.timer.
+# Install: copy both units to /etc/systemd/system, `systemctl daemon-reload`,
+# `systemctl enable --now projectu-backup.timer`. Manual run: `systemctl start projectu-backup`.
+# Log: `journalctl -u projectu-backup`.
+[Unit]
+Description=projectu backup to Backblaze B2
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Root: the script talks to the Docker daemon and reads the chmod 600 .env and rclone.conf.
+ExecStart=/opt/projectu/ops/backup.sh
+TimeoutStartSec=1h
+# Background priority, so the dump does not slow the app down.
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
