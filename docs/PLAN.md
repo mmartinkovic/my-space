@@ -49,11 +49,11 @@ Test instructions always name the exact branch: before the PR is merged they sta
 |---|---|---|
 | Node 26, pnpm 11, Docker Desktop (WSL2), `gh` login on the dev PC | P0-01a | done 2026-11-26 |
 | Public GitHub repo `my-space`, commits with GitHub noreply e-mail | P0-02 | noreply set 2026-11-26; repo published after the docs commit |
-| Healthchecks.io account + checks `heartbeat`, `backup` | P0-09b, P0-11b | `heartbeat` created 2026-12-03; `backup` open |
+| Healthchecks.io account + checks `heartbeat`, `backup` | P0-09b, P0-11b | `heartbeat` created 2026-12-03; `backup` created 2026-12-10 |
 | Server: Docker Engine + Compose plugin installed (DEPLOYMENT.md §3) | P0-10d | done 2026-12-09 |
-| Server: `age` + `rclone` installed (DEPLOYMENT.md §3) | P0-11b | done 2026-12-09 |
-| Backblaze B2 bucket + bucket-scoped key without delete permission | P0-11b | account exists |
-| `age` key pair generated on the PC (private key in password manager) | P0-11b | — |
+| Server: `age` + `rclone` installed (DEPLOYMENT.md §3) | P0-11b | done 2026-12-09; `rclone` replaced by v1.76.0 from rclone.org 2026-12-10 |
+| Backblaze B2 bucket + bucket-scoped key without delete permission | P0-11b | done 2026-12-10 |
+| `age` key pair generated on the PC (private key in password manager) | P0-11b | done 2026-12-10 (X25519, `-pq=false`) |
 | Telegram bot via @BotFather | P1-03a | — |
 | football-data.org API token (free registration) | P3-01b | — |
 
@@ -519,10 +519,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Notes (done 2026-12-10):** `backup:record --started-at <ISO> --outcome success --size-bytes <n> [--message]` / `--outcome failure --message <text>` stores one finished run (`finished_at` = now; no "running" rows); options parsed with `node:util` `parseArgs` + zod, message trimmed and cut to 1000 characters. CLI commands now receive their arguments. Archive names carry the time (`db-YYYYMMDD-HHMM.dump.age`, `secrets-…tar.age`) so a manual run does not overwrite the nightly one. The weekly archive is due when no local one is younger than 6.5 days (self-healing after a failed week). `rclone.conf` lives in `/opt/projectu` next to `.env`. Script behaviour and install steps: DEPLOYMENT.md §7. Also touched: `docs/DEPLOYMENT.md` §7, `.env.example`, `CLAUDE.md` (CLI commands). Checked with `shellcheck` 0.12.0 (also `deploy.sh`), `systemd-analyze verify` + `calendar` in `ubuntu:24.04` (systemd 255: 02:30 CEST/CET across the October change), and end to end on Docker Desktop against the production `compose.yaml` with a backend image of this branch, from an `ubuntu:24.04` runner (apt `age` 1.1.1, `rclone` 1.60.1 with a `local` remote): dump decrypts and `pg_restore --list` reads it; the secrets archive holds `.env` + `caddy_data.tar`; local retention, the weekly rule, an unknown remote, an invalid `AGE_RECIPIENT`, a held lock and Healthchecks `OK (not found)` behave as described and land in `backup_run`.
 - **Ctx:** DEPLOYMENT.md §7, SECURITY.md §8. **Deps:** P0-10b, P0-09b
 
-#### [ ] P0-11b B2, age, rclone on the server (owner)
+#### [x] P0-11b B2, age, rclone on the server (owner)
 - **Files:** `docs/DEPLOYMENT.md` (record facts)
 - **Do:** bucket + 30-day lifecycle + key without delete permission; `age` key pair generated offline, public key on the server; `rclone.conf` (`chmod 600`); timer enabled; Healthchecks `backup` check.
-- **Done:** first nightly run succeeded and pinged Healthchecks; object visible in B2.
+- **Done:** first timer-triggered run succeeded and pinged Healthchecks; object visible in B2.
+- **Notes (done 2026-12-10):** instead of waiting for 02:30, the timer got a temporary second `OnCalendar=` (drop-in, removed afterwards), so the real timer → service path ran the same evening. Lifecycle hide 30 d + delete 7 d (owner decision); server key from the B2 CLI without `deleteFiles`; `rclone` from rclone.org (the apt 1.60.1 cannot authorise with a bucket-scoped key); `age` key with `-pq=false` (`age-keygen` 1.4 defaults to post-quantum keys that `age` 1.1.1 cannot use). Facts: DEPLOYMENT.md §2, §3, §7, §10; DATA-SOURCES.md §8; "Deployment records".
 - **Ctx:** DEPLOYMENT.md §7, DATA-SOURCES.md §8–9. **Deps:** P0-11a, P0-10d
 
 #### [ ] P0-11c Restore drill
@@ -1112,3 +1113,11 @@ Production VPS checked before P0-10d; facts recorded in DEPLOYMENT.md §2. Summa
 - iPhone, mobile data: `http://` redirected to the HTTPS login. `/setup` completed with a Face ID passkey; recovery codes stored in the password manager. `SETUP_TOKEN` removed and the backend recreated; `POST /api/auth/setup/options` → 404.
 - PWA added to the Home Screen; Face ID login works from the installed app; the status bar is readable with the `default` style (P0-08 assumption confirmed). Airplane mode: the app shows the offline page.
 - Healthchecks.io receives the heartbeat.
+
+### 2026-12-10 Backups set up (P0-11b)
+- B2: private bucket; custom lifecycle rule for all files: hide 30 days after upload, delete 7 days after hiding. Server key `projectu-server` created with the B2 CLI (throwaway `python:3.13-slim` container), scoped to the bucket with `listBuckets,listFiles,readFiles,writeFiles`; `b2 key list --long` confirmed it (the web UI showed it only later).
+- `rclone` 1.60.1 (apt) could not authorise with that key (`not currently supported on API version number 1`); replaced by v1.76.0 from rclone.org after verifying the signed `SHA256SUMS`. With `rclone.conf` (`chmod 600`): test upload and listing worked, `deletefile --b2-hard-delete` failed with `401 unauthorized` as intended.
+- `age` key pair generated on the PC with `age` 1.4.0; the first (default post-quantum `age1pq1…`) key was rejected by the server's `age` 1.1.1 and replaced by an X25519 key (`-pq=false`) before anything was encrypted. Round trip checked on the PC; identity in the password manager plus a printed copy.
+- Healthchecks check `backup` (period 1 day, grace 2 h); `AGE_RECIPIENT`, `RCLONE_DESTINATION`, `HEALTHCHECKS_BACKUP_URL` in `.env`; `ops/backup.sh` and the systemd units installed.
+- The first manual runs failed and were recorded as failures in `backup_run`: the old backend image without `backup:record` (fixed with `./ops/deploy.sh`), the empty `AGE_RECIPIENT` and the post-quantum key. Manual run at 19:38 succeeded: `db-20261210-1937.dump.age` (78 708 B) and `secrets-20261210-1937.tar.age` (30 920 B) in B2, run recorded as success; the Healthchecks `backup` check turned green. `projectu-backup.timer` enabled (next run Fri 2026-12-11 02:30 CET).
+- Timer test: a drop-in added a second `OnCalendar=` a few minutes ahead; the timer started the service at 19:57:01 (`list-timers` LAST), the run succeeded (`db-20261210-1957.dump.age`, 79 180 B; no new secrets archive, the weekly rule held), was recorded and pinged Healthchecks. Drop-in removed; next run 02:30.

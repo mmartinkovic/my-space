@@ -177,6 +177,12 @@ Unverified: APNs web-push payload size limit, TTL/Urgency header handling. Keep 
 
 **Chosen (D6): Backblaze B2** — owner already has an account. First **10 GB free**, free egress up to 3× stored, class A/B/C API calls free, lifecycle rules supported ([pricing](https://www.backblaze.com/cloud-storage/pricing), [lifecycle](https://www.backblaze.com/docs/cloud-storage-lifecycle-rules)). Accessed via `rclone` (B2 backend, tier 1). Encryption with `age` (`apt install age` on Ubuntu 22.04+).
 
+Verified 2026-12-10 (P0-11b) against <https://www.backblaze.com/docs/cloud-storage-lifecycle-rules>, <https://www.backblaze.com/docs/cloud-storage-application-key-capabilities>, <https://www.backblaze.com/docs/cloud-storage-native-api-versions>, the B2 CLI `key create` reference and <https://rclone.org/b2/>; the answers marked † also on the production server:
+- Lifecycle rules work on the upload time per file name. A file is hidden only when a newer version with the same name is uploaded or when `daysFromUploadingToHiding` elapses; `daysFromHidingToDeleting` (≥ 1) then deletes it. With unique archive names only the custom rule (hide after N days) expires anything.
+- Capabilities: `writeFiles` covers uploads and also `b2_hide_file` and `b2_cancel_large_file`; deleting a file version needs `deleteFiles`. The web UI offers only the access types Read and Write / Read Only / Write Only; exact capability lists are set with `b2 key create [--bucket BUCKET] keyName cap1,cap2` (needs a key with `writeKeys`, e.g. the master key).
+- Native API: current version v4; Backblaze has no plans to drop older versions. A bucket-scoped key from the current B2 CLI does not work with an old client: rclone 1.60.1 fails with `This request is not currently supported on API version number 1 (400 bad_request)` †, rclone 1.76.0 works † (rclone 1.73.0 changelog: support for bucket-restricted application keys).
+- rclone: `account` = application key ID (not the master account ID), `key` = application key. Without `deleteFiles`, `rclone deletefile --b2-hard-delete` fails with `401 unauthorized` †.
+
 ## 9. Healthchecks.io (ops monitoring)
 
 **Chosen (D6).** Free hosted dead-man's switch: a check expects a ping every *period*; after *period + grace* without a ping it e-mails the owner. Two checks: `heartbeat` (period 5 min, grace 10 min — pinged by `system.heartbeat`) and `backup` (period 1 day, grace 2 h — pinged by `ops/backup.sh`). Ping URLs are secrets-light but kept in `.env` (`HEALTHCHECKS_HEARTBEAT_URL`, `HEALTHCHECKS_BACKUP_URL`).
