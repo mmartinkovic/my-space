@@ -1,0 +1,71 @@
+name: Release
+
+# Builds and pushes the production images after CI passed on a push to main (DEPLOYMENT.md §6).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Queued, not cancelled: a half-pushed release would leave the tags of one image behind the other.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: images
+    # `branches` matches the head branch name only, which a fork's pull request can also call main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GIT_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Checkout the commit that passed CI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: printf '%s' "${REGISTRY_TOKEN}" | docker login ghcr.io --username "${REGISTRY_USER}" --password-stdin
+
+      # Image names must be lowercase; the prefix matches IMAGE_PREFIX in the server's .env.
+      - name: Build and push web and backend images (linux/amd64)
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/projectu"
+          sha_tag="sha-${GIT_SHA:0:7}"
+          for app in web backend; do
+            image="${prefix}-${app}"
+            docker build \
+              --platform linux/amd64 \
+              --file "apps/${app}/Dockerfile" \
+              --build-arg "GIT_SHA=${GIT_SHA}" \
+              --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              --tag "${image}:${sha_tag}" \
+              --tag "${image}:main" \
+              .
+          done
+          # Push only after both builds succeeded, so `main` never mixes images of two commits.
+          for app in web backend; do
+            docker push "${prefix}-${app}:${sha_tag}"
+            docker push "${prefix}-${app}:main"
+          done
+          echo "Pushed ${prefix}-{web,backend}:{${sha_tag},main}" >>"${GITHUB_STEP_SUMMARY}"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

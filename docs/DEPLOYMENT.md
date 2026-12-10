@@ -32,7 +32,7 @@ Host security (SSH, firewall, OS updates) is managed by the owner outside this r
 2. `apt install age rclone` (or rclone from rclone.org if the apt version is old).
 3. Inbound TCP 80 and 443 reachable from the internet (Let's Encrypt HTTP-01/TLS-ALPN-01, Telegram webhook, the PWA) and nothing else listening on them. If a host or provider firewall is enabled, it must allow both. Docker-published ports bypass `ufw`; only Caddy publishes ports, intentionally.
 4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
-5. Log in to GHCR with a read-only token (`docker login ghcr.io`) only if the images are private (they are public, P0-10c).
+5. After the first release run (§6), make both packages public once: GitHub → profile → Packages → `projectu-web` / `projectu-backend` → Package settings → Change visibility → Public. GHCR creates new packages as private, and `GITHUB_TOKEN` cannot change visibility. Public images need no `docker login` on the server.
 
 ## 4. Compose services (`compose.yaml`)
 | Service | Image | Memory limit | Notes |
@@ -78,6 +78,10 @@ Certificates: Let's Encrypt via HTTP-01 (port 80) / TLS-ALPN-01 (port 443), auto
 GitHub Actions (`.github/workflows/`):
 1. `ci.yml` on every push/PR: install (pnpm, cached) → `typecheck` → `lint` → `test` (unit) → `test:integration` (Testcontainers PostgreSQL) → `build`.
 2. `release.yml` on push to `main` (after CI green): build `web` and `backend` images (multi-stage, `linux/amd64` only — the server is x86_64, D14), tag `sha-<short>` + `main`, push to GHCR.
+   - Trigger: `workflow_run` of CI, only for a successful `push` run on `main` of this repository (a fork's pull request can have a head branch named `main` too); it checks out the exact commit CI tested.
+   - Images: `ghcr.io/<github-owner, lowercase>/projectu-web|backend`, tags `sha-<first 7 hex of the commit>` and `main`; the label `org.opencontainers.image.source` links the packages to the repository, `org.opencontainers.image.revision` carries the full SHA.
+   - Both images are built before anything is pushed, so a failed build never leaves `main` pointing at images of two commits. Runs are queued (`concurrency: release`), not cancelled.
+   - Plain `docker build` / `docker push` with `GITHUB_TOKEN` (`packages: write` for this job only); no third-party actions and no build cache (a release takes a few minutes, which is fine for a manual deploy).
 
 Deploy (manual, on the server, from the owner's SSH session — possible from anywhere, D13):
 ```

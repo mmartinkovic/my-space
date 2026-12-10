@@ -496,10 +496,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Notes (done 2026-12-10):** images are `${IMAGE_PREFIX}-web|backend:${IMAGE_TAG}` (new `.env` variables; the GitHub owner stays out of the repository); `deploy.sh` writes the deployed tag into `.env` after a successful migration, so manual `docker compose` commands keep it. The health wait is `docker compose up --wait --wait-timeout 90` for all services, not only the backend. Fixed network `172.30.0.0/24` → `TRUST_PROXY_CIDRS` set in compose.yaml; the backend gets an explicit variable list. HTTP/3 off (only TCP published). Also touched: `.env.example`, `.editorconfig` (tabs for `Caddyfile`). Tested on Docker Desktop with a local registry: deploy in 14 s; HTTPS via Caddy's internal CA, security headers present, `Server` removed, HTTP→HTTPS 308, 413 above 1 MB, spoofed `X-Forwarded-For` ignored; failure paths (invalid tag, missing tag, wrong DB password, unhealthy backend) exit non-zero and leave `IMAGE_TAG` unchanged where nothing was deployed. Idle memory: caddy 16 MB, web 60 MB, backend 80 MB, postgres 76 MB. `shellcheck` 0.12.0 (run via `koalaman/shellcheck` container; not in CI). DEPLOYMENT.md §8 corrected: Docker does not restart merely unhealthy containers.
 - **Ctx:** DEPLOYMENT.md §1, §4–6. **Deps:** P0-10a
 
-#### [ ] P0-10c Release workflow
+#### [~] P0-10c Release workflow
 - **Files:** `.github/workflows/release.yml`
 - **Do:** on `main` after CI: build `linux/amd64` images (D14), tag `sha-<short>` + `main`, push to GHCR (public).
 - **Done:** images visible in GHCR after merge.
+- **Notes (2026-12-10):** `workflow_run` after CI (successful `push` run on `main` of this repository only), checks out the commit CI tested; plain `docker build` / `docker push` with `GITHUB_TOKEN`, no new actions; both images are built before anything is pushed. GHCR creates the packages as private and only the UI can change visibility → the owner makes both public once after the first run (DEPLOYMENT.md §3 step 5; P0-10d at the latest). Checked locally with actionlint 1.7.12 (includes shellcheck) and a dry run of the build script with a stubbed `docker`.
 - **Ctx:** DEPLOYMENT.md §6. **Deps:** P0-10b, P0-02
 
 #### [ ] P0-10d First production deploy (owner)
