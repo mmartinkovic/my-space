@@ -64,6 +64,7 @@ All services (YAML anchor `x-service-defaults`): `restart: unless-stopped`, `sec
     Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
     Cross-Origin-Opener-Policy "same-origin"
     -Server
+    -Via                               # added by reverse_proxy (P0-10d)
   }
   request_body { max_size 1MB }
   handle /api/* { reverse_proxy backend:4000 }

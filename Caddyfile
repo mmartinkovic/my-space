@@ -18,6 +18,8 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		-Server
+		# Added by reverse_proxy; a deletion is applied when the response is written, so it is removed too.
+		-Via
 	}
 
 	request_body {
