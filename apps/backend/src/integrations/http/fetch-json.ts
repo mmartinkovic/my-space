@@ -33,6 +33,13 @@ export type FetchJsonRequest<Schema extends z.ZodType> = {
   /** The source's own limiter, shared by all its calls. */
   readonly limiter: Limiter;
   readonly headers?: Readonly<Record<string, string>>;
+  /** Sent as a JSON POST body; without it the request is a GET. */
+  readonly body?: Readonly<Record<string, unknown>>;
+  /**
+   * Reads the wait in seconds from the JSON body of a `429`, for providers that put it there
+   * (Telegram: `parameters.retry_after`). A readable `Retry-After` header wins.
+   */
+  readonly readRetryAfterSeconds?: (json: unknown) => number | undefined;
   /** Covers the request including its body, not the wait for the limiter. */
   readonly timeoutMs?: number;
   /** Aborts the call, e.g. when the worker stops. */
@@ -40,8 +47,9 @@ export type FetchJsonRequest<Schema extends z.ZodType> = {
 };
 
 /**
- * GETs JSON from an external source and parses it with the schema. Every failure of the source is
- * returned as an `IntegrationError`; the promise rejects only when the caller's `signal` aborts.
+ * GETs JSON from an external source (POSTs when there is a `body`) and parses it with the schema.
+ * Every failure of the source is returned as an `IntegrationError`; the promise rejects only when
+ * the caller's `signal` aborts.
  */
 export type FetchJson = <Schema extends z.ZodType>(
   request: FetchJsonRequest<Schema>,
@@ -66,15 +74,35 @@ export const describeIntegrationError = (error: IntegrationError): string => {
 };
 
 /** `Retry-After` is either a number of seconds or an HTTP date (RFC 9110 §10.2.3). */
-const parseRetryAfter = (header: string | null, now: Date): number => {
+const parseRetryAfterHeader = (header: string | null, now: Date): number | undefined => {
   if (header === null) {
-    return defaultPauseMs;
+    return undefined;
   }
   if (/^\d+$/.test(header)) {
     return Number(header) * 1_000;
   }
   const retryAt = Date.parse(header);
-  return Number.isNaN(retryAt) ? defaultPauseMs : Math.max(0, retryAt - now.getTime());
+  return Number.isNaN(retryAt) ? undefined : Math.max(0, retryAt - now.getTime());
+};
+
+const parseRetryAfterBody = (
+  body: string,
+  read: ((json: unknown) => number | undefined) | undefined,
+): number | undefined => {
+  if (read === undefined) {
+    return undefined;
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    // Not silent: the default pause applies, and the caller logs the 429 as a failure.
+    return undefined;
+  }
+  const seconds = read(json);
+  return seconds !== undefined && Number.isFinite(seconds) && seconds >= 0
+    ? seconds * 1_000
+    : undefined;
 };
 
 const describeIssues = (error: z.ZodError): string =>
@@ -119,6 +147,8 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
     schema,
     limiter,
     headers,
+    body: requestBody,
+    readRetryAfterSeconds,
     timeoutMs = defaultTimeoutMs,
     signal,
   }: FetchJsonRequest<Schema>): Promise<IntegrationResult<z.output<Schema>>> => {
@@ -127,7 +157,15 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
     let body: string;
     try {
       response = await fetch(url, {
-        headers: { accept: 'application/json', ...headers, 'user-agent': userAgent },
+        ...(requestBody === undefined
+          ? { method: 'GET' }
+          : { method: 'POST', body: JSON.stringify(requestBody) }),
+        headers: {
+          accept: 'application/json',
+          ...(requestBody !== undefined && { 'content-type': 'application/json' }),
+          ...headers,
+          'user-agent': userAgent,
+        },
         // A redirect could carry an API key to another host, so it is an unexpected status instead.
         redirect: 'manual',
         signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
@@ -141,7 +179,10 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
       };
     }
     if (response.status === 429) {
-      const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), clock());
+      const retryAfterMs =
+        parseRetryAfterHeader(response.headers.get('retry-after'), clock()) ??
+        parseRetryAfterBody(body, readRetryAfterSeconds) ??
+        defaultPauseMs;
       limiter.pauseFor(retryAfterMs);
       return { ok: false, error: { kind: 'rate-limited', retryAfterMs } };
     }
