@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isVapidKeyPair, isVapidPrivateKey, isVapidPublicKey } from './modules/push/vapid.ts';
 import { backendRoles, backendRolesSchema, cidrListSchema } from './roles.ts';
 
 const nodeEnvs = ['development', 'test', 'production'] as const;
@@ -29,6 +30,25 @@ const heartbeatUrlRule = 'must be an https URL, e.g. https://hc-ping.com/<uuid>'
 const gitShaRule = 'must be a lower-case hex git commit hash (7-40 characters) or "unknown"';
 /** What the Dockerfile sets when the image was built without `--build-arg GIT_SHA=…`. */
 const unknownGitSha = 'unknown';
+
+const vapidPublicKeyRule =
+  'must be an uncompressed P-256 public key (65 bytes, unpadded base64url) from `vapid:generate`';
+const vapidPrivateKeyRule =
+  'must be a P-256 private key (32 bytes, unpadded base64url) from `vapid:generate`';
+const vapidSubjectRule = 'must be mailto:<address> or an https URL, e.g. mailto:admin@example.com';
+const vapidPairRule =
+  'must be the private key of VAPID_PUBLIC_KEY (generate both with `vapid:generate`)';
+const vapidPartialRule = 'is required when any VAPID_* variable is set (set all three or none)';
+const vapidVariables = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
+const vapidVariableSet = new Set<PropertyKey>(vapidVariables);
+
+/** RFC 8292 §2.1: the `sub` claim is a `mailto:` or `https:` contact URI. */
+const isVapidSubject = (value: string): boolean => {
+  if (value.startsWith('mailto:')) {
+    return z.email().safeParse(value.slice('mailto:'.length)).success;
+  }
+  return URL.canParse(value) && new URL(value).protocol === 'https:';
+};
 
 /** WebAuthn: the RP ID must equal the origin's host or be a parent domain of it. */
 const isRpIdOfOrigin = ({ rpId, origin }: { readonly rpId: string; readonly origin: string }) => {
@@ -126,7 +146,55 @@ const envSchema = z
         .transform((value) => (value === unknownGitSha ? undefined : value))
         .optional(),
     ),
+    VAPID_PUBLIC_KEY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: vapidPublicKeyRule })
+        .refine(isVapidPublicKey, { error: vapidPublicKeyRule })
+        .optional(),
+    ),
+    VAPID_PRIVATE_KEY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: vapidPrivateKeyRule })
+        .refine(isVapidPrivateKey, { error: vapidPrivateKeyRule })
+        .optional(),
+    ),
+    VAPID_SUBJECT: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: vapidSubjectRule })
+        .refine(isVapidSubject, { error: vapidSubjectRule })
+        .optional(),
+    ),
   })
+  .superRefine(
+    (env, context) => {
+      const missing = vapidVariables.filter((variable) => env[variable] === undefined);
+      if (missing.length > 0 && missing.length < vapidVariables.length) {
+        for (const variable of missing) {
+          context.addIssue({ code: 'custom', path: [variable], message: vapidPartialRule });
+        }
+        return;
+      }
+      const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
+      if (
+        publicKey !== undefined &&
+        privateKey !== undefined &&
+        !isVapidKeyPair({ publicKey, privateKey })
+      ) {
+        context.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: vapidPairRule });
+      }
+    },
+    {
+      // Cross-field rule over the VAPID variables only, once each of them parsed on its own.
+      when: (payload) =>
+        !payload.issues.some((issue) => {
+          const variable = issue.path?.[0];
+          return variable !== undefined && vapidVariableSet.has(variable);
+        }),
+    },
+  )
   .refine((env) => isRpIdOfOrigin({ rpId: env.WEBAUTHN_RP_ID, origin: env.APP_ORIGIN }), {
     path: ['WEBAUTHN_RP_ID'],
     error: rpIdOriginRule,
@@ -150,6 +218,17 @@ const envSchema = z
     healthchecksHeartbeatUrl: env.HEALTHCHECKS_HEARTBEAT_URL,
     /** Commit the image was built from (set by the Dockerfile); `undefined` = unknown. */
     gitSha: env.GIT_SHA,
+    /** `undefined` = Web Push disabled. The private key signs push requests: never log it. */
+    vapid:
+      env.VAPID_PUBLIC_KEY !== undefined &&
+      env.VAPID_PRIVATE_KEY !== undefined &&
+      env.VAPID_SUBJECT !== undefined
+        ? {
+            publicKey: env.VAPID_PUBLIC_KEY,
+            privateKey: env.VAPID_PRIVATE_KEY,
+            subject: env.VAPID_SUBJECT,
+          }
+        : undefined,
   }));
 
 /**
