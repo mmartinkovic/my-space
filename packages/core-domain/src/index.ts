@@ -1,3 +1,9 @@
+export { decideDispatch, isQuietHoursExempt } from './notifications/dispatch-decision.ts';
+export type {
+  DispatchCandidate,
+  DispatchDecision,
+  DispatchDecisionQuery,
+} from './notifications/dispatch-decision.ts';
 export { isInQuietHours, nextQuietHoursEnd } from './quiet-hours/quiet-hours.ts';
 export type { QuietHours, QuietHoursQuery } from './quiet-hours/quiet-hours.ts';
 export { planDeadlineReminders } from './reminders/reminders.ts';

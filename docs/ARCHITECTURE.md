@@ -130,7 +130,8 @@ dispatch tick (every minute):
   for each:
     1. expired? (expires_at <= now) → status=expired
     2. quiet hours? (core-domain isInQuietHours, type not exempt)
-         → defer: scheduled_for = quiet end; if > expires_at → expired
+         → defer: scheduled_for = quiet end; if >= expires_at → expired
+       (steps 1–2 = core-domain decideDispatch → send | defer until | expire)
     3. mark sending; COMMIT
     4. load fresh context (event, spoiler state, locale)
     5. render per channel (core-domain renderers + core-i18n), spoiler filter applied HERE

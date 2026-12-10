@@ -32,6 +32,8 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 ## Assumptions
 - A quiet hours window includes its start and excludes its end: with 22:00–07:00, 22:00 is quiet and 07:00 is not.
 - Equal start and end mean an empty window (quiet hours off), not a 24-hour one.
+- A deferral that would land exactly on `expires_at` expires right away: the notification would already be stale when the dispatcher picks it up again.
+- Quiet-hours exemption is a fixed rule in `core-domain` (`isQuietHoursExempt`), not a setting: `morning_brief` and `system` notifications with reason `security_event` are sent at once; every other type, including any added later, is deferred.
 - DST follows [ADR 0011](../decisions/0011-time-handling.md): a skipped boundary moves forward by the gap, a repeated one counts at its first occurrence only. A window lying entirely in the skipped hour does not occur that night.
 
 ## Edge cases
