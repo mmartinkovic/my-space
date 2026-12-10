@@ -31,7 +31,7 @@ Single-user app, publicly reachable from the internet, hosted on a VPS. Assets w
 | D2 | Upstream quota exhaustion | Bug loops calling football-data | Per-source token bucket below provider limit; jobs are singleton; cache-first reads |
 | E1 | Privilege escalation via recovery session | Recovery-scoped session reading data | `scope='recovery'` allows only passkey registration endpoints; 15-min expiry; upgraded to full session only after a new passkey is registered |
 | E2 | Server compromise via dependencies | Malicious package | Minimal dependency list (ARCHITECTURE.md §11), lockfile committed, `pnpm audit` in CI, Renovate/Dependabot weekly, containers run as non-root with read-only root FS where possible |
-| E3 | SSRF | User-provided URL fetched by server | The server never fetches user-provided URLs (inbox links are stored only); outbound hosts are fixed per integration |
+| E3 | SSRF | User-provided URL fetched by server | The server never fetches user-provided URLs (inbox links are stored only); outbound hosts are fixed per integration. Only exception: Web Push endpoints, restricted to the push-service hosts in §4 "Push endpoints" |
 
 ## 3. Authentication design
 See [ADR 0005](decisions/0005-auth-passkeys.md). Flows:
@@ -162,6 +162,12 @@ Single user → authorization = "has a valid full session". Enforced by a Fastif
 A test enumerates all registered routes and fails if a non-allowlisted route answers without a session.
 
 Implementation (P0-06a): the allowlist is `publicRoutes` in `apps/backend/src/plugins/auth.ts` — exact Fastify route patterns, kept in sync with this table (the iCal pattern is added with its route in P3-07). `HEAD` is public exactly when `GET` is. A URL that matches no route also needs a session (401 instead of 404), so anonymous clients cannot map the API. A valid `recovery` session gets 403 `recovery-session` everywhere except the passkey registration routes `POST /api/auth/recovery/passkey/{options,verify}` (`recoverySessionRoutes` in the same file), which in turn accept only a recovery session (full → 403 `recovery-session-required`). The hook runs in `onRequest`, before any body is parsed. Route handlers read the accepted session with `sessionOf(request)`.
+
+Push endpoints (P1-01a3): a Web Push subscription is the one URL the client supplies that the server later POSTs to, so it is the only exception to E3, and a narrow one. `pushSubscribeRequestSchema` (`core-schemas`) accepts an endpoint only when it is `https://`, a lowercase DNS host without port or user info, a path of printable ASCII, at most 2048 characters, and the host is a push service listed in DATA-SOURCES.md §7: exactly `fcm.googleapis.com` or `updates.push.services.mozilla.com`, or a subdomain of `push.apple.com` or `notify.windows.com`. Endpoints that are not already in that form are refused, not normalised, so the host checked is the host connected to. Adding a push service means verifying its host in official docs, adding it to DATA-SOURCES.md §7 and to `pushServiceHosts`. The full endpoint is a capability URL: the API returns only its host (`endpointHost`).
+
+### Assumptions (P1-01a3, 2026-12-10)
+- Besides Apple (the iPhone), the push services of Chrome, Firefox and Edge are allowed, so the desktop browsers can subscribe too; each host is verified in its vendor's docs (DATA-SOURCES.md §7). The legacy pre-VAPID FCM host `android.googleapis.com` is not allowed.
+- Keys are accepted with or without `=` padding (web.dev shows padded examples) and stored unpadded; standard-base64 characters (`+`, `/`) are refused.
 
 ### Assumptions (P0-06a, 2026-11-30)
 - Sliding expiry writes at most once per hour: a full session seen more than an hour ago gets `last_seen_at = now`, `expires_at = now + 30 days` and a fresh cookie `Max-Age`. `last_seen_at` is therefore accurate to an hour.
