@@ -2,6 +2,7 @@ import { type Config, formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase, type DatabaseHandle } from './db/client.ts';
 import { runMigrations } from './db/migrate.ts';
 import { resetAuth } from './modules/auth/reset.ts';
+import { generateVapidKeys } from './modules/push/vapid.ts';
 import {
   backupRecordUsage,
   parseBackupRecordArgs,
@@ -70,10 +71,31 @@ const commands = {
   },
 } as const;
 
+/** Commands that read no configuration, so they work before `.env` is complete. */
+const standaloneCommands = {
+  /** Web Push keys (ADR 0006); they are printed here and nowhere else. */
+  'vapid:generate': async (): Promise<string> => {
+    const { publicKey, privateKey } = await generateVapidKeys();
+    return [
+      'New VAPID key pair. Put these three lines into .env, replace the VAPID_SUBJECT value with',
+      'mailto:<your e-mail> or an https URL, then restart the backend. Keep the private key secret.',
+      'Run this once: new keys invalidate every existing push subscription.',
+      '',
+      `VAPID_PUBLIC_KEY=${publicKey}`,
+      `VAPID_PRIVATE_KEY=${privateKey}`,
+      'VAPID_SUBJECT=mailto:<your e-mail>',
+    ].join('\n');
+  },
+} as const;
+
 type CommandName = keyof typeof commands;
+type StandaloneCommandName = keyof typeof standaloneCommands;
 
 const isCommandName = (value: string | undefined): value is CommandName =>
   value !== undefined && Object.hasOwn(commands, value);
+
+const isStandaloneCommandName = (value: string | undefined): value is StandaloneCommandName =>
+  value !== undefined && Object.hasOwn(standaloneCommands, value);
 
 /** `outer message → cause → root cause`, so wrapped driver errors (e.g. ECONNREFUSED) stay visible. */
 const describeErrorChain = (error: unknown): string => {
@@ -91,22 +113,32 @@ const describeErrorChain = (error: unknown): string => {
   return messages.join(' → caused by: ');
 };
 
-const usage = `Usage: node src/cli.ts <command>\nCommands: ${Object.keys(commands).join(', ')}\n`;
+const commandNames = [...Object.keys(commands), ...Object.keys(standaloneCommands)];
+const usage = `Usage: node src/cli.ts <command>\nCommands: ${commandNames.join(', ')}\n`;
+
+const runCommand = async (
+  name: CommandName | StandaloneCommandName,
+  args: readonly string[],
+): Promise<string> => {
+  if (isStandaloneCommandName(name)) {
+    return standaloneCommands[name]();
+  }
+  const result = loadConfig(process.env);
+  if (!result.ok) {
+    process.stderr.write(formatConfigIssues(result.issues));
+    process.exit(1);
+  }
+  return commands[name](result.config, args);
+};
 
 const [commandName, ...commandArgs] = process.argv.slice(2);
-if (!isCommandName(commandName)) {
+if (!isCommandName(commandName) && !isStandaloneCommandName(commandName)) {
   process.stderr.write(usage);
   process.exit(2);
 }
 
-const result = loadConfig(process.env);
-if (!result.ok) {
-  process.stderr.write(formatConfigIssues(result.issues));
-  process.exit(1);
-}
-
 try {
-  const message = await commands[commandName](result.config, commandArgs);
+  const message = await runCommand(commandName, commandArgs);
   process.stdout.write(`${message}\n`);
 } catch (error: unknown) {
   process.stderr.write(`${commandName} failed: ${describeErrorChain(error)}\n`);

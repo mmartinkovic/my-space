@@ -97,7 +97,7 @@ Rollback: `./ops/deploy.sh sha-<previous>` (only safe if the migration was backw
 
 Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; the two CLI commands arrive with P1-04b and P1-01a2 and are run then):
 - `docker compose run --rm backend node src/cli.ts telegram:set-webhook` (registers `https://<APP_DOMAIN>/api/telegram/webhook` with `secret_token`, `allowed_updates`, `setMyCommands`).
-- `docker compose run --rm backend node src/cli.ts vapid:generate` (prints keys to put into `.env`; run once).
+- `docker compose run --rm backend node src/cli.ts vapid:generate` (prints the `VAPID_*` lines to put into `.env`; set `VAPID_SUBJECT` to `mailto:<address>` or an https URL; run once, new keys invalidate every push subscription), then `docker compose up -d backend`.
 - Open `https://<APP_DOMAIN>/setup`, register the first passkey with `SETUP_TOKEN`, store recovery codes, remove `SETUP_TOKEN` from `.env`, `docker compose up -d backend`.
 
 ## 7. Backups

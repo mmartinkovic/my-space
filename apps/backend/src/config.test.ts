@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { formatConfigIssues, loadConfig } from './config.ts';
 
@@ -21,6 +22,26 @@ const heartbeatUrl = 'https://hc-ping.com/00000000-0000-4000-8000-000000000000';
 const gitShaRule = 'must be a lower-case hex git commit hash (7-40 characters) or "unknown"';
 const gitSha = '8b5d7283c0ffee8b5d7283c0ffee8b5d7283c0ff';
 
+/** A fixed, valid P-256 pair: the public point is derived from the scalar 0x0101…01. */
+const vapidEcdh = createECDH('prime256v1');
+vapidEcdh.setPrivateKey(Buffer.alloc(32, 1));
+const vapidPublicKey = vapidEcdh.getPublicKey().toString('base64url');
+const vapidPrivateKey = vapidEcdh.getPrivateKey().toString('base64url');
+const vapidSubject = 'mailto:admin@example.com';
+const vapidEnv = {
+  VAPID_PUBLIC_KEY: vapidPublicKey,
+  VAPID_PRIVATE_KEY: vapidPrivateKey,
+  VAPID_SUBJECT: vapidSubject,
+};
+const vapidPublicKeyRule =
+  'must be an uncompressed P-256 public key (65 bytes, unpadded base64url) from `vapid:generate`';
+const vapidPrivateKeyRule =
+  'must be a P-256 private key (32 bytes, unpadded base64url) from `vapid:generate`';
+const vapidSubjectRule = 'must be mailto:<address> or an https URL, e.g. mailto:admin@example.com';
+const vapidPairRule =
+  'must be the private key of VAPID_PUBLIC_KEY (generate both with `vapid:generate`)';
+const vapidPartialRule = 'is required when any VAPID_* variable is set (set all three or none)';
+
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
     expect(loadConfig(validEnv)).toEqual({
@@ -39,6 +60,7 @@ describe('loadConfig', () => {
         setupToken: undefined,
         healthchecksHeartbeatUrl: undefined,
         gitSha: undefined,
+        vapid: undefined,
       },
     });
   });
@@ -59,6 +81,7 @@ describe('loadConfig', () => {
         SETUP_TOKEN: setupToken,
         HEALTHCHECKS_HEARTBEAT_URL: heartbeatUrl,
         GIT_SHA: gitSha,
+        ...vapidEnv,
       }),
     ).toEqual({
       ok: true,
@@ -76,6 +99,7 @@ describe('loadConfig', () => {
         setupToken,
         healthchecksHeartbeatUrl: heartbeatUrl,
         gitSha,
+        vapid: { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject },
       },
     });
   });
@@ -216,6 +240,65 @@ describe('loadConfig', () => {
     expect(result.ok ? result.config.gitSha : 'invalid').toBe(expected);
   });
 
+  it.each([
+    ['empty', { VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', VAPID_SUBJECT: '' }],
+    ['unset', {}],
+  ])('disables Web Push when every VAPID variable is %s', (_case, vapid) => {
+    const result = loadConfig({ ...validEnv, ...vapid });
+    expect(result.ok ? result.config.vapid : 'invalid').toBeUndefined();
+  });
+
+  it.each(['mailto:admin@example.com', 'https://app.example.com/contact'])(
+    'accepts the VAPID subject %s',
+    (subject) => {
+      const result = loadConfig({ ...validEnv, ...vapidEnv, VAPID_SUBJECT: subject });
+      expect(result.ok ? result.config.vapid?.subject : 'invalid').toBe(subject);
+    },
+  );
+
+  it.each([
+    [{ VAPID_SUBJECT: vapidSubject }, ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']],
+    [{ VAPID_PUBLIC_KEY: vapidPublicKey }, ['VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']],
+    [{ ...vapidEnv, VAPID_PRIVATE_KEY: '' }, ['VAPID_PRIVATE_KEY']],
+  ])('rejects the partial VAPID set %j', (vapid, missing) => {
+    expect(loadConfig({ ...validEnv, ...vapid })).toEqual({
+      ok: false,
+      issues: missing.map((variable) => ({ variable, message: vapidPartialRule })),
+    });
+  });
+
+  it.each([
+    [{ VAPID_PUBLIC_KEY: vapidPublicKey.slice(0, -1) }, 'VAPID_PUBLIC_KEY', vapidPublicKeyRule],
+    [{ VAPID_PUBLIC_KEY: `${vapidPublicKey}=` }, 'VAPID_PUBLIC_KEY', vapidPublicKeyRule],
+    [{ VAPID_PUBLIC_KEY: `A${vapidPublicKey.slice(1)}` }, 'VAPID_PUBLIC_KEY', vapidPublicKeyRule],
+    [{ VAPID_PRIVATE_KEY: `${vapidPrivateKey}A` }, 'VAPID_PRIVATE_KEY', vapidPrivateKeyRule],
+    [
+      { VAPID_PRIVATE_KEY: Buffer.alloc(32, 1).toString('base64') },
+      'VAPID_PRIVATE_KEY',
+      vapidPrivateKeyRule,
+    ],
+    [
+      { VAPID_PRIVATE_KEY: Buffer.alloc(32, 2).toString('base64url') },
+      'VAPID_PRIVATE_KEY',
+      vapidPairRule,
+    ],
+    [{ VAPID_SUBJECT: 'admin@example.com' }, 'VAPID_SUBJECT', vapidSubjectRule],
+    [{ VAPID_SUBJECT: 'mailto:<your e-mail>' }, 'VAPID_SUBJECT', vapidSubjectRule],
+    [{ VAPID_SUBJECT: 'http://app.example.com' }, 'VAPID_SUBJECT', vapidSubjectRule],
+  ])('rejects VAPID %j → %s %s', (vapid, variable, message) => {
+    expect(loadConfig({ ...validEnv, ...vapidEnv, ...vapid })).toEqual({
+      ok: false,
+      issues: [{ variable, message }],
+    });
+  });
+
+  it('reports a malformed VAPID key without the partial-set rule', () => {
+    expect(loadConfig({ ...validEnv, VAPID_PUBLIC_KEY: 'abc' })).toEqual({
+      ok: false,
+      issues: [{ variable: 'VAPID_PUBLIC_KEY', message: vapidPublicKeyRule }],
+    });
+  });
+
   it('never echoes received values in issues', () => {
     const secretLike = 'p4ssw0rd-should-not-appear';
     const result = loadConfig({
@@ -223,8 +306,16 @@ describe('loadConfig', () => {
       NODE_ENV: secretLike,
       BACKEND_PORT: secretLike,
       DATABASE_URL: `mysql://u:${secretLike}@db/x`,
+      VAPID_PRIVATE_KEY: secretLike,
+      VAPID_SUBJECT: `mailto:${secretLike}`,
     });
     expect(JSON.stringify(result)).not.toContain(secretLike);
+  });
+
+  it('never echoes a mismatched VAPID private key', () => {
+    const otherPrivateKey = Buffer.alloc(32, 2).toString('base64url');
+    const result = loadConfig({ ...validEnv, ...vapidEnv, VAPID_PRIVATE_KEY: otherPrivateKey });
+    expect(JSON.stringify(result)).not.toContain(otherPrivateKey);
   });
 });
 

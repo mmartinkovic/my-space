@@ -571,10 +571,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Notes (done 2026-12-10):** migration `0005_push_subscription` (new table only). Extra checks beyond DATA-MODEL.md, now recorded there: `endpoint LIKE 'https://%'`; `p256dh` / `auth` are stored as unpadded base64url of exactly 65 / 16 bytes (87 / 22 characters of `[A-Za-z0-9_-]`), so P1-01a3 must normalise what the browser sends to that form. `user_agent` is nullable (no header). No `updated_at`, like `webauthn_credential`, which is renamed too. Also touched: DEPLOYMENT.md "Post-first-deploy one-offs" points to P1-01a2 for `vapid:generate`.
 - **Ctx:** DATA-MODEL.md `push_subscription`. **Deps:** P0-04b
 
-#### [ ] P1-01a2 VAPID keys: `vapid:generate` + config
+#### [x] P1-01a2 VAPID keys: `vapid:generate` + config
 - **Files:** `apps/backend/src/modules/push/vapid.ts` + test, `apps/backend/src/cli.ts`, `apps/backend/src/config.ts` + `config.test.ts`, `.env.example`
 - **Do:** key pair via WebCrypto (ECDSA P-256; public key = uncompressed point, base64url, 65 bytes; private key = scalar `d`, base64url, 32 bytes — the format `web-push` expects), no new dependency. `vapid:generate` prints the three `.env` lines. Config: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` all set or all empty; key formats checked; subject `mailto:` or `https:` URL; issues never echo values.
 - **Done:** unit tests: generated keys have the expected lengths and form a valid pair (sign/verify); config accepts all/none and rejects a partial set and malformed keys.
+- **Notes (done 2026-12-10):** `config.vapid` is `{ publicKey, privateKey, subject }` or `undefined` (Web Push disabled). Beyond the formats (canonical unpadded base64url, `0x04` prefix), config also checks that the private key belongs to the public key (`node:crypto` ECDH, scalar in [1, n-1]), so a copy-paste mix-up fails at startup instead of at the first push. `vapid:generate` reads no configuration (it works before `.env` is complete or while a partial VAPID set would fail validation); it prints `VAPID_SUBJECT=mailto:<your e-mail>`, which config rejects until it is replaced. Also touched: `compose.yaml` passes the three variables to the backend, DEPLOYMENT.md one-off wording, CLAUDE.md command list.
 - **Ctx:** ADR 0006, SECURITY.md §7. **Deps:** —
 
 #### [ ] P1-01a3 Push API contract & repository

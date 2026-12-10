@@ -35,7 +35,7 @@ packages/core-api-client typed fetch client over core-schemas
 | Lint / format | `pnpm lint` / `pnpm format` (check only: `pnpm format:check`) |
 | Unit tests | `pnpm test` (single package: `pnpm --filter @projectu/<pkg> test`) |
 | Integration tests | `pnpm test:integration` (needs Docker Desktop running) — files `*.int.test.ts`, DB via `createTestDatabase()` from `apps/backend/test/db.ts` |
-| Backend CLI | `node src/cli.ts <command>` in `apps/backend` (in production: `docker compose run --rm backend node src/cli.ts <command>`); commands so far: `db:migrate`, `auth:reset`, `backup:record` |
+| Backend CLI | `node src/cli.ts <command>` in `apps/backend` (in production: `docker compose run --rm backend node src/cli.ts <command>`); commands so far: `db:migrate`, `auth:reset`, `backup:record`, `vapid:generate` |
 | Regenerate PWA icons | `pnpm --filter @projectu/web icons` (after changing `apps/web/public/icons/icon.svg`; commit the PNGs) |
 | DB generate migration | `pnpm --filter @projectu/backend db:generate` |
 | DB migrate | `pnpm --filter @projectu/backend db:migrate` |
