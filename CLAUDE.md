@@ -36,7 +36,7 @@ packages/core-api-client typed fetch client over core-schemas
 | Unit tests | `pnpm test` (single package: `pnpm --filter @projectu/<pkg> test`) |
 | Integration tests | `pnpm test:integration` (needs Docker Desktop running) — files `*.int.test.ts`, DB via `createTestDatabase()` from `apps/backend/test/db.ts` |
 | Backend CLI | `node src/cli.ts <command>` in `apps/backend` (in production: `docker compose run --rm backend node src/cli.ts <command>`); commands so far: `db:migrate`, `auth:reset`, `backup:record`, `vapid:generate` |
-| Autopilot | `claude --permission-mode auto` from the repo root, then `/autopilot`: one PR per eligible PLAN.md subtask until 5-hour usage ≥ 80 % or 7-day ≥ 75 % (`.claude/skills/autopilot/`) |
+| Autopilot | `claude --permission-mode auto` from the repo root, then `/autopilot`: one PR per eligible PLAN.md subtask (open autopilot PRs that conflict with main are rebased first) until 5-hour usage ≥ 80 % or 7-day ≥ 75 % (`.claude/skills/autopilot/`) |
 | Regenerate PWA icons | `pnpm --filter @projectu/web icons` (after changing `apps/web/public/icons/icon.svg`; commit the PNGs) |
 | DB generate migration | `pnpm --filter @projectu/backend db:generate` |
 | DB migrate | `pnpm --filter @projectu/backend db:migrate` |
