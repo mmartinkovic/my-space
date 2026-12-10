@@ -124,6 +124,8 @@ event/deadline/settings change ──► compute desired notifications (core-dom
                                        · new → pending
                                        · time changed & still pending → update scheduled_for
                                        · no longer desired (cancelled/postponed/deleted) → cancelled
+                                       · cancelled & desired again → pending (attempts reset)
+                                       · already expired → not desired; sending/sent/failed/expired untouched
           └────────────────────────────────────────────────┘
 dispatch tick (every minute):
   BEGIN; SELECT … WHERE status='pending' AND scheduled_for<=now() FOR UPDATE SKIP LOCKED LIMIT 20;
