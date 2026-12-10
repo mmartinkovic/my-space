@@ -31,7 +31,7 @@ Host security (SSH, firewall, OS updates) is managed by the owner outside this r
 1. Docker Engine + Compose plugin from Docker's official apt repository (not the Ubuntu `docker.io` package, not snap).
 2. `apt install age rclone` (or rclone from rclone.org if the apt version is old).
 3. Inbound TCP 80 and 443 reachable from the internet (Let's Encrypt HTTP-01/TLS-ALPN-01, Telegram webhook, the PWA) and nothing else listening on them. If a host or provider firewall is enabled, it must allow both. Docker-published ports bypass `ufw`; only Caddy publishes ports, intentionally.
-4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
+4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). The first three come from `main` of the public repository (`curl -fsSLO https://raw.githubusercontent.com/<github-owner>/my-space/main/<file>`; `chmod +x ops/deploy.sh`) and are fetched again when they change. Generate `POSTGRES_PASSWORD` with `openssl rand -hex 32`: it is embedded in `DATABASE_URL`, where `/`, `+` or `=` from base64 would have to be percent-encoded, and Compose would interpolate a `$`. In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
 5. After the first release run (§6), make both packages public once: GitHub → profile → Packages → `projectu-web` / `projectu-backend` → Package settings → Change visibility → Public. GHCR creates new packages as private, and `GITHUB_TOKEN` cannot change visibility. Public images need no `docker login` on the server. A package that existed before the workflow first pushed to it (e.g. pushed by hand) rejects the workflow's push with `denied` until `my-space` gets the Write role under its Package settings → Manage Actions access.
 
 ## 4. Compose services (`compose.yaml`)
@@ -64,6 +64,7 @@ All services (YAML anchor `x-service-defaults`): `restart: unless-stopped`, `sec
     Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
     Cross-Origin-Opener-Policy "same-origin"
     -Server
+    -Via                               # added by reverse_proxy (P0-10d)
   }
   request_body { max_size 1MB }
   handle /api/* { reverse_proxy backend:4000 }
@@ -94,7 +95,7 @@ cd /opt/projectu && ./ops/deploy.sh [tag]   # default: main
 4. `docker compose up -d --remove-orphans --wait --wait-timeout 90` → every service running/healthy, print status; on failure print `docker compose ps` and the last 100 log lines per service and exit non-zero.
 Rollback: `./ops/deploy.sh sha-<previous>` (only safe if the migration was backward compatible — migrations follow expand/contract: never drop/rename a column in the same release that stops using it).
 
-Post-first-deploy one-offs:
+Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; the two CLI commands arrive with P1-04b and P1-01a and are run then):
 - `docker compose run --rm backend node src/cli.ts telegram:set-webhook` (registers `https://<APP_DOMAIN>/api/telegram/webhook` with `secret_token`, `allowed_updates`, `setMyCommands`).
 - `docker compose run --rm backend node src/cli.ts vapid:generate` (prints keys to put into `.env`; run once).
 - Open `https://<APP_DOMAIN>/setup`, register the first passkey with `SETUP_TOKEN`, store recovery codes, remove `SETUP_TOKEN` from `.env`, `docker compose up -d backend`.

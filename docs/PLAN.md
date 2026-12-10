@@ -504,10 +504,11 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Notes (done 2026-12-10):** the first run on `main` pushed the web image but GHCR denied the backend push: `projectu-backend` already existed in the namespace without being linked to the repository. After the owner gave `my-space` the Write role under the package's *Manage Actions access*, the re-run pushed both images (`sha-94dda0f` + `main`). Both packages are public; their manifests load without login.
 - **Ctx:** DEPLOYMENT.md §6. **Deps:** P0-10b, P0-02
 
-#### [ ] P0-10d First production deploy (owner)
+#### [x] P0-10d First production deploy (owner)
 - **Files:** `docs/PLAN.md` (Deployment records), `docs/DEPLOYMENT.md` (corrections)
 - **Do:** owner follows DEPLOYMENT.md §3 and the §6 first-deploy one-offs; checks from mobile data that 80/443 answer from the internet; records results.
 - **Done:** HTTPS certificate issued; headers checked with `curl -I`; `/setup` completed on iPhone; `SETUP_TOKEN` removed; PWA installs on iPhone and shows the offline page in airplane mode; results recorded.
+- **Notes (done 2026-12-10):** results under "Deployment records". Corrections: `POSTGRES_PASSWORD` is generated with `openssl rand -hex 32` (base64 characters break `DATABASE_URL`; also `.env.example`); DEPLOYMENT.md §3 says how the stack files reach the server; the `telegram:set-webhook` / `vapid:generate` one-offs wait for P1-04b / P1-01a. Also touched: `Caddyfile` drops the `Via: 1.1 Caddy` response header that `reverse_proxy` adds (owner request; checked in a throwaway `caddy:2` container, `caddy fmt` and `caddy validate` clean).
 - **Ctx:** DEPLOYMENT.md, SECURITY.md §9. **Deps:** P0-10c
 
 ### P0-11 Backups
@@ -1045,7 +1046,7 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 ## Risks & mitigations
 | # | Risk | Impact | Mitigation |
 |---|---|---|---|
-| R1 | Inbound 80/443 blocked by a host or provider firewall (public IPv4 + DNS checked 2026-12-09) | App unreachable, no webhook/TLS | Check from mobile data in P0-10d |
+| R1 | Inbound 80/443 blocked by a host or provider firewall (public IPv4 + DNS checked 2026-12-09) | App unreachable, no webhook/TLS | Closed 2026-12-10: Let's Encrypt validated from the internet and the iPhone on mobile data reached 80 and 443 (P0-10d) |
 | R2 | Memory pressure (7.8 GB server) | OOM kills | Images built in CI; memory limits; Postgres tuning; single backend process |
 | R3 | Server or provider outage | Missed notifications | Expiry semantics; Healthchecks.io alert (D6) |
 | R4 | iOS evicts push subscription (ITP) / push unreliable | Missed push | Declarative Web Push; critical types also via Telegram; System page shows subscription health |
@@ -1057,7 +1058,7 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 | R10 | Lockout (lost passkeys + codes) | No access | Second passkey, recovery codes in password manager, CLI reset via server access |
 | R11 | Spoiler leak through a new surface | Ruined match | Single domain rule; integration test covering every surface; checklist item |
 | R12 | Scope creep for a solo developer | Never finishing | MVP cut; phases independently shippable; small subtasks (D12) |
-| R13 | Another service listening on 80/443 | Caddy cannot bind 80/443 | Ports free on 2026-12-09 (no web server installed); P0-10d re-checks with `ss -tlnp` |
+| R13 | Another service listening on 80/443 | Caddy cannot bind 80/443 | Closed 2026-12-10: ports were free before the deploy; afterwards only `docker-proxy` listens on 80/443 (P0-10d) |
 
 ## Decisions confirmed by the owner
 | # | Date | Decision |
@@ -1100,3 +1101,13 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 
 ### 2026-12-09 Server inventory (owner, read-only script)
 Production VPS checked before P0-10d; facts recorded in DEPLOYMENT.md §2. Summary: x86_64, 7.8 GB RAM, 94 GB free disk, Ubuntu 24.04.5; public IPv4 on `eth0` and the `APP_DOMAIN` A record matches it; 80/443 free; all external services reachable over HTTPS. The same day the owner installed Docker Engine (official apt repository; `hello-world` ran, service enabled and active), Compose v5.8.1, `age` 1.1.1 and `rclone` 1.60.1 (Ubuntu apt), and created `/opt/projectu`.
+
+### 2026-12-10 First production deploy (P0-10d)
+- Stack files fetched from `main` into `/opt/projectu`; `.env` written with generated hex secrets (`chmod 600`, `docker compose config` clean); `./ops/deploy.sh` deployed tag `main`.
+- `docker compose ps`: backend, web and postgres `healthy`, caddy `Up` (no healthcheck). Only `docker-proxy` listens on 80/443 (IPv4 and IPv6).
+- Let's Encrypt certificate (issuer `YE1`) obtained about 5 s after Caddy created its ACME account; valid until 2027-03-10.
+- `curl -I`: HTTP → 308 to HTTPS; `/login` returns 200 with HSTS, `nosniff`, Referrer-Policy, Permissions-Policy, COOP, nonce CSP and `no-store`; no `Server` header. `Via: 1.1 Caddy` was still present → removed in the `Caddyfile` in the same task. `/api/health/ready` → `{"status":"ready"}`.
+- Internet scanners probed the domain seconds after issuance (Certificate Transparency); setup was completed right after the deploy.
+- iPhone, mobile data: `http://` redirected to the HTTPS login. `/setup` completed with a Face ID passkey; recovery codes stored in the password manager. `SETUP_TOKEN` removed and the backend recreated; `POST /api/auth/setup/options` → 404.
+- PWA added to the Home Screen; Face ID login works from the installed app; the status bar is readable with the `default` style (P0-08 assumption confirmed). Airplane mode: the app shows the offline page.
+- Healthchecks.io receives the heartbeat.
