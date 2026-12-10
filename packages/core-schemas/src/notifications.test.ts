@@ -1,0 +1,67 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import {
+  notificationParamsSchema,
+  notificationTypes,
+  reminderMinutesBeforeSchema,
+  type NotificationParams,
+  type NotificationType,
+} from './notifications.ts';
+
+describe('notificationParamsSchema', () => {
+  it('has exactly one variant per notification type', () => {
+    expectTypeOf<NotificationParams['type']>().toEqualTypeOf<NotificationType>();
+    const variantTypes = notificationParamsSchema.options.map((option) => option.shape.type.value);
+    expect(variantTypes).toEqual([...notificationTypes]);
+  });
+
+  it.each<NotificationParams>([
+    { type: 'morning_brief', params: { localDate: '2026-12-10' } },
+    { type: 'deadline_reminder', params: { offsetDays: 1 } },
+    { type: 'deadline_reminder', params: { offsetDays: 30 } },
+    { type: 'football_kickoff', params: { minutesBefore: 60 } },
+    { type: 'football_result', params: {} },
+    { type: 'f1_session_start', params: { minutesBefore: 5 } },
+    { type: 'f1_session_start', params: { minutesBefore: 1440 } },
+    { type: 'f1_result', params: {} },
+    { type: 'budget_limit', params: { thresholdPercent: 80, month: '2026-12' } },
+    { type: 'budget_limit', params: { thresholdPercent: 100, month: '2027-01' } },
+    { type: 'system', params: { reason: 'source_failing', source: 'football_data' } },
+    { type: 'system', params: { reason: 'backup_failed' } },
+    { type: 'system', params: { reason: 'security_event', authEvent: 'login_failed' } },
+  ])('accepts $type with params $params', (value) => {
+    expect(notificationParamsSchema.parse(value)).toEqual(value);
+  });
+
+  it.each<[string, unknown]>([
+    ['an unknown type', { type: 'weather_alert', params: {} }],
+    ['missing params', { type: 'football_result' }],
+    ['params of another type', { type: 'football_kickoff', params: { offsetDays: 1 } }],
+    ['an extra params key', { type: 'f1_result', params: { score: '2:1' } }],
+    ['a non-ISO local date', { type: 'morning_brief', params: { localDate: '10.12.2026' } }],
+    ['a deadline offset of 0 days', { type: 'deadline_reminder', params: { offsetDays: 0 } }],
+    ['a fractional lead time', { type: 'football_kickoff', params: { minutesBefore: 59.5 } }],
+    ['a lead time over a day', { type: 'f1_session_start', params: { minutesBefore: 1441 } }],
+    [
+      'a budget threshold other than 80 or 100',
+      { type: 'budget_limit', params: { thresholdPercent: 90, month: '2026-12' } },
+    ],
+    ['month 13', { type: 'budget_limit', params: { thresholdPercent: 80, month: '2026-13' } }],
+    ['an unknown system reason', { type: 'system', params: { reason: 'disk_full' } }],
+    [
+      'a failing source that is not tracked',
+      { type: 'system', params: { reason: 'source_failing', source: 'github' } },
+    ],
+  ])('rejects %s', (_case, value) => {
+    expect(notificationParamsSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('reminderMinutesBeforeSchema', () => {
+  it.each([5, 30, 120, 1440])('accepts %d', (value) => {
+    expect(reminderMinutesBeforeSchema.safeParse(value).success).toBe(true);
+  });
+
+  it.each([4, 1441, 0, -60, 12.5])('rejects %d', (value) => {
+    expect(reminderMinutesBeforeSchema.safeParse(value).success).toBe(false);
+  });
+});

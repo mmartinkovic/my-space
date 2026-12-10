@@ -6,12 +6,24 @@ export {
   authEventKindEnum,
   backupRunKindEnum,
   challengeKindEnum,
+  channelEnum,
   clientKindEnum,
   dataSourceEnum,
+  deliveryStatusEnum,
+  f1SessionTypeEnum,
   localeEnum,
+  notificationStatusEnum,
+  notificationTypeEnum,
   sessionScopeEnum,
+  sportEnum,
 } from './enums.ts';
 export { appSettings } from './settings.ts';
 export { authEvent, recoveryCode, session, webauthnChallenge, webauthnCredential } from './auth.ts';
+export {
+  eventReminderRule,
+  notification,
+  notificationDelivery,
+  notificationPreference,
+} from './notifications.ts';
 export { pushSubscription } from './push.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
