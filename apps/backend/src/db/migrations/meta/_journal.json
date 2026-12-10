@@ -29,6 +29,13 @@
       "when": 1796296480181,
       "tag": "0003_system_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796930458423,
+      "tag": "0004_backup_run_kind",
+      "breakpoints": true
     }
   ]
 }

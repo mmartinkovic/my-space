@@ -27,3 +27,6 @@ export const authEventKindEnum = pgEnum('auth_event_kind', [
 ]);
 
 export const dataSourceEnum = pgEnum('data_source', dataSources);
+
+/** What a `backup_run` row reports: the nightly backup or a restore drill (`ops/restore-test.sh`). */
+export const backupRunKindEnum = pgEnum('backup_run_kind', ['backup', 'restore_drill']);

@@ -110,7 +110,7 @@ describe('GET /api/system/summary', () => {
     expect(databaseSizeBytes).toBeGreaterThan(0);
   });
 
-  it('reports the data sources, the newest backup run and the app version', async () => {
+  it('reports the data sources, the newest backup (not a newer restore drill) and the app version', async () => {
     const database = await freshDatabase();
     await database.db.insert(dataSourceStatus).values([
       {
@@ -134,6 +134,13 @@ describe('GET /api/system/summary', () => {
         finishedAt: new Date('2026-12-10T01:30:05Z'),
         succeeded: false,
         message: 'rclone copy failed',
+      },
+      {
+        kind: 'restore_drill',
+        startedAt: new Date('2026-12-10T20:00:00Z'),
+        finishedAt: new Date('2026-12-10T20:01:00Z'),
+        succeeded: true,
+        sizeBytes: 79_180,
       },
     ]);
 

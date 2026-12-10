@@ -54,7 +54,7 @@ const commands = {
       ].join('\n');
     }),
 
-  /** Called by ops/backup.sh at the end of every run (DEPLOYMENT.md §7). */
+  /** Called by ops/backup.sh and ops/restore-test.sh at the end of every run (DEPLOYMENT.md §7). */
   'backup:record': async (config: Config, args: readonly string[]): Promise<string> => {
     const parsed = parseBackupRecordArgs(args);
     if (!parsed.ok) {
@@ -65,7 +65,7 @@ const commands = {
       const id = await recordBackupRun({ db, report, now: new Date() });
       const outcome =
         report.outcome === 'success' ? `success, ${String(report.sizeBytes)} bytes` : 'failure';
-      return `Backup run recorded (${outcome}; id ${id}).`;
+      return `Backup run recorded (${report.kind}, ${outcome}; id ${id}).`;
     });
   },
 } as const;

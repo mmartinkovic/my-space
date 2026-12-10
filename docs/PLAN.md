@@ -526,11 +526,21 @@ Added on 2026-12-03: DATA-MODEL.md keeps `auth_event` for 1 year, but no subtask
 - **Notes (done 2026-12-10):** instead of waiting for 02:30, the timer got a temporary second `OnCalendar=` (drop-in, removed afterwards), so the real timer → service path ran the same evening. Lifecycle hide 30 d + delete 7 d (owner decision); server key from the B2 CLI without `deleteFiles`; `rclone` from rclone.org (the apt 1.60.1 cannot authorise with a bucket-scoped key); `age` key with `-pq=false` (`age-keygen` 1.4 defaults to post-quantum keys that `age` 1.1.1 cannot use). Facts: DEPLOYMENT.md §2, §3, §7, §10; DATA-SOURCES.md §8; "Deployment records".
 - **Ctx:** DEPLOYMENT.md §7, DATA-SOURCES.md §8–9. **Deps:** P0-11a, P0-10d
 
-#### [ ] P0-11c Restore drill
-- **Files:** `ops/restore-test.sh`
-- **Do:** restore the latest backup into a throwaway `postgres:18` container, run a row-count sanity query, record in `backup_run`.
-- **Done:** drill executed once successfully (log excerpt in the PR description).
-- **Ctx:** DEPLOYMENT.md §7 (Restore). **Deps:** P0-11b
+#### P0-11c Restore drill
+Split 2026-12-10 (owner decisions): a drill recorded as a plain `backup_run` row would show on the System page as the last backup and hide a failed nightly run, so runs get a `kind`; the drill runs on the server, and the owner types the `age` identity in at run time (kept in RAM only, never on the server's disk).
+
+#### [x] P0-11c1 `backup_run.kind`
+- **Files:** `apps/backend/src/db/schema/{enums,system}.ts`, migration, `apps/backend/src/modules/system/{backup-record,summary.service}.ts`, `apps/backend/src/cli.ts`, tests, `docs/DATA-MODEL.md`
+- **Do:** enum `backup_run_kind` (`backup`, `restore_drill`), column `kind NOT NULL DEFAULT 'backup'`; `backup:record --kind` (default `backup`, so the installed `ops/backup.sh` keeps working); the System summary's last backup reads only `kind = 'backup'`.
+- **Done:** unit test of the option; integration tests: a recorded drill keeps its kind, and the summary skips a newer drill.
+- **Notes (done 2026-12-10):** migration `0004_backup_run_kind` (`CREATE TYPE` + `ADD COLUMN … DEFAULT 'backup' NOT NULL`: a constant default, no table rewrite; the existing rows become backups). The CLI confirmation names the kind. Also touched: `apps/backend/src/db/schema/index.ts` (the barrel must export the enum, or drizzle-kit leaves out `CREATE TYPE`).
+- **Ctx:** DATA-MODEL.md (`backup_run`), DEPLOYMENT.md §7. **Deps:** P0-11b
+
+#### [ ] P0-11c2 Restore drill script (owner runs it)
+- **Files:** `ops/restore-test.sh`, `docs/DEPLOYMENT.md` §7
+- **Do:** download the latest `db-*.dump.age` with `rclone`, ask for the `age` identity without echo (temporary file in `/dev/shm`, removed on exit), decrypt, restore into a throwaway `postgres:18` container, run a row-count sanity query, record with `backup:record --kind restore_drill`.
+- **Done:** `shellcheck` clean; drill executed once successfully on the server (log excerpt in the PR description).
+- **Ctx:** DEPLOYMENT.md §7 (Restore). **Deps:** P0-11c1 (deployed)
 
 ### P0-12 System page (skeleton)
 #### [x] P0-12a System summary endpoint

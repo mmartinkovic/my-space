@@ -1,5 +1,5 @@
 import type { SystemSummaryResponse } from '@projectu/core-schemas';
-import { asc, desc, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../db/client.ts';
 import { backupRun, dataSourceStatus } from '../../db/schema/index.ts';
@@ -86,10 +86,12 @@ const readDataSources = async (db: Database): Promise<SystemSummaryResponse['dat
   }));
 };
 
+/** Only nightly backups: a newer restore drill must not hide a failed backup. */
 const readLastBackup = async (db: Database): Promise<SystemSummaryResponse['lastBackup']> => {
   const [row] = await db
     .select()
     .from(backupRun)
+    .where(eq(backupRun.kind, 'backup'))
     .orderBy(desc(backupRun.startedAt), desc(backupRun.id))
     .limit(1);
   if (row === undefined) {

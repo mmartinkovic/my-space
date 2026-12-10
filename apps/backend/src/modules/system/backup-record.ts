@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import type { Database } from '../../db/client.ts';
-import { backupRun } from '../../db/schema/index.ts';
+import { backupRun, backupRunKindEnum } from '../../db/schema/index.ts';
 
 /** Longer messages are cut: the System page shows a short summary, the journal has the details. */
 export const backupMessageMaxLength = 1000;
@@ -20,22 +20,27 @@ const message = z
 
 const startedAt = z.iso.datetime({ offset: true }).transform((text) => new Date(text));
 
+/** Optional, so the installed `ops/backup.sh`, which does not pass it, keeps recording backups. */
+const kind = z.enum(backupRunKindEnum.enumValues).default('backup');
+
 const backupRecordArgsSchema = z.discriminatedUnion('outcome', [
   z.object({
     outcome: z.literal('success'),
+    kind,
     startedAt,
     sizeBytes: decimalSize,
     message: message.optional(),
   }),
   z.object({
     outcome: z.literal('failure'),
+    kind,
     startedAt,
     sizeBytes: z.undefined({ error: 'a failed run produced no archive' }).optional(),
     message,
   }),
 ]);
 
-/** One finished run of `ops/backup.sh`, as passed to `backup:record`. */
+/** One finished run of `ops/backup.sh` or `ops/restore-test.sh`, as passed to `backup:record`. */
 export type BackupRunReport = z.infer<typeof backupRecordArgsSchema>;
 
 export type BackupRecordArgsResult =
@@ -43,8 +48,8 @@ export type BackupRecordArgsResult =
   | { readonly ok: false; readonly error: string };
 
 export const backupRecordUsage =
-  'backup:record --started-at <ISO 8601> --outcome success --size-bytes <n> [--message <text>]\n' +
-  '              --started-at <ISO 8601> --outcome failure --message <text>';
+  'backup:record [--kind backup|restore_drill] --started-at <ISO 8601> --outcome success --size-bytes <n> [--message <text>]\n' +
+  '              [--kind backup|restore_drill] --started-at <ISO 8601> --outcome failure --message <text>';
 
 const formatIssues = (error: z.ZodError): string =>
   error.issues
@@ -65,6 +70,7 @@ export const parseBackupRecordArgs = (args: readonly string[]): BackupRecordArgs
       strict: true,
       allowPositionals: false,
       options: {
+        kind: { type: 'string' },
         'started-at': { type: 'string' },
         outcome: { type: 'string' },
         'size-bytes': { type: 'string' },
@@ -78,6 +84,7 @@ export const parseBackupRecordArgs = (args: readonly string[]): BackupRecordArgs
 
   const parsed = backupRecordArgsSchema.safeParse({
     outcome: values.outcome,
+    kind: values.kind,
     startedAt: values['started-at'],
     sizeBytes: values['size-bytes'],
     message: values.message,
@@ -87,7 +94,7 @@ export const parseBackupRecordArgs = (args: readonly string[]): BackupRecordArgs
     : { ok: false, error: formatIssues(parsed.error) };
 };
 
-/** Stores a finished backup run (finished `now`); returns the new row's id. */
+/** Stores a finished backup or restore drill run (finished `now`); returns the new row's id. */
 export const recordBackupRun = async ({
   db,
   report,
@@ -105,6 +112,7 @@ export const recordBackupRun = async ({
   const [row] = await db
     .insert(backupRun)
     .values({
+      kind: report.kind,
       startedAt: report.startedAt,
       finishedAt: now,
       succeeded: report.outcome === 'success',

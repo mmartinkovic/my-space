@@ -11,7 +11,7 @@ import {
   text,
 } from 'drizzle-orm/pg-core';
 import { instant, primaryId } from './columns.ts';
-import { dataSourceEnum } from './enums.ts';
+import { backupRunKindEnum, dataSourceEnum } from './enums.ts';
 
 /** Last raw response per provider request, so a failing source can serve its last good data. */
 export const apiCache = pgTable(
@@ -49,11 +49,13 @@ export const dataSourceStatus = pgTable(
   (table) => [check('data_source_status_failures_check', sql`${table.consecutiveFailures} >= 0`)],
 );
 
-/** Runs of the server's backup script, recorded through the backend CLI. */
+/** Runs of the server's backup and restore drill scripts, recorded through the backend CLI. */
 export const backupRun = pgTable(
   'backup_run',
   {
     id: primaryId(),
+    /** Existing rows and callers that omit it are nightly backups. */
+    kind: backupRunKindEnum().notNull().default('backup'),
     startedAt: instant().notNull(),
     /** NULL = still running. */
     finishedAt: instant(),

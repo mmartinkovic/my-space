@@ -23,12 +23,13 @@ describe('recordBackupRun', () => {
   it('stores a successful run as finished now, with its size', async () => {
     const id = await recordBackupRun({
       db,
-      report: { outcome: 'success', startedAt, sizeBytes: 5_000_000_000 },
+      report: { outcome: 'success', kind: 'backup', startedAt, sizeBytes: 5_000_000_000 },
       now,
     });
 
     expect(await findRun(id)).toEqual({
       id,
+      kind: 'backup',
       startedAt,
       finishedAt: now,
       succeeded: true,
@@ -40,12 +41,18 @@ describe('recordBackupRun', () => {
   it('stores a failed run with its message and no size', async () => {
     const id = await recordBackupRun({
       db,
-      report: { outcome: 'failure', startedAt, message: 'rclone copy failed (exit 1)' },
+      report: {
+        outcome: 'failure',
+        kind: 'backup',
+        startedAt,
+        message: 'rclone copy failed (exit 1)',
+      },
       now,
     });
 
     expect(await findRun(id)).toEqual({
       id,
+      kind: 'backup',
       startedAt,
       finishedAt: now,
       succeeded: false,
@@ -54,13 +61,34 @@ describe('recordBackupRun', () => {
     });
   });
 
+  it('stores a restore drill with its kind', async () => {
+    const id = await recordBackupRun({
+      db,
+      report: {
+        outcome: 'success',
+        kind: 'restore_drill',
+        startedAt,
+        sizeBytes: 78_708,
+        message: 'db-20260301-0230.dump.age',
+      },
+      now,
+    });
+
+    expect(await findRun(id)).toMatchObject({ kind: 'restore_drill', succeeded: true });
+  });
+
   it('refuses a run that started after now and stores nothing', async () => {
     const before = await db.$count(backupRun);
 
     await expect(
       recordBackupRun({
         db,
-        report: { outcome: 'failure', startedAt: new Date(now.getTime() + 1000), message: 'x' },
+        report: {
+          outcome: 'failure',
+          kind: 'backup',
+          startedAt: new Date(now.getTime() + 1000),
+          message: 'x',
+        },
         now,
       }),
     ).rejects.toThrow('cannot start');
