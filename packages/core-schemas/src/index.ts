@@ -67,6 +67,25 @@ export type { ErrorResponse, ValidationIssue } from './errors.ts';
 export { livenessResponseSchema, readinessResponseSchema } from './health.ts';
 export type { LivenessResponse, ReadinessResponse } from './health.ts';
 export {
+  pushEndpointHost,
+  pushServiceHosts,
+  pushSubscribeRequestSchema,
+  pushSubscriptionIdSchema,
+  pushSubscriptionInfoSchema,
+  pushSubscriptionLabelSchema,
+  pushSubscriptionListResponseSchema,
+  pushSubscriptionRenameRequestSchema,
+  vapidPublicKeyResponseSchema,
+} from './push.ts';
+export type {
+  PushSubscribeRequest,
+  PushSubscriptionId,
+  PushSubscriptionInfo,
+  PushSubscriptionListResponse,
+  PushSubscriptionRenameRequest,
+  VapidPublicKeyResponse,
+} from './push.ts';
+export {
   backupRunSchema,
   dataSourceHealthSchema,
   dataSourceSchema,

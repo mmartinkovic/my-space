@@ -169,6 +169,17 @@ Unverified: exact HTML-subset escaping rules (read "Formatting options" section 
 | HTTPS required (secure context for Service Worker/Push API) | general W3C requirement; Apple doc page not machine-readable — verify manually in P1-01c |
 | VAPID (RFC 8292) + payload encryption (RFC 8291) | handled by `web-push` library; Next.js PWA guide also uses `web-push` ([guide](https://nextjs.org/docs/app/guides/progressive-web-apps)) |
 
+**Allowed push-service hosts** (SSRF guard, SECURITY.md §4 "Push endpoints"; `pushServiceHosts` in `core-schemas`), verified 2026-12-10. A subscription endpoint whose host matches none of these is refused:
+
+| Host rule | Browser | Source |
+|---|---|---|
+| subdomain of `push.apple.com` (e.g. `web.push.apple.com`) | Safari, iOS/iPadOS Home Screen apps | WebKit 13878: "allow URLs from `*.push.apple.com` if you are in control of your server push endpoints" |
+| `fcm.googleapis.com` | Chrome | [Chrome: Web Push interoperability wins](https://developer.chrome.com/blog/web-push-interop-wins) (origin of FCM endpoints) |
+| `updates.push.services.mozilla.com` | Firefox | [Mozilla autopush docs](https://mozilla-services.github.io/autopush-rs/) ("the production environment used by Firefox") |
+| subdomain of `notify.windows.com` (e.g. `wns2-par02p.notify.windows.com`) | Edge (WNS) | [Microsoft WNS overview](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/push-notifications/wns-overview): always check the domain `notify.windows.com`; the subdomain changes |
+
+`PushSubscription.toJSON()` reports `keys.p256dh` (65-byte uncompressed P-256 point) and `keys.auth` (16 bytes) in base64url, with or without `=` padding ([web.dev example](https://web.dev/articles/push-notifications-subscribing-a-user) is padded); the server stores them unpadded.
+
 Unverified: APNs web-push payload size limit, TTL/Urgency header handling. Keep payloads < 2 KB and set `TTL` per notification (`expires_at − now`).
 
 ---
