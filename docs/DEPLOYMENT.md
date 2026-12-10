@@ -31,25 +31,29 @@ Host security (SSH, firewall, OS updates) is managed by the owner outside this r
 1. Docker Engine + Compose plugin from Docker's official apt repository (not the Ubuntu `docker.io` package, not snap).
 2. `apt install age rclone` (or rclone from rclone.org if the apt version is old).
 3. Inbound TCP 80 and 443 reachable from the internet (Let's Encrypt HTTP-01/TLS-ALPN-01, Telegram webhook, the PWA) and nothing else listening on them. If a host or provider firewall is enabled, it must allow both. Docker-published ports bypass `ufw`; only Caddy publishes ports, intentionally.
-4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`).
+4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
 5. Log in to GHCR with a read-only token (`docker login ghcr.io`) only if the images are private (they are public, P0-10c).
 
-## 4. Compose services (finalised in P0-10b)
+## 4. Compose services (`compose.yaml`)
 | Service | Image | Memory limit | Notes |
 |---|---|---|---|
 | `caddy` | `caddy:2` | 64 MB | volumes `caddy_data`, `caddy_config`; `Caddyfile` mounted read-only |
-| `web` | `ghcr.io/<owner>/projectu-web:<tag>` | 320 MB | Next.js `output: 'standalone'`, `node server.js`, non-root |
-| `backend` | `ghcr.io/<owner>/projectu-backend:<tag>` | 320 MB | `BACKEND_ROLES=api,worker`; healthcheck `GET /api/health/ready` |
-| `postgres` | `postgres:18` | 384 MB | `shared_buffers=128MB`, `effective_cache_size=384MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=30`; volume `pgdata` |
+| `web` | `${IMAGE_PREFIX}-web:${IMAGE_TAG}` | 320 MB | Next.js `output: 'standalone'`, `node server.js`, non-root; healthcheck `GET /manifest.webmanifest` |
+| `backend` | `${IMAGE_PREFIX}-backend:${IMAGE_TAG}` | 320 MB | `BACKEND_ROLES=api,worker`; healthcheck `GET /api/health/ready`; starts after `postgres` is healthy |
+| `postgres` | `postgres:18` | 384 MB | `shared_buffers=128MB`, `effective_cache_size=384MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=30`; volume `pgdata`; healthcheck `pg_isready` |
+
+Compose project name `projectu` (containers `projectu-<service>-1`, volumes `projectu_<name>`). All services share the network `internal` with the fixed subnet `172.30.0.0/24`; the backend trusts `X-Forwarded-For` only from it (`TRUST_PROXY_CIDRS` is set in compose.yaml), and Caddy replaces any client-sent `X-Forwarded-For`. The backend receives an explicit list of variables from `.env` (`backend.environment`), not the whole file: a new backend variable must be added there too. Healthchecks use `node -e` with `fetch` (the slim images have no `curl`).
 
 Images are built from the repository root with `apps/web/Dockerfile` and `apps/backend/Dockerfile` (Node.js slim base pinned by digest, user `node`); the label `org.opencontainers.image.revision` holds the git SHA: `docker inspect -f '{{json .Config.Labels}}' <image>`.
 
-All services: `restart: unless-stopped`, `security_opt: [no-new-privileges:true]`, log driver `json-file` with `max-size: 10m, max-file: 5`. Expected steady-state total ≈ 0.8–1.1 GB of the server's 7.8 GB, so no swap file is set up; the limits are guard rails against a runaway process and can be raised if a service needs more.
+All services (YAML anchor `x-service-defaults`): `restart: unless-stopped`, `security_opt: [no-new-privileges:true]`, log driver `json-file` with `max-size: 10m, max-file: 5`. Expected steady-state total ≈ 0.8–1.1 GB of the server's 7.8 GB, so no swap file is set up; the limits are guard rails against a runaway process and can be raised if a service needs more.
 
-## 5. Caddyfile (shape)
+## 5. Caddyfile
+`Caddyfile` in the repository root (tabs, `caddy fmt` style); shape:
 ```
 {
   email {$ACME_EMAIL}
+  servers { protocols h1 h2 }          # HTTP/3 off: only TCP 80/443 are published
 }
 {$APP_DOMAIN} {
   encode zstd gzip
@@ -65,10 +69,10 @@ All services: `restart: unless-stopped`, `security_opt: [no-new-privileges:true]
   handle /api/* { reverse_proxy backend:4000 }
   handle /ical/* { reverse_proxy backend:4000 }
   handle { reverse_proxy web:3000 }
-  log { output stdout; format json }   # iCal tokens masked by a log filter (P3-07b)
+  log { output stdout  format json }   # iCal tokens masked by a log filter (P3-07b)
 }
 ```
-Certificates: Let's Encrypt via HTTP-01 (port 80) / TLS-ALPN-01 (port 443), automatic renewal.
+Certificates: Let's Encrypt via HTTP-01 (port 80) / TLS-ALPN-01 (port 443), automatic renewal. With `APP_DOMAIN=localhost` Caddy uses its internal CA instead (local test: `curl -k https://localhost/api/health/ready`). HTTP redirects to HTTPS (308).
 
 ## 6. CI/CD
 GitHub Actions (`.github/workflows/`):
@@ -80,10 +84,10 @@ Deploy (manual, on the server, from the owner's SSH session — possible from an
 cd /opt/projectu && ./ops/deploy.sh [tag]   # default: main
 ```
 `deploy.sh` steps:
-1. `docker compose pull web backend`
-2. `docker compose run --rm backend node src/cli.ts db:migrate` (forward-only migrations; abort on failure)
-3. `docker compose up -d --remove-orphans`
-4. Wait for `backend` healthcheck healthy (timeout 90 s) → print status; on failure print last 100 log lines and exit non-zero.
+1. `docker compose pull web backend` (with `IMAGE_TAG=<tag>`; an invalid or missing tag stops here)
+2. `docker compose run --rm backend node src/cli.ts db:migrate` (starts `postgres` if needed; forward-only migrations; abort on failure)
+3. Write `IMAGE_TAG=<tag>` into `.env`, so later manual commands such as `docker compose up -d backend` keep the deployed images
+4. `docker compose up -d --remove-orphans --wait --wait-timeout 90` → every service running/healthy, print status; on failure print `docker compose ps` and the last 100 log lines per service and exit non-zero.
 Rollback: `./ops/deploy.sh sha-<previous>` (only safe if the migration was backward compatible — migrations follow expand/contract: never drop/rename a column in the same release that stops using it).
 
 Post-first-deploy one-offs:
@@ -107,7 +111,7 @@ backend cli backup:record (success/size)  +  curl Healthchecks.io ping (success 
 ## 8. Monitoring
 | What | How |
 |---|---|
-| Liveness/readiness | Docker healthcheck on `/api/health/ready`; Compose restarts unhealthy containers |
+| Liveness/readiness | Docker healthcheck on `/api/health/ready` (`docker compose ps` shows `healthy`/`unhealthy`; `deploy.sh` waits for it). `restart: unless-stopped` restarts a container whose process exits; plain Docker does **not** restart a container that is only unhealthy |
 | Server/internet down | Healthchecks.io (free; chosen, D6) heartbeat from `system.heartbeat` every 5 min; e-mail after 15 min silence |
 | Backup failure | backup script pings Healthchecks.io `/fail`; System page shows last `backup_run` |
 | Data source failures | `data_source_status` + Telegram system notification after 3 consecutive failures |
@@ -124,6 +128,7 @@ backend cli backup:record (success/size)  +  curl Healthchecks.io ping (success 
 - The production server is the VPS of §2, not the originally planned home server. *(Owner decision D14, 2026-12-09.)*
 - CPU is x86_64 → images are built for `linux/amd64` only (D14, replaces D9).
 - The server runs 24/7. *(A9.)*
+- Correction (P0-10b): §8 earlier said Compose restarts unhealthy containers; it only restarts exited ones. An unhealthy backend is visible in `docker compose ps` and through the missing Healthchecks.io heartbeat.
 - Static public IPv4 and DNS A record checked on the server (§2).
 - The owner connects over SSH from anywhere (phone) and deploys from there; host access and hardening are managed outside this repository. *(D13, D15.)*
 - Off-site backups: Backblaze B2 (owner already has an account). Outage/backup monitoring: Healthchecks.io. *(Owner decision D6.)*

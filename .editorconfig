@@ -10,3 +10,7 @@ trim_trailing_whitespace = true
 
 [*.md]
 trim_trailing_whitespace = false
+
+# `caddy fmt` style; Caddy warns at startup about an unformatted Caddyfile.
+[Caddyfile]
+indent_style = tab

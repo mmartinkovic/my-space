@@ -1,0 +1,41 @@
+# Reverse proxy and TLS for the single origin https://{$APP_DOMAIN} (DEPLOYMENT.md §1, §5).
+# APP_DOMAIN and ACME_EMAIL come from the caddy service environment in compose.yaml.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Only TCP 80/443 are published, so HTTP/3 (UDP) must not be advertised.
+		protocols h1 h2
+	}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	handle /api/* {
+		reverse_proxy backend:4000
+	}
+	handle /ical/* {
+		reverse_proxy backend:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
