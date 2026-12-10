@@ -1,5 +1,6 @@
 export { getDictionary } from './dictionary.ts';
 export {
+  formatBytes,
   formatDate,
   formatDateTime,
   formatEuro,

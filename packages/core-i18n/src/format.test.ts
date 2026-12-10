@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatBytes,
   formatDate,
   formatDateTime,
   formatEuro,
@@ -87,5 +88,27 @@ describe('number and currency formatting', () => {
   ])('formats $cents cents as euros', ({ cents, sk, en }) => {
     expect(formatEuro({ cents, locale: 'sk' })).toBe(sk);
     expect(formatEuro({ cents, locale: 'en' })).toBe(en);
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    { bytes: 0, sk: '0 bajtov', en: '0 bytes' },
+    { bytes: 1, sk: '1 bajt', en: '1 byte' },
+    { bytes: 999, sk: '999 bajtov', en: '999 bytes' },
+    { bytes: 1_000, sk: '1 kB', en: '1 kB' },
+    { bytes: 1_550, sk: '1,6 kB', en: '1.6 kB' },
+    { bytes: 999_949, sk: '999,9 kB', en: '999.9 kB' },
+    { bytes: 999_950, sk: '1 MB', en: '1 MB' },
+    { bytes: 12_345_678, sk: '12,3 MB', en: '12.3 MB' },
+    { bytes: 7_800_000_000, sk: '7,8 GB', en: '7.8 GB' },
+    { bytes: 1_234_500_000_000_000, sk: `1${nbsp}234,5 TB`, en: '1,234.5 TB' },
+  ])('formats $bytes bytes', ({ bytes, sk, en }) => {
+    expect(formatBytes({ bytes, locale: 'sk' })).toBe(sk);
+    expect(formatBytes({ bytes, locale: 'en' })).toBe(en);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects %s', (bytes) => {
+    expect(() => formatBytes({ bytes, locale: 'en' })).toThrow(RangeError);
   });
 });
