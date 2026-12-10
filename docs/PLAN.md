@@ -536,10 +536,11 @@ Split 2026-12-10 (owner decisions): a drill recorded as a plain `backup_run` row
 - **Notes (done 2026-12-10):** migration `0004_backup_run_kind` (`CREATE TYPE` + `ADD COLUMN … DEFAULT 'backup' NOT NULL`: a constant default, no table rewrite; the existing rows become backups). The CLI confirmation names the kind. Also touched: `apps/backend/src/db/schema/index.ts` (the barrel must export the enum, or drizzle-kit leaves out `CREATE TYPE`).
 - **Ctx:** DATA-MODEL.md (`backup_run`), DEPLOYMENT.md §7. **Deps:** P0-11b
 
-#### [ ] P0-11c2 Restore drill script (owner runs it)
+#### [~] P0-11c2 Restore drill script (owner runs it)
 - **Files:** `ops/restore-test.sh`, `docs/DEPLOYMENT.md` §7
 - **Do:** download the latest `db-*.dump.age` with `rclone`, ask for the `age` identity without echo (temporary file in `/dev/shm`, removed on exit), decrypt, restore into a throwaway `postgres:18` container, run a row-count sanity query, record with `backup:record --kind restore_drill`.
 - **Done:** `shellcheck` clean; drill executed once successfully on the server (log excerpt in the PR description).
+- **Notes (2026-12-10):** the identity is asked first and checked against `AGE_RECIPIENT` (`age-keygen -y`) before the download, so a mistyped key is not recorded as a failed drill. The throwaway container has no network and its data directory on `tmpfs`; the dump is piped from `age -d` into `pg_restore` (single transaction), so no decrypted byte reaches the disk. Sanity: row counts of all tables are printed; the drill fails unless the migrations journal, `app_settings` and `webauthn_credential` have rows. No Healthchecks ping. Checked with `shellcheck` 0.12.0 and end to end on Docker Desktop against the production `compose.yaml` with a backend image of `main`, from an `ubuntu:24.04` runner (apt `age` 1.1.1, `rclone` 1.60.1 with a `local` remote, a pty from `script`): success recorded as `restore_drill`; a wrong identity, a non-identity and a missing terminal stop without a record; a corrupt newest dump, a dump without a passkey, an empty bucket and a `TERM` while the database starts are recorded as failed drills; every exit leaves no container and nothing in `/dev/shm` or `/var/tmp`. Waiting for the owner's run on the server.
 - **Ctx:** DEPLOYMENT.md §7 (Restore). **Deps:** P0-11c1 (deployed)
 
 ### P0-12 System page (skeleton)

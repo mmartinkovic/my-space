@@ -121,7 +121,15 @@ Healthchecks ping (success)
 - `rclone.conf` (`chmod 600`): one remote `[b2-projectu]` with `type = b2`, `account = <keyID>`, `key = <applicationKey>`, written with an editor so the key stays out of the shell history.
 - Encryption: `age` key pair generated on your PC with **`age-keygen -pq=false`**; **only the public key** (`AGE_RECIPIENT`) is on the server; the private key lives in your password manager (+ a printed copy). `age-keygen` 1.4 creates a post-quantum `age1pq1…` key by default, which Ubuntu's `age` 1.1.1 cannot use (`pq plugin: … "age-plugin-pq": executable file not found in $PATH`). Before use, encrypt a test string to the public key and decrypt it with the identity file.
 - Also back up `.env` and `caddy_data` (encrypted, same flow, weekly — see above).
-- Restore: `rclone copy` → `age -d -i key.txt` → `pg_restore --clean --if-exists -d projectu`. Monthly drill: `ops/restore-test.sh` restores into a throwaway `postgres:18` container and runs a row-count sanity query.
+- Restore: `rclone copy` → `age -d -i key.txt` → `pg_restore --clean --if-exists -d projectu`.
+- Monthly restore drill: `cd /opt/projectu && sudo ./ops/restore-test.sh` from an SSH terminal (fetch `ops/restore-test.sh` like the other stack files, `chmod +x`; the running backend image must accept `backup:record --kind`, i.e. P0-11c1 deployed). Steps:
+  1. Asks for the `age` identity: paste only the `AGE-SECRET-KEY-1…` line from the password manager; it is not echoed and goes into a `mktemp` file in `/dev/shm` (RAM, `umask 077`), deleted on exit. `age-keygen -y` must turn it into `AGE_RECIPIENT`, otherwise the script stops before downloading anything.
+  2. `rclone lsf` → the newest `db-*.dump.age` by name (hidden B2 files are not listed) → `rclone copyto` into a temporary directory under `/var/tmp` (the file is still encrypted; `copyto` checks the hash).
+  3. Starts a throwaway `postgres:18` container `projectu-restore-test` with `--network none`, `no-new-privileges` and its data directory on a 2 GB `tmpfs`, so the decrypted data stays in RAM; waits up to 60 s for it.
+  4. `age -d | pg_restore --no-owner --no-privileges --single-transaction --exit-on-error` through `docker exec` (the decrypted dump is never a file).
+  5. Prints the exact row count of every table and fails unless `drizzle.__drizzle_migrations`, `app_settings` and `webauthn_credential` have rows.
+  6. `backup:record --kind restore_drill --outcome success --size-bytes <encrypted size> --message "<file>: <n> tables, <n> rows restored"`.
+  - Every exit removes the identity file, the download and the container; a container left by a killed run is removed by the next run. A failure after the identity was accepted is recorded as a failed drill (`restore drill failed during <step> (exit <n>)`); a wrong or mistyped identity is not. A lock (`/run/lock/projectu-restore-test.lock`) refuses a second concurrent drill. No Healthchecks ping (the `backup` check belongs to the nightly run); the System page's last backup ignores drills (P0-11c1).
 
 ## 8. Monitoring
 | What | How |
