@@ -146,11 +146,25 @@ Called directly from the browser (no backend involvement, no key). CSP `connect-
 | Ports / TLS | Only **443, 80, 88, 8443**; TLS ≥ 1.2; no redirects; CN/SAN must match; **IPv4 only** (no IPv6 webhooks) |
 | Source IPs | 149.154.160.0/20, 91.108.4.0/22 ("might change") — logged, not enforced |
 | Retries | Non-2xx → retried "a reasonable number of attempts"; updates kept ≤ 24 h. `update_id` is sequential → used for dedupe |
-| Rate limits | ~1 msg/s per chat (bursts OK, then 429) |
-| Limits | Message text 1–4096 chars after entity parsing |
+| Requests | GET or POST; parameters as query string, form, `application/json` (used: JSON POST) or multipart (uploads only); UTF-8; method names case-insensitive |
+| Responses | Always JSON with `ok`. Success: `{ ok: true, result }`. Failure: `{ ok: false, description, error_code, parameters? }` with the HTTP status of the error; `error_code` "subject to change" (not relied on); `parameters` is `ResponseParameters { migrate_to_chat_id?, retry_after? }` |
+| Rate limits | ~1 msg/s per chat (bursts OK, then 429). A 429 carries `parameters.retry_after` (seconds of flood control left) in the body; the client limiter allows 1 request per 1.1 s |
+| Limits | Message text 1–4096 chars after entity parsing; entity offsets/lengths are UTF-16 code units, so the app truncates to 4096 UTF-16 code units. `answerCallbackQuery.text` 0–200 chars; `callback_data` 1–64 bytes |
 
-Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage` (`parse_mode: "HTML"`), `editMessageText`, `answerCallbackQuery`, `setMyCommands`.
-Unverified: exact HTML-subset escaping rules (read "Formatting options" section in P1-03a); `BotCommand` constraints.
+Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, `answerCallbackQuery`, `setMyCommands`. Parameters the app sends (verified 2026-12-11):
+- `sendMessage{chat_id, text, parse_mode: "HTML", reply_markup?: { inline_keyboard: [[{ text, callback_data }]] }}` → the sent `Message` (`message_id`, `chat.id`, `date` used; `message_id` is 0 for ephemeral or server-scheduled messages, neither of which the app sends).
+- `editMessageText{chat_id, message_id, text, parse_mode: "HTML", reply_markup?}` → the edited `Message` (`true` only for inline messages, which the app does not use).
+- `answerCallbackQuery{callback_query_id, text?}` → `true`; without `text` nothing is shown, but the client stops its progress indicator.
+
+**HTML formatting** (`parse_mode: "HTML"`, "Formatting options" → "HTML style", verified 2026-12-11):
+- Supported tags only: `b`/`strong`, `i`/`em`, `u`/`ins`, `s`/`strike`/`del`, `span class="tg-spoiler"`/`tg-spoiler`, `a href`, `tg-emoji emoji-id`, `tg-time unix format`, `code`, `pre` (language via nested `<code class="language-…">`), `blockquote` (optionally `expandable`).
+- Every `<`, `>` and `&` that is not part of a tag or entity must be replaced by `&lt;`, `&gt;`, `&amp;`. All numeric entities are supported; the only named entities are `&lt;`, `&gt;`, `&amp;`, `&quot;`.
+- Nesting: entities sharing characters must nest fully; bold/italic/underline/strikethrough/spoiler may nest with anything except `pre`/`code`; blockquotes cannot nest; other entities cannot contain each other.
+- No other tag is accepted, so there is no `<br>`: line breaks are newline characters in the text (as in the docs' multi-line `blockquote` example).
+- In the app: `tgHtml` template tag (`integrations/telegram/html.ts`) escapes `& < > "` in every interpolated value, so user content (task titles, notes) can never open a tag; `truncateText` shortens plain text before it is escaped, so no entity or tag is cut.
+
+Unverified: `BotCommand` constraints; whether a 429 also carries a `Retry-After` header (`fetchJson` prefers the header when present, then `parameters.retry_after`, then 60 s).
+Assumptions (P1-03a): one limiter bucket of 1 request per 1.1 s is shared by all Bot API calls, since only one chat is allowed; the client refuses a token that does not match `<digits>:<A-Z a-z 0-9 _ ->`, because the token is put into the URL path.
 
 ---
 
