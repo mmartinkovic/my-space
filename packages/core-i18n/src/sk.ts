@@ -11,6 +11,8 @@ type Nickname = { nickname: string };
 
 type IpAddress = { ip: string };
 
+type ShownOfTotal = { shown: number; total: number };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -238,6 +240,59 @@ export const sk = {
       },
       network: 'Server je nedostupný. Skontroluj pripojenie a skús to znova.',
       unexpected: 'Niečo sa pokazilo. Skús to znova.',
+    },
+  },
+  /** The System page (features/settings-and-system.md "System page"). */
+  system: {
+    title: 'Systém',
+    loading: 'Načítavam stav servera…',
+    never: 'Nikdy',
+    dataSources: {
+      title: 'Dátové zdroje',
+      intro: 'Ako odpovedajú externé služby, s ktorými server komunikuje.',
+      empty: 'Server zatiaľ nevolal žiadny zdroj.',
+      /** One name per `data_source` value, as the provider writes it. */
+      names: {
+        open_meteo: 'Open-Meteo',
+        football_data: 'football-data.org',
+        jolpica: 'Jolpica F1',
+        openf1: 'OpenF1',
+        telegram: 'Telegram',
+        web_push: 'Web Push',
+      },
+      healthy: 'V poriadku',
+      failing: ({ count }: Count) =>
+        `Zlyháva · ${withNumber(
+          count,
+          pluralSk(count, { one: 'zlyhanie', few: 'zlyhania', many: 'zlyhania', other: 'zlyhaní' }),
+        )} za sebou`,
+      lastSuccess: 'Posledný úspech',
+      lastFailure: 'Posledné zlyhanie',
+      lastError: 'Posledná chyba',
+    },
+    failedJobs: {
+      title: 'Zlyhané úlohy',
+      intro: 'Úlohy na pozadí, ktoré zlyhali aj po poslednom pokuse, za posledných 7 dní.',
+      empty: 'Za posledných 7 dní nezlyhala žiadna úloha.',
+      noError: 'Bez chybovej správy',
+      partial: ({ shown, total }: ShownOfTotal) =>
+        `Zobrazených ${formatNumber({ value: shown, locale: 'sk' })} najnovších z ${formatNumber({ value: total, locale: 'sk' })}.`,
+    },
+    backup: {
+      title: 'Záloha',
+      intro: 'Posledný beh zálohovacieho skriptu na serveri.',
+      empty: 'Zálohovací skript zatiaľ nenahlásil žiadny beh.',
+      status: { running: 'Beží', succeeded: 'Úspešná', failed: 'Zlyhala' },
+      startedAt: 'Spustená',
+      finishedAt: 'Dokončená',
+      size: 'Veľkosť',
+      message: 'Správa',
+    },
+    server: {
+      title: 'Server',
+      appVersion: 'Verzia aplikácie',
+      unknownVersion: 'Neznáma (lokálny beh)',
+      databaseSize: 'Veľkosť databázy',
     },
   },
 };

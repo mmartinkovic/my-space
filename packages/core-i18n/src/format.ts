@@ -63,3 +63,35 @@ export const formatEuro = ({ cents, locale }: { cents: number; locale: Locale })
   new Intl.NumberFormat(intlTags[locale], { style: 'currency', currency: 'EUR' }).format(
     cents / 100,
   );
+
+const largestByteUnit = { unit: 'terabyte', size: 1e12 } as const;
+
+const byteUnits = [
+  { unit: 'kilobyte', size: 1e3 },
+  { unit: 'megabyte', size: 1e6 },
+  { unit: 'gigabyte', size: 1e9 },
+  largestByteUnit,
+] as const;
+
+/**
+ * A size in decimal units (1 kB = 1000 B) with at most one decimal, in the smallest unit that
+ * keeps the rounded number under 1000. Below 1 kB the unit is written out ("5 bytes"), because
+ * the short English form has no plural.
+ */
+export const formatBytes = ({ bytes, locale }: { bytes: number; locale: Locale }): string => {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    throw new RangeError('Invalid byte count');
+  }
+  const tag = intlTags[locale];
+  if (bytes < 1e3) {
+    return new Intl.NumberFormat(tag, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(
+      bytes,
+    );
+  }
+  const { unit, size } =
+    byteUnits.find((candidate) => Math.round((bytes / candidate.size) * 10) / 10 < 1e3) ??
+    largestByteUnit;
+  return new Intl.NumberFormat(tag, { style: 'unit', unit, maximumFractionDigits: 1 }).format(
+    bytes / size,
+  );
+};
