@@ -11,6 +11,7 @@ import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
 } from '../modules/auth/session.service.ts';
+import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
 import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
 
 type RouteHook = (route: RouteOptions) => void;
@@ -53,9 +54,12 @@ const unreachableRecovery: RecoveryOptions = {
 /** Security log dependencies that are never called, for the same reason. */
 const unreachableSecurityLog: AuthEventsRoutesOptions = { authEvents: notReached };
 
+/** System summary dependencies that are never called, for the same reason. */
+const unreachableSystemSummary: SystemSummaryRoutesOptions = { summary: notReached };
+
 /**
- * The production app (with login, logout, step-up, sessions, passkeys, recovery and the security
- * log) plus two
+ * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
+ * log and the system summary) plus two
  * protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
  * the plugins of `buildApp` load only at `ready()`.
  */
@@ -66,6 +70,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     passkeys: unreachablePasskeys,
     recovery: unreachableRecovery,
     securityLog: unreachableSecurityLog,
+    systemSummary: unreachableSystemSummary,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
@@ -116,6 +121,7 @@ describe('route enumeration', () => {
         'GET /api/auth/recovery-codes',
         'POST /api/auth/recovery-codes',
         'GET /api/auth/events',
+        'GET /api/system/summary',
       ]),
     );
     for (const route of protectedRoutes) {

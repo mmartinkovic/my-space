@@ -185,7 +185,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 
 - Structured JSON logs (Fastify's pino) with `reqId`, `jobName`, `jobId`, `notificationId`; secrets/cookies/tokens redacted via pino `redact`.
 - `GET /api/health/live` (process up) and `GET /api/health/ready` (DB query + pg-boss started) — unauthenticated, no details beyond status.
-- In-app **System** page: `data_source_status`, failed jobs (last 7 days, from pg-boss), last notifications with delivery results, last backup timestamp (written by backup script to a status table via CLI).
+- In-app **System** page: `data_source_status`, failed jobs (last 7 days, read from `pgboss.job` because the pg-boss API cannot filter by state), last notifications with delivery results, last `backup_run` (written by the backup script via the CLI), app version (`GIT_SHA` of the image), DB size. `GET /api/system/summary` (session required) serves all of it except the notifications, which P1-02e adds.
 - External dead-man's switch: `system.heartbeat` → Healthchecks.io; backup script pings its own check. Outage of the server → e-mail.
 - Docker log rotation (`json-file`, 10 MB × 5).
 

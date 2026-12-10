@@ -25,3 +25,5 @@ CMD ["node", "src/main.ts"]
 # Last, so a new commit alone does not invalidate the layers above.
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.revision=$GIT_SHA
+# A process cannot read its image labels: the System page gets the commit from this variable.
+ENV GIT_SHA=$GIT_SHA

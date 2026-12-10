@@ -1,4 +1,4 @@
-import { localeSchema } from '@projectu/core-schemas';
+import { dataSources, localeSchema } from '@projectu/core-schemas';
 import { pgEnum } from 'drizzle-orm/pg-core';
 
 /**
@@ -26,11 +26,4 @@ export const authEventKindEnum = pgEnum('auth_event_kind', [
   'auth_reset',
 ]);
 
-export const dataSourceEnum = pgEnum('data_source', [
-  'open_meteo',
-  'football_data',
-  'jolpica',
-  'openf1',
-  'telegram',
-  'web_push',
-]);
+export const dataSourceEnum = pgEnum('data_source', dataSources);

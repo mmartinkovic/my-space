@@ -18,6 +18,8 @@ const setupTokenRule =
 const setupToken = 'a1b2c3d4'.repeat(8);
 const heartbeatUrlRule = 'must be an https URL, e.g. https://hc-ping.com/<uuid>';
 const heartbeatUrl = 'https://hc-ping.com/00000000-0000-4000-8000-000000000000';
+const gitShaRule = 'must be a lower-case hex git commit hash (7-40 characters) or "unknown"';
+const gitSha = '8b5d7283c0ffee8b5d7283c0ffee8b5d7283c0ff';
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -36,6 +38,7 @@ describe('loadConfig', () => {
         webauthnRpName: 'Dashboard',
         setupToken: undefined,
         healthchecksHeartbeatUrl: undefined,
+        gitSha: undefined,
       },
     });
   });
@@ -55,6 +58,7 @@ describe('loadConfig', () => {
         WEBAUTHN_RP_NAME: 'My space',
         SETUP_TOKEN: setupToken,
         HEALTHCHECKS_HEARTBEAT_URL: heartbeatUrl,
+        GIT_SHA: gitSha,
       }),
     ).toEqual({
       ok: true,
@@ -71,6 +75,7 @@ describe('loadConfig', () => {
         webauthnRpName: 'My space',
         setupToken,
         healthchecksHeartbeatUrl: heartbeatUrl,
+        gitSha,
       },
     });
   });
@@ -174,6 +179,10 @@ describe('loadConfig', () => {
       'HEALTHCHECKS_HEARTBEAT_URL',
       heartbeatUrlRule,
     ],
+    [{ ...validEnv, GIT_SHA: '8b5d72' }, 'GIT_SHA', gitShaRule],
+    [{ ...validEnv, GIT_SHA: gitSha.toUpperCase() }, 'GIT_SHA', gitShaRule],
+    [{ ...validEnv, GIT_SHA: `${gitSha}0` }, 'GIT_SHA', gitShaRule],
+    [{ ...validEnv, GIT_SHA: 'main' }, 'GIT_SHA', gitShaRule],
   ])('%j → %s %s', (env, variable, message) => {
     expect(loadConfig(env)).toEqual({ ok: false, issues: [{ variable, message }] });
   });
@@ -196,6 +205,15 @@ describe('loadConfig', () => {
       WEBAUTHN_RP_ID: 'app.example.com',
     });
     expect(result.ok && result.config.webauthnRpId).toBe('app.example.com');
+  });
+
+  it.each([
+    ['8b5d728', '8b5d728'],
+    ['unknown', undefined],
+    ['', undefined],
+  ])('reads GIT_SHA %j as %j', (value, expected) => {
+    const result = loadConfig({ ...validEnv, GIT_SHA: value });
+    expect(result.ok ? result.config.gitSha : 'invalid').toBe(expected);
   });
 
   it('never echoes received values in issues', () => {

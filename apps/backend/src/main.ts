@@ -15,6 +15,7 @@ import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
+import { createSystemSummaryReader } from './modules/system/summary.service.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -83,6 +84,15 @@ const app = buildApp({
       }
     : undefined,
   securityLog: isApi ? { authEvents: createAuthEventReader(database.db) } : undefined,
+  systemSummary: isApi
+    ? {
+        summary: createSystemSummaryReader({
+          db: database.db,
+          clock,
+          appVersion: config.gitSha,
+        }),
+      }
+    : undefined,
 });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
