@@ -1,0 +1,119 @@
+import { parseArgs } from 'node:util';
+import { z } from 'zod';
+import type { Database } from '../../db/client.ts';
+import { backupRun } from '../../db/schema/index.ts';
+
+/** Longer messages are cut: the System page shows a short summary, the journal has the details. */
+export const backupMessageMaxLength = 1000;
+
+const decimalSize = z
+  .string()
+  .regex(/^\d+$/, 'must be a whole number of bytes')
+  .transform(Number)
+  .pipe(z.number().int().max(Number.MAX_SAFE_INTEGER));
+
+const message = z
+  .string()
+  .trim()
+  .min(1, 'must not be empty')
+  .transform((text) => text.slice(0, backupMessageMaxLength));
+
+const startedAt = z.iso.datetime({ offset: true }).transform((text) => new Date(text));
+
+const backupRecordArgsSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('success'),
+    startedAt,
+    sizeBytes: decimalSize,
+    message: message.optional(),
+  }),
+  z.object({
+    outcome: z.literal('failure'),
+    startedAt,
+    sizeBytes: z.undefined({ error: 'a failed run produced no archive' }).optional(),
+    message,
+  }),
+]);
+
+/** One finished run of `ops/backup.sh`, as passed to `backup:record`. */
+export type BackupRunReport = z.infer<typeof backupRecordArgsSchema>;
+
+export type BackupRecordArgsResult =
+  | { readonly ok: true; readonly report: BackupRunReport }
+  | { readonly ok: false; readonly error: string };
+
+export const backupRecordUsage =
+  'backup:record --started-at <ISO 8601> --outcome success --size-bytes <n> [--message <text>]\n' +
+  '              --started-at <ISO 8601> --outcome failure --message <text>';
+
+const formatIssues = (error: z.ZodError): string =>
+  error.issues
+    .map((issue) => {
+      const [option] = issue.path;
+      return typeof option === 'string'
+        ? `--${option.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${issue.message}`
+        : issue.message;
+    })
+    .join('; ');
+
+/** Parses the `backup:record` options (everything after the command name). */
+export const parseBackupRecordArgs = (args: readonly string[]): BackupRecordArgsResult => {
+  let values: Record<string, string | undefined>;
+  try {
+    ({ values } = parseArgs({
+      args: [...args],
+      strict: true,
+      allowPositionals: false,
+      options: {
+        'started-at': { type: 'string' },
+        outcome: { type: 'string' },
+        'size-bytes': { type: 'string' },
+        message: { type: 'string' },
+      },
+    }));
+  } catch (error: unknown) {
+    // parseArgs throws a TypeError naming the unknown option or the missing value.
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+
+  const parsed = backupRecordArgsSchema.safeParse({
+    outcome: values.outcome,
+    startedAt: values['started-at'],
+    sizeBytes: values['size-bytes'],
+    message: values.message,
+  });
+  return parsed.success
+    ? { ok: true, report: parsed.data }
+    : { ok: false, error: formatIssues(parsed.error) };
+};
+
+/** Stores a finished backup run (finished `now`); returns the new row's id. */
+export const recordBackupRun = async ({
+  db,
+  report,
+  now,
+}: {
+  readonly db: Database;
+  readonly report: BackupRunReport;
+  readonly now: Date;
+}): Promise<string> => {
+  if (report.startedAt > now) {
+    throw new Error(
+      `the run cannot start (${report.startedAt.toISOString()}) after it finished (${now.toISOString()})`,
+    );
+  }
+  const [row] = await db
+    .insert(backupRun)
+    .values({
+      startedAt: report.startedAt,
+      finishedAt: now,
+      succeeded: report.outcome === 'success',
+      sizeBytes: report.outcome === 'success' ? report.sizeBytes : null,
+      message: report.message ?? null,
+    })
+    .returning({ id: backupRun.id });
+  if (row === undefined) {
+    throw new Error('backup_run insert returned no row');
+  }
+  return row.id;
+};

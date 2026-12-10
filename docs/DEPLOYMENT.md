@@ -101,16 +101,24 @@ Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; 
 - Open `https://<APP_DOMAIN>/setup`, register the first passkey with `SETUP_TOKEN`, store recovery codes, remove `SETUP_TOKEN` from `.env`, `docker compose up -d backend`.
 
 ## 7. Backups
-`ops/backup.sh`, run by a systemd timer at 02:30 `Europe/Bratislava` (the zone is written into `OnCalendar=`, so the host's time zone does not matter):
+`ops/backup.sh`, run as root by `projectu-backup.timer` at 02:30 `Europe/Bratislava` (the zone is written into `OnCalendar=`, so the host's time zone does not matter; `Persistent=true` catches up a run missed while the server was off):
 ```
-pg_dump (inside postgres container, -Fc) | age -r "$AGE_RECIPIENT" > /var/backups/projectu/db-YYYYMMDD.dump.age
-rclone copy /var/backups/projectu b2-projectu:projectu-backups --max-age 48h
-find /var/backups/projectu -mtime +7 -delete       # keep 7 days locally
-backend cli backup:record (success/size)  +  curl Healthchecks.io ping (success or /fail)
+Healthchecks ping /start
+docker compose exec -T postgres pg_dump -Fc | age -r "$AGE_RECIPIENT" → /var/backups/projectu/db-YYYYMMDD-HHMM.dump.age
+weekly: .env + caddy_data volume (tar) | age -r "$AGE_RECIPIENT"  → /var/backups/projectu/secrets-YYYYMMDD-HHMM.tar.age
+rclone copy /var/backups/projectu "$RCLONE_DESTINATION" --include '/*.age' --max-age 48h
+find /var/backups/projectu -name '*.age' -mtime +7 -delete      # keep 7 days locally
+docker compose run --rm -T backend node src/cli.ts backup:record --started-at <ISO> --outcome success --size-bytes <n> --message <files>
+Healthchecks ping (success)
 ```
+- Configuration from `/opt/projectu/.env`: `AGE_RECIPIENT`, `RCLONE_DESTINATION` (e.g. `b2-projectu:projectu-backups`), `HEALTHCHECKS_BACKUP_URL` (optional), `POSTGRES_USER`/`POSTGRES_DB`. rclone reads `/opt/projectu/rclone.conf` (`chmod 600`) unless `RCLONE_CONFIG` is set.
+- Any failing step (including missing configuration) records a failed run (`--outcome failure --message "backup failed during <step> …"`, if the database is reachable), pings `/fail` with that message and exits non-zero; the details are in `journalctl -u projectu-backup`. A ping counts only when Healthchecks answers `OK` (DATA-SOURCES.md §9). A failed upload leaves the archive locally; the next night uploads it (`--max-age 48h`). The success ping comes after `backup:record`, so a run whose ping fails is recorded as successful but the unit ends as failed.
+- Weekly archive: created when no `secrets-*.tar.age` younger than 6.5 days exists locally (first run, then every 7 nights). `caddy_data` is read with `tar` inside the running `caddy` container.
+- A lock (`/run/lock/projectu-backup.lock`) refuses a second concurrent run; files are created with `umask 077`, the directory is `chmod 700`; an interrupted run leaves no `*.partial` file behind.
+- Install (P0-11b): fetch `ops/backup.sh` (`chmod +x`) and `ops/systemd/projectu-backup.{service,timer}` like the other stack files, then `install -m 644 ops/systemd/projectu-backup.* /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now projectu-backup.timer`. Manual run: `systemctl start projectu-backup` (or `./ops/backup.sh`); next run: `systemctl list-timers projectu-backup.timer`.
 - Storage: **Backblaze B2** free 10 GB; bucket lifecycle "keep only last 30 days"; application key scoped to the bucket **without delete permission**.
 - Encryption: `age` key pair generated on your PC; **only the public key** (`AGE_RECIPIENT`) is on the server; the private key lives in your password manager (+ a printed copy).
-- Also back up `.env` and `caddy_data` (encrypted, same flow, weekly).
+- Also back up `.env` and `caddy_data` (encrypted, same flow, weekly — see above).
 - Restore: `rclone copy` → `age -d -i key.txt` → `pg_restore --clean --if-exists -d projectu`. Monthly drill: `ops/restore-test.sh` restores into a throwaway `postgres:18` container and runs a row-count sanity query.
 
 ## 8. Monitoring
