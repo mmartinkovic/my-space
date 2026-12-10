@@ -116,8 +116,8 @@ Partial unique index `(feed) WHERE revoked_at IS NULL` → exactly one active to
 ## Notifications
 
 ### `push_subscription`
-`id` uuid PK · `endpoint text UNIQUE` · `p256dh text` · `auth text` · `user_agent text` · `label text` (e.g. "iPhone") · `created_at` · `last_success_at timestamptz NULL` · `consecutive_failures smallint DEFAULT 0 CHECK (>= 0)`.
-Deleted on 404/410 from the push service or after 10 consecutive failures.
+`id` uuid PK · `endpoint text UNIQUE CHECK (LIKE 'https://%')` · `p256dh text` (unpadded base64url of the 65-byte P-256 point: `CHECK (~ '^[A-Za-z0-9_-]{87}$')`) · `auth text` (unpadded base64url of 16 bytes: `CHECK (~ '^[A-Za-z0-9_-]{22}$')`) · `user_agent text NULL` (NULL = no `User-Agent` header) · `label text CHECK (char_length 1..64)` (e.g. "iPhone") · `created_at` · `last_success_at timestamptz NULL` (NULL = nothing delivered yet) · `consecutive_failures smallint DEFAULT 0 CHECK (>= 0)`.
+Deleted on 404/410 from the push service or after 10 consecutive failures. Subscribing the same endpoint again updates its row (P1-01a3).
 
 ### `notification_preference`
 PK `(type notification_type, channel channel)` · `enabled boolean`. Seeded with defaults (features/notifications.md). Missing row = disabled.

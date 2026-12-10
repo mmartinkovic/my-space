@@ -562,17 +562,38 @@ Split 2026-12-10 (owner decisions): a drill recorded as a plain `backup_run` row
 ## Phase 1 — Notifications core
 
 ### P1-01 Web Push subscriptions
-#### [ ] P1-01a Push subscription API & VAPID
-- **Files:** `apps/backend/src/db/schema/push.ts`, migration, `apps/backend/src/modules/push/{routes.ts,service.ts,repository.ts}`, `cli.ts` (`vapid:generate`), tests
-- **Do:** `GET /api/push/vapid-public-key` (allowlisted), subscribe / unsubscribe / list / rename.
-- **Done:** integration CRUD tests; route-enumeration test still green.
-- **Ctx:** ADR 0006, DATA-MODEL.md `push_subscription`. **Deps:** P0-09c, P0-06a
+P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (approved by the owner 2026-12-10). No `service.ts`: nothing would live in it besides pass-through calls.
+
+#### [x] P1-01a1 `push_subscription` table
+- **Files:** `apps/backend/src/db/schema/{push,index}.ts`, migration, `apps/backend/src/db/schema/push.int.test.ts`, `docs/DATA-MODEL.md`, `docs/decisions/0006-push-strategy.md`
+- **Do:** table per DATA-MODEL.md; `label` NOT NULL (1–64 characters, checked in the database too). Column is `consecutive_failures` (ADR 0006 and P1-01b said `failure_count`; both fixed).
+- **Done:** constraint tests (unique `endpoint`, failures `>= 0`, label length, defaults).
+- **Notes (done 2026-12-10):** migration `0005_push_subscription` (new table only). Extra checks beyond DATA-MODEL.md, now recorded there: `endpoint LIKE 'https://%'`; `p256dh` / `auth` are stored as unpadded base64url of exactly 65 / 16 bytes (87 / 22 characters of `[A-Za-z0-9_-]`), so P1-01a3 must normalise what the browser sends to that form. `user_agent` is nullable (no header). No `updated_at`, like `webauthn_credential`, which is renamed too. Also touched: DEPLOYMENT.md "Post-first-deploy one-offs" points to P1-01a2 for `vapid:generate`.
+- **Ctx:** DATA-MODEL.md `push_subscription`. **Deps:** P0-04b
+
+#### [ ] P1-01a2 VAPID keys: `vapid:generate` + config
+- **Files:** `apps/backend/src/modules/push/vapid.ts` + test, `apps/backend/src/cli.ts`, `apps/backend/src/config.ts` + `config.test.ts`, `.env.example`
+- **Do:** key pair via WebCrypto (ECDSA P-256; public key = uncompressed point, base64url, 65 bytes; private key = scalar `d`, base64url, 32 bytes — the format `web-push` expects), no new dependency. `vapid:generate` prints the three `.env` lines. Config: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` all set or all empty; key formats checked; subject `mailto:` or `https:` URL; issues never echo values.
+- **Done:** unit tests: generated keys have the expected lengths and form a valid pair (sign/verify); config accepts all/none and rejects a partial set and malformed keys.
+- **Ctx:** ADR 0006, SECURITY.md §7. **Deps:** —
+
+#### [ ] P1-01a3 Push API contract & repository
+- **Files:** `packages/core-schemas/src/{push,push.test,index}.ts`, `apps/backend/src/modules/push/repository.ts` + int test, `docs/DATA-SOURCES.md` §7, `docs/SECURITY.md`
+- **Do:** zod schemas: subscribe request (`endpoint`, `keys.p256dh` = base64url 65 bytes starting `0x04`, `keys.auth` = base64url 16 bytes, `label`), rename request, subscription response (`id`, `label`, `endpointHost`, `userAgent`, `createdAt`, `lastSuccessAt`, `consecutiveFailures`; the full endpoint is never returned), VAPID public key response. Endpoint = `https` URL whose host belongs to a push service (SSRF guard, the server POSTs to it): hosts verified in official docs and listed in DATA-SOURCES.md §7, rule recorded in SECURITY.md. Repository: upsert by `endpoint` (new keys, user agent and label, failures reset), list, rename, delete.
+- **Done:** schema unit tests (allowed/rejected hosts, key lengths); repository int tests (upsert keeps the id, rename/delete of a missing id).
+- **Ctx:** DATA-SOURCES.md §7, SECURITY.md §4. **Deps:** P1-01a1
+
+#### [ ] P1-01a4 Push routes & wiring
+- **Files:** `apps/backend/src/modules/push/{routes.ts,routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
+- **Do:** `GET /api/push/vapid-public-key` (allowlisted already), `POST /api/push/subscriptions` (upsert, 201), `GET /api/push/subscriptions`, `PATCH /api/push/subscriptions/:id`, `DELETE /api/push/subscriptions/:id` (204). Registered only with the `api` role and VAPID configured.
+- **Done:** integration CRUD tests; route-enumeration test lists the push routes and stays green.
+- **Ctx:** SECURITY.md §4. **Deps:** P1-01a2, P1-01a3
 
 #### [ ] P1-01b Push sender & payload builder
 - **Files:** `packages/core-domain/src/notifications/push-payload.ts`, `apps/backend/src/modules/push/sender.ts`, test-send route, tests
-- **Do:** Declarative Web Push payload (< 2 KB) + SW fallback fields; `web-push` send with TTL; 404/410 deletes the subscription, other errors increment `failure_count`.
+- **Do:** Declarative Web Push payload (< 2 KB) + SW fallback fields; `web-push` send with TTL; 404/410 deletes the subscription, other errors increment `consecutive_failures` (10 in a row delete it, DATA-MODEL.md).
 - **Done:** payload unit tests (size, required fields); integration with a fake push endpoint for 201/410.
-- **Ctx:** DATA-SOURCES.md §7, ADR 0006. **Deps:** P1-01a
+- **Ctx:** DATA-SOURCES.md §7, ADR 0006. **Deps:** P1-01a4
 
 #### [ ] P1-01c Web: enable push on device (owner test)
 - **Files:** `apps/web/src/features/notifications/**`, SW `push` + `notificationclick` handlers, `docs/DATA-SOURCES.md` §7
@@ -585,7 +606,7 @@ Split 2026-12-10 (owner decisions): a drill recorded as a plain `backup_run` row
 - **Files:** `apps/backend/src/db/schema/notifications.ts`, migration (+ seeded preferences), `packages/core-schemas/src/notifications.ts`, tests
 - **Do:** `notification`, `notification_delivery`, `notification_preference`, `event_reminder_rule`.
 - **Done:** constraint tests (unique `dedupe_key`, unique delivery per channel).
-- **Ctx:** DATA-MODEL.md "Notifications", features/notifications.md "Default routing". **Deps:** P1-01a
+- **Ctx:** DATA-MODEL.md "Notifications", features/notifications.md "Default routing". **Deps:** P1-01a1
 
 #### [ ] P1-02b Deferral & expiry decision
 - **Files:** `packages/core-domain/src/notifications/dispatch-decision.ts`, tests
