@@ -7,7 +7,7 @@ Related: [ARCHITECTURE](ARCHITECTURE.md) · [DATA-MODEL](DATA-MODEL.md) · [DATA
 ## How to work this plan (LLM-sized subtasks)
 The plan is split into **small, self-contained subtasks** (IDs like `P0-06c`) so that each can be finished in one focused session with little context, consistently and cheaply.
 
-- **One subtask per session, branch and PR.** Branch `feat/<id>-<slug>` (e.g. `feat/p0-03a-config-logger`) from an up-to-date `main`; Conventional Commits; open a PR; merge when CI is green. Commit only when the owner asks (CLAUDE.md).
+- **One subtask per session, branch and PR.** Branch `feat/<id>-<slug>` (e.g. `feat/p0-03a-config-logger`) from an up-to-date `main`; Conventional Commits; open a PR; wait for green CI. The owner tests the PR and merges it. Commit only when the owner asks (CLAUDE.md); `/autopilot` works through eligible subtasks this way unattended (`.claude/skills/autopilot/SKILL.md`).
 - **Read only what the subtask lists** under *Ctx* (plus `CLAUDE.md`). Don't scan the whole repo or all docs; open other files only when the code you touch imports them.
 - **Stay inside *Files*.** Needing to touch other areas means the subtask is mis-scoped — stop and propose a split or a plan change.
 - **Size rule:** one concern, roughly ≤ 8 files changed, tests included. If a subtask turns out bigger, split it here (`P0-06c` → `P0-06c1`, `P0-06c2`) before continuing.

@@ -1,0 +1,34 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node .claude/skills/autopilot/statusline.ts"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pnpm *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git fetch *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git rebase *)",
+      "Bash(git push -u origin feat/*)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh run view *)",
+      "Bash(gh auth status)",
+      "Bash(docker info)",
+      "Bash(node .claude/skills/autopilot/*)"
+    ],
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(git push origin main*)",
+      "Bash(git push * main)",
+      "Read(**/.env)"
+    ]
+  }
+}
