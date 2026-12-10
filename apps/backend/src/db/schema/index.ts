@@ -4,6 +4,7 @@
  */
 export {
   authEventKindEnum,
+  backupRunKindEnum,
   challengeKindEnum,
   clientKindEnum,
   dataSourceEnum,

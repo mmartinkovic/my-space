@@ -39,6 +39,7 @@ Created by the migration of the first table that uses them. When an enum becomes
 | `auth_event_kind` | `setup_completed`, `login_succeeded`, `login_failed`, `passkey_added`, `passkey_removed`, `recovery_code_used`, `recovery_codes_regenerated`, `session_revoked`, `ical_token_rotated`, `auth_reset` |
 | `ical_feed` | `sports`, `school` |
 | `data_source` | `open_meteo`, `football_data`, `jolpica`, `openf1`, `telegram`, `web_push` |
+| `backup_run_kind` | `backup`, `restore_drill` |
 
 ---
 
@@ -281,7 +282,7 @@ PK `(source data_source, cache_key text)` · `payload jsonb` · `http_status sma
 PK `source data_source` · `last_success_at NULL` · `last_failure_at NULL` · `last_error text NULL` · `consecutive_failures integer DEFAULT 0 CHECK (>= 0)`.
 
 ### `backup_run`
-`id` uuid PK · `started_at` · `finished_at NULL` · `succeeded boolean NULL` (NULL = running) · `size_bytes bigint NULL` · `message text NULL`. CHECKs: `finished_at` and `succeeded` are both NULL or both set, `finished_at >= started_at`, `size_bytes >= 0`. Written by `backend backup:record` CLI from the backup script.
+`id` uuid PK · `kind backup_run_kind DEFAULT 'backup'` · `started_at` · `finished_at NULL` · `succeeded boolean NULL` (NULL = running) · `size_bytes bigint NULL` (for a drill: the restored archive) · `message text NULL`. CHECKs: `finished_at` and `succeeded` are both NULL or both set, `finished_at >= started_at`, `size_bytes >= 0`. Written by `backend backup:record` CLI from the backup script (`kind` omitted = `backup`) and the restore drill (`--kind restore_drill`). The System page's last backup reads only `kind = 'backup'`, so a newer drill never hides a failed backup.
 
 ### Scheduled jobs
 Owned by pg-boss in schema `pgboss` (created/migrated by pg-boss itself, excluded from Drizzle migrations). Job names and cron schedules are code (`apps/backend/src/jobs/registry.ts`).

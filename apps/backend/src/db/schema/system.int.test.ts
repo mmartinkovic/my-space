@@ -79,6 +79,12 @@ describe('backup_run', () => {
     expect(row).toMatchObject(run);
   });
 
+  it('treats a run without a kind as a backup', async () => {
+    const [row] = await db.insert(backupRun).values({ startedAt: at }).returning();
+
+    expect(row?.kind).toBe('backup');
+  });
+
   it.each<[string, NewBackupRun, string]>([
     [
       'a finish time without an outcome',
