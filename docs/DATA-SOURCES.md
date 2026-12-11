@@ -102,21 +102,29 @@ Budget: < 50 req/day (schedule + results), well under 500/h; limiter at 2 req/s.
 | Base | `https://api.openf1.org/v1/` (JSON; `csv=true` for CSV) |
 | Free | **Historical data from 2023**, no key. Data becomes "historical" **30 min after a session ends** |
 | Live | Paid (€9.90/mo, OAuth2 token, MQTT/WebSocket) — **not used** |
-| Limits | Free: **3 req/s, 30 req/min** |
+| Limits | Free: **3 req/s, 30 req/min**. Limiter (`createOpenF1Limiter`): buckets `{ burst: 1, intervalMs: 1000 }` + `{ burst: 3, intervalMs: 2500 }` → ≤ 2 per second, ≤ 27 per minute |
 | Licence | CC BY-NC-SA 4.0, personal/non-commercial; credit not required (we credit anyway) |
 
 Endpoints (filters: any attribute, operators `= < <= > >=`, `session_key=latest`):
 | Purpose | Endpoint |
 |---|---|
-| Map our sessions → OpenF1 | `GET /sessions?year=YYYY&country_name=…` → `session_key, meeting_key, session_name, date_start, date_end` |
-| Fast session result | `GET /session_result?session_key=K` (`position, driver_number, dnf, dns, dsq, gap_to_leader`) |
+| Map our sessions → OpenF1 | `GET /sessions?year=YYYY` (whole season, one request) → `session_key, meeting_key, session_name, date_start, date_end, country_name, location, year, is_cancelled` |
+| Fast session result | `GET /session_result?session_key=K` → `position, driver_number, number_of_laps, points, dnf, dns, dsq, duration, gap_to_leader` |
 | Laps | `GET /laps?session_key=K&driver_number=N` (`lap_number, lap_duration, sectors, is_pit_out_lap`) |
 | Tyre strategy | `GET /stints?session_key=K` (`compound, lap_start, lap_end, tyre_age_at_start`) |
 | Track outline | `GET /location?session_key=K&driver_number=N&date>=T1&date<T2` (x,y,z ≈ 3.7 Hz, arbitrary origin) — one fast lap of one driver |
 | Drivers (number ↔ name) | `GET /drivers?session_key=K` |
 
 Usage: fetched on demand when the user opens a comparison/track view, then cached **permanently** (historical data is immutable). Circuit outline computed once per circuit (≈ 300–400 points for one lap), downsampled, stored in `f1_circuit_outline`.
-Unverified (docs page partly truncated during research): exact field lists of `session_result`, `stints`, `sessions`; pagination/result-size limits. Verify with a live request in P7-01 and update this file.
+Observed in live responses (P3-04a, 2026-12-11; fixtures in `apps/backend/src/integrations/openf1/__fixtures__/`):
+- **Empty result = `404`** with body `{"detail":"No results found."}` (e.g. `session_result` before the data is there, or the 2026 Las Vegas FP1, which has none). The client treats exactly this body as an empty list (`fetchJson` option `notFoundSchema`), so it is not counted as a source failure; any other `404` is.
+- `sessions`: times carry an offset (`2026-03-08T04:00:00+00:00`). `session_name` is `Practice 1/2/3`, `Sprint Qualifying`, `Sprint`, `Qualifying`, `Race`; pre-season testing is `Day 1` … (left out). Cancelled sessions stay listed with `is_cancelled: true` (2026: Bahrain, Saudi Arabia). The 2027 calendar was already listed in December 2026 with 8-digit keys (`92713091`), while 2026 sessions have 5-digit keys: **unverified whether keys of future sessions stay the same**, so a session is mapped only once it has taken place (P3-04b).
+- `country_name` does not match Jolpica (`United States` vs `USA`, `United Kingdom` vs `UK`; the 2026 Kuala Lumpur round is listed under `Bahrain`), and start times can differ (2026 Miami race: OpenF1 17:00 UTC, Jolpica 20:00 UTC). Mapping rule (`findOpenF1Session`): same session type, not cancelled, closest `date_start` within 24 h of our start (sessions of one type are ≥ 6 days apart).
+- `session_result`: `position` is an integer, `null` or a string such as `RT` (both = not classified; a classified driver can still have `dnf: true`). `points` only in races and sprints. Race/sprint/practice: `duration` and `gap_to_leader` are seconds or `null`, `gap_to_leader` of a lapped driver is `"+1 LAP"` / `"+N LAPS"`; qualifying and sprint qualifying: both are 3-item arrays (Q1–Q3) of seconds or `null`. `number_of_laps` can be `null` (a disqualified driver). All 114 session results of 2026 parse with the schema.
+- The whole 2026 season (131 sessions, ≈ 48 KB) came in one response; pagination/result-size limits are still undocumented.
+
+Assumptions (P3-04a): the 24 h match tolerance; any string `position` means not classified; a `gap_to_leader` text other than `+N LAP(S)` is mapped to no gap instead of failing the response.
+Still unverified: field lists of `stints`, `laps`, `location`, `drivers` (verify in P7-01).
 Fallback: comparison falls back to Jolpica-only metrics (points, quali H2H, avg finish); track view shows no outline.
 
 ---
