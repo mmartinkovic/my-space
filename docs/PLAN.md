@@ -665,16 +665,36 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 ## Phase 2 — School & inbox
 
 ### P2-01 Subjects & deadlines
-#### [ ] P2-01a Deadlines backend
-- **Files:** `apps/backend/src/db/schema/{school,notifications}.ts`, migration, `apps/backend/src/modules/deadlines/**`, `packages/core-schemas/src/deadlines.ts`, tests
-- **Do:** also add `notification.deadline_id` (FK ON DELETE CASCADE, index, `deadline_reminder` ⇒ NOT NULL, `num_nonnulls` check over the reference columns that exist) per DATA-MODEL.md `notification`.
-- **Done:** integration CRUD + validation + constraint (`done` ⇔ `completed_at`).
-- **Ctx:** features/deadlines.md, DATA-MODEL.md "School", `notification`. **Deps:** P0-06a, P1-02a
+P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by autopilot 2026-12-11): the original scope (tables, notification reference, API contract, repository, routes and wiring) touches about 16 files. a4 is new: subject management in Settings (P2-01c) and the subject filter (P2-01b) need a subjects API that no subtask owned.
+
+#### [ ] P2-01a1 School tables & `notification.deadline_id`
+- **Files:** `apps/backend/src/db/schema/{school,notifications,enums,index}.ts`, migration, `packages/core-schemas/src/{deadlines,index}.ts` (enums only), `apps/backend/src/db/schema/{school,notifications}.int.test.ts`, `docs/DATA-MODEL.md`
+- **Do:** `subject` and `deadline` per DATA-MODEL.md "School" (enums `subject_status`, `deadline_priority`, `deadline_status`; the last two derive from `core-schemas`). Add `notification.deadline_id` (FK ON DELETE CASCADE, index, `deadline_reminder` ⇒ NOT NULL, `num_nonnulls` check over the reference columns that exist) per DATA-MODEL.md `notification`.
+- **Done:** constraint tests: `done` ⇔ `completed_at`, title length, subject `code` unique and colour format, subject FK RESTRICT, deleting a deadline cascades to its notifications, `deadline_reminder` without `deadline_id` rejected.
+- **Ctx:** DATA-MODEL.md "School", `notification`. **Deps:** P1-02a
+
+#### [ ] P2-01a2 Deadlines API contract & repository
+- **Files:** `packages/core-schemas/src/{deadlines,deadlines.test}.ts`, `apps/backend/src/modules/deadlines/{repository.ts,repository.int.test.ts}`
+- **Do:** zod schemas: create request (title 1–200 trimmed, `subjectId` nullable, `dueAt` ISO instant, priority default `medium`, notes, `reminderOffsetsDays` nullable array of 1–30 without duplicates), update request (partial, plus `status`), list query (`status`, `subjectId`), deadline response. Repository: list ("Open" sorted by `due_at`; "Done" = completed in the last 60 days, newest first; optional subject filter), get, create, update (status `done` sets `completed_at`, `open` clears it; `updated_at` set), delete; unknown `subjectId` → typed error, not a raw FK violation.
+- **Done:** schema unit tests (title bounds, offsets); repository int tests (list order and 60-day window, done/reopen sets/clears `completed_at`, unknown subject, missing id).
+- **Ctx:** features/deadlines.md "Rules", DATA-MODEL.md "School". **Deps:** P2-01a1
+
+#### [ ] P2-01a3 Deadlines routes & wiring
+- **Files:** `apps/backend/src/modules/deadlines/{routes.ts,routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
+- **Do:** `GET /api/deadlines`, `POST /api/deadlines` (201), `GET /api/deadlines/:id`, `PATCH /api/deadlines/:id`, `DELETE /api/deadlines/:id` (204); registered only with the `api` role.
+- **Done:** integration CRUD + validation (400 on bad input, 404 on a missing id, 401 without a session); route-enumeration test lists the deadline routes and stays green.
+- **Ctx:** features/deadlines.md. **Deps:** P2-01a2, P0-06a
+
+#### [ ] P2-01a4 Subjects API
+- **Files:** `packages/core-schemas/src/{subjects,subjects.test,index}.ts`, `apps/backend/src/modules/deadlines/{subjects.repository.ts,subjects.routes.ts,subjects.routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
+- **Do:** `GET /api/subjects` (active first, then archived), `POST /api/subjects` (201; `code` uppercase letters/digits, unique → 409), `PATCH /api/subjects/:id` (name, colour, code, `status` active/archived). No delete: deadlines reference subjects with RESTRICT, archiving hides them.
+- **Done:** schema unit tests (code and colour format); integration: create, duplicate code → 409, archive, 401 without a session; route-enumeration test stays green.
+- **Ctx:** features/settings-and-system.md "Settings" (School row), DATA-MODEL.md `subject`. **Deps:** P2-01a1, P0-06a
 
 #### [ ] P2-01b School UI: list, filters, form
 - **Files:** `apps/web/src/features/school/**`, `apps/web/src/app/school/**`, countdown formatter in `core-i18n`
 - **Done:** countdown formatter unit tests; component test of filters.
-- **Ctx:** features/deadlines.md. **Deps:** P2-01a, P0-07a
+- **Ctx:** features/deadlines.md. **Deps:** P2-01a3, P2-01a4, P0-07a
 
 #### [ ] P2-01c Subjects in settings
 - **Files:** `apps/web/src/features/school/settings/**`
@@ -690,7 +710,7 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 #### [ ] P2-02b Reminder planner wiring
 - **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, tests
 - **Done:** integration: update reschedules, done cancels, reopen re-plans.
-- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a, P1-02c
+- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P1-02c
 
 #### [ ] P2-02c Reminder settings UI
 - **Files:** settings defaults + per-deadline override in `apps/web/src/features/school/**`
@@ -701,7 +721,7 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 #### [ ] P2-03a Inbox backend
 - **Files:** `apps/backend/src/db/schema/inbox.ts`, migration, `apps/backend/src/modules/inbox/**`, URL extraction in `core-domain`, tests
 - **Done:** URL extraction unit tests; atomic convert-to-deadline integration test.
-- **Ctx:** features/inbox.md, DATA-MODEL.md "Inbox". **Deps:** P2-01a
+- **Ctx:** features/inbox.md, DATA-MODEL.md "Inbox". **Deps:** P2-01a2
 
 #### [ ] P2-03b Inbox UI
 - **Files:** `apps/web/src/features/inbox/**` (global "+" capture, list, triage → deadline / archive / delete, history)
@@ -817,7 +837,7 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Files:** schema `ical_feed_token`, migration, `apps/backend/src/modules/ical/{routes.ts,service.ts}`, Caddyfile log filter, tests
 - **Do:** sports + school feeds, hashed tokens, rotation with step-up, `last_accessed_at`.
 - **Done:** integration: no score in the feed; rotation → old token 404; public allowlist unchanged except the feed route.
-- **Ctx:** features/ical-feed.md, SECURITY.md §2 (I1). **Deps:** P3-07a, P3-06a, P2-01a, P0-06e
+- **Ctx:** features/ical-feed.md, SECURITY.md §2 (I1). **Deps:** P3-07a, P3-06a, P2-01a2, P0-06e
 
 #### [ ] P3-07c Calendar feeds settings UI (owner test)
 - **Files:** `apps/web/src/features/settings/calendar-feeds/**`

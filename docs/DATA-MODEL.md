@@ -147,7 +147,7 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 
 `CHECK (num_nonnulls(sport_event_id, deadline_id, category_id) <= 1)` and per-type reference check (e.g. `type IN ('football_kickoff','football_result','f1_session_start','f1_result')` ⇒ `sport_event_id IS NOT NULL`).
 Indexes: partial `(scheduled_for) WHERE status = 'pending'`; `(sport_event_id)`, `(deadline_id)`, `(category_id)`; `(created_at DESC)` for the System page.
-The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`deadline` P2-01a, `sport_event` P3-01a, `budget_category` P5-01b); the table itself exists since P1-02a.
+The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`deadline` P2-01a1, `sport_event` P3-01a, `budget_category` P5-01b); the table itself exists since P1-02a.
 
 ### `notification_delivery`
 `id` uuid PK · `notification_id` FK ON DELETE CASCADE · `channel channel` · `status delivery_status` · `provider_message_id text NULL` (Telegram `message_id`, used to edit on "watched") · `error text NULL` (`CHECK ((status = 'failed') = (error IS NOT NULL))`) · `attempted_at`.
