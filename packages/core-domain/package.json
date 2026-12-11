@@ -15,6 +15,7 @@
     "@projectu/core-config": "workspace:*"
   },
   "dependencies": {
-    "@date-fns/tz": "1.5.0"
+    "@date-fns/tz": "1.5.0",
+    "@projectu/core-schemas": "workspace:*"
   }
 }
