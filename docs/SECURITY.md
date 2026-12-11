@@ -165,6 +165,9 @@ Implementation (P0-06a): the allowlist is `publicRoutes` in `apps/backend/src/pl
 
 Push endpoints (P1-01a3): a Web Push subscription is the one URL the client supplies that the server later POSTs to, so it is the only exception to E3, and a narrow one. `pushSubscribeRequestSchema` (`core-schemas`) accepts an endpoint only when it is `https://`, a lowercase DNS host without port or user info, a path of printable ASCII, at most 2048 characters, and the host is a push service listed in DATA-SOURCES.md §7: exactly `fcm.googleapis.com` or `updates.push.services.mozilla.com`, or a subdomain of `push.apple.com` or `notify.windows.com`. Endpoints that are not already in that form are refused, not normalised, so the host checked is the host connected to. Adding a push service means verifying its host in official docs, adding it to DATA-SOURCES.md §7 and to `pushServiceHosts`. The full endpoint is a capability URL: the API returns only its host (`endpointHost`).
 
+### Assumptions (P1-01a4, 2026-12-11)
+- Renaming and deleting a push subscription need a full session but no step-up: a subscription grants no access, and a deleted device subscribes again from its settings.
+
 ### Assumptions (P1-01a3, 2026-12-10)
 - Besides Apple (the iPhone), the push services of Chrome, Firefox and Edge are allowed, so the desktop browsers can subscribe too; each host is verified in its vendor's docs (DATA-SOURCES.md §7). The legacy pre-VAPID FCM host `android.googleapis.com` is not allowed.
 - Keys are accepted with or without `=` padding (web.dev shows padded examples) and stored unpadded; standard-base64 characters (`+`, `/`) are refused.
