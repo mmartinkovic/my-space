@@ -94,6 +94,35 @@ describe('successful request', () => {
         'x-auth-token': secret,
       },
     });
+    expect(requests[0]?.headers).not.toHaveProperty('content-type');
+  });
+
+  it('POSTs the body as JSON', async () => {
+    let received = '';
+    handler = (request, response) => {
+      request.setEncoding('utf8');
+      request.on('data', (chunk: string) => {
+        received += chunk;
+      });
+      request.on('end', () => {
+        validReply(request, response);
+      });
+    };
+
+    const result = await fetchJson({
+      source: 'telegram',
+      url,
+      schema,
+      limiter,
+      body: { chat_id: 1, text: 'a < b & "c"' },
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: 1, name: 'first' } });
+    expect(requests[0]).toMatchObject({
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+    });
+    expect(JSON.parse(received)).toEqual({ chat_id: 1, text: 'a < b & "c"' });
   });
 });
 
@@ -197,6 +226,37 @@ describe('429', () => {
     handler = reply(429, '', headers);
 
     expect(await fetchItem()).toEqual({ ok: false, error: { kind: 'rate-limited', retryAfterMs } });
+  });
+
+  const readRetryAfterSeconds = (json: unknown): number | undefined =>
+    z.object({ retry_after: z.number() }).safeParse(json).data?.retry_after;
+
+  it.each<[string, Handler, number]>([
+    ['the body when there is no header', reply(429, '{"retry_after":7}'), 7_000],
+    ['the header over the body', reply(429, '{"retry_after":7}', { 'retry-after': '3' }), 3_000],
+    [
+      'the body when the header is unreadable',
+      reply(429, '{"retry_after":7}', { 'retry-after': 'soon' }),
+      7_000,
+    ],
+    ['the default for a body that is not JSON', reply(429, 'busy'), 60_000],
+    ['the default for a body without the wait', reply(429, '{"ok":false}'), 60_000],
+    ['the default for a negative wait', reply(429, '{"retry_after":-1}'), 60_000],
+  ])('takes the wait from %s', async (_case, rateLimited, retryAfterMs) => {
+    handler = rateLimited;
+
+    expect(
+      await fetchJson({ source: 'telegram', url, schema, limiter, readRetryAfterSeconds }),
+    ).toEqual({ ok: false, error: { kind: 'rate-limited', retryAfterMs } });
+  });
+
+  it('ignores a wait in the body when the source does not read it', async () => {
+    handler = reply(429, '{"retry_after":7}');
+
+    expect(await fetchItem()).toEqual({
+      ok: false,
+      error: { kind: 'rate-limited', retryAfterMs: 60_000 },
+    });
   });
 
   it('sends nothing during the pause and counts it as one failure', async () => {

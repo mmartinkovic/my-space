@@ -639,10 +639,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Ctx:** features/notifications.md, features/settings-and-system.md. **Deps:** P1-02d, P0-12b
 
 ### P1-03 Telegram outbound
-#### [ ] P1-03a Telegram client
+#### [x] P1-03a Telegram client
 - **Files:** `apps/backend/src/integrations/telegram/{client.ts,html.ts,schemas.ts}`, `apps/backend/src/integrations/http/fetch-json.ts` (POST, `retry_after` from the body), `docs/DATA-SOURCES.md` §6, tests
 - **Do:** verify HTML formatting rules in the Bot API docs and record them; escaping; `sendMessage`, `editMessageText`, `answerCallbackQuery`; 429 `retry_after`; ≤ 4096 truncation helper.
 - **Done:** escaping tests (all special chars, user content with `<`, `&`); client tests against a local fake Bot API.
+- **Notes (done 2026-12-11):** HTML rules, response envelope, `ResponseParameters` and the used method parameters recorded in DATA-SOURCES.md §6. `fetchJson` gained `body` (JSON POST with `content-type: application/json`) and `readRetryAfterSeconds(json)`: on a 429 a readable `Retry-After` header wins, then the body value, then 60 s. Messages are built with the `tgHtml` template tag, which escapes `& < > "` in every interpolated value and returns an opaque `TelegramHtml` (module-private symbol, so it cannot be forged); `renderHtml` gives the string. The tag is deliberately not named `html`: Prettier formats `html`-tagged templates as HTML and rewrote a `\n`. `truncateText(text, max = 4096)` cuts plain text before escaping, counts UTF-16 code units and never splits a surrogate pair. `createTelegramClient({ fetchJson, token, apiUrl?, limiter? })` → `sendMessage` / `editMessageText` (`{ chatId, text: TelegramHtml, keyboard? }` → `{ messageId, chatId }`) and `answerCallbackQuery` (→ `null`), always `parse_mode: "HTML"`, source `telegram`; it throws at creation for a token that is not `<digits>:<[A-Za-z0-9_-]>`. Default limiter: 1 request per 1.1 s for all calls. Nothing is wired in `main.ts` and `TELEGRAM_BOT_TOKEN` is not read by `config.ts` yet: P1-03b does that. The client does not truncate (cutting HTML could break tags); callers truncate their plain parts.
 - **Ctx:** DATA-SOURCES.md §6. **Deps:** P0-09c
 
 #### [ ] P1-03b Telegram channel & system alerts
