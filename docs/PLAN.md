@@ -1044,6 +1044,7 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 ### P8-02 IPv6 calculator
 #### [ ] P8-02a IPv6 library
 - **Files:** `packages/core-nettools/src/ipv6/**`
+- **Do:** besides the calculator functions, `ipv6ReverseName` (nibble form under `ip6.arpa`) for the DNS PTR auto-reverse of P8-03b.
 - **Done:** IPv6 part of features/network-tools.md "Acceptance criteria".
 - **Ctx:** features/network-tools.md. **Deps:** P8-01a
 
@@ -1052,10 +1053,19 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Ctx:** features/network-tools.md. **Deps:** P8-02a, P8-01c
 
 ### P8-03 DNS lookup
-#### [ ] P8-03 DNS lookup (DoH)
-- **Files:** `packages/core-nettools/src/doh/**`, web UI, CSP `connect-src`
-- **Done:** schema tests on recorded responses; fallback test with a fake `fetch`.
-- **Ctx:** DATA-SOURCES.md §5. **Deps:** P0-07b
+Split on 2026-12-11 (size rule) into a and b: the original scope (DoH zod schema, client with fallback, recorded fixtures, PTR auto-reverse, ten record types, and the whole web UI with the compare-both-resolvers toggle and its sk/en texts) was ~14 files. The CSP `connect-src` for both DoH hosts is already in place since P0-07b. "Deps: P8-03" elsewhere means both are merged.
+
+#### [ ] P8-03a DoH client library
+- **Files:** `packages/core-nettools/{package.json,src/index.ts}` (+ `pnpm-lock.yaml`), `packages/core-nettools/src/doh/**` (incl. recorded fixtures)
+- **Do:** `zod` dependency for `core-nettools` (already used in the workspace); record types `A, AAAA, CNAME, MX, TXT, NS, SOA, CAA, PTR, SRV` as an `as const` list with their numeric codes; zod schema of the DoH JSON response (DATA-SOURCES.md §5: `Status, TC, RD, RA, AD, CD, Question[], Answer[{name,type,TTL,data}]`, unknown fields ignored, `Answer` optional) and RCODE → name (`NOERROR`, `NXDOMAIN`, `SERVFAIL`, …); query building (name trimmed and checked, type → URL with `Accept: application/dns-json`); PTR auto-reverse for an IPv4 address (`in-addr.arpa`); `lookupDns({ name, type, fetch })` with `fetch` injected: Cloudflare first, Google on network error or 5xx, returning a `Result` that names the resolver used, or a failure (`network` | `http` | `invalid-response`); `lookupDnsOnResolver` for the compare toggle.
+- **Done:** schema tests on recorded responses (Cloudflare and Google, NOERROR with answers, NXDOMAIN, at least MX/TXT/SOA data); fallback test with a fake `fetch` (network error and 5xx fall back, 4xx and a schema failure do not); table tests for name checks and IPv4 reverse names.
+- **Ctx:** DATA-SOURCES.md §5. **Deps:** P0-01c
+
+#### [ ] P8-03b DNS lookup UI
+- **Files:** `apps/web/src/features/tools/dns/**` + tests, `apps/web/src/app/tools/dns/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** form with name + record type; shows status name, answers (name, type, TTL, data), the AD (DNSSEC) flag and the resolver that answered; compare-both-resolvers toggle (both queried, shown side by side); PTR auto-reverse for IPv4 and IPv6 addresses (IPv6 via `ipv6ReverseName` from P8-02a); linked from the tools page of P8-01c.
+- **Done:** component tests with a fake `fetch`: invalid name rejected, NXDOMAIN status shown, answers table, fallback resolver named, compare toggle shows both.
+- **Ctx:** DATA-SOURCES.md §5, features/network-tools.md. **Deps:** P8-03a, P8-02a, P8-01c, P0-07b
 
 ### P8-04 Encoders, hashes, whoami, ports
 #### [ ] P8-04a Encoders & hashes
