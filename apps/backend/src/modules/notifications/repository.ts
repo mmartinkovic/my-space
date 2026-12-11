@@ -8,7 +8,7 @@ export type NotificationRow = typeof notification.$inferSelect;
 /** The planned part of a notification: what a planner decides, the rest is the dispatcher's. */
 export type PlannedNotificationValues = Pick<
   NotificationRow,
-  'type' | 'dedupeKey' | 'scheduledFor' | 'expiresAt' | 'params'
+  'type' | 'dedupeKey' | 'scheduledFor' | 'expiresAt' | 'sportEventId' | 'params'
 >;
 
 /**

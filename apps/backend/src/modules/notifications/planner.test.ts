@@ -18,6 +18,7 @@ const planned = (
   dedupeKey: `football:kickoff:m1:${String(minutesBefore)}`,
   scheduledFor: new Date(kickoff.getTime() - minutesBefore * 60_000),
   expiresAt: kickoff,
+  sportEventId: 'event-1',
   params: { minutesBefore },
   ...overrides,
 });
@@ -94,6 +95,12 @@ describe('planChanges', () => {
     {
       name: 'reschedules a pending notification whose params changed',
       existing: [stored(60, { params: { minutesBefore: 15 } })],
+      desired: [planned(60)],
+      expected: [{ kind: 'reschedule', id: 'id-60', notification: planned(60) }],
+    },
+    {
+      name: 'reschedules a pending notification whose sport event changed',
+      existing: [stored(60, { sportEventId: 'event-0' })],
       desired: [planned(60)],
       expected: [{ kind: 'reschedule', id: 'id-60', notification: planned(60) }],
     },

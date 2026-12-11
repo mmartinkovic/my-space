@@ -1,7 +1,7 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/db.ts';
-import { notification } from '../../db/schema/index.ts';
+import { competition, notification, sportEvent } from '../../db/schema/index.ts';
 import { type DesiredNotification, upsertDesired } from './planner.ts';
 
 const database = await createTestDatabase();
@@ -21,12 +21,36 @@ const later = new Date(now.getTime() + 5 * minute);
 const kickoff = new Date('2026-12-13T16:30:00Z');
 const scope = 'football:kickoff:m1';
 
+const insertMatch = async (externalId: string): Promise<string> => {
+  const [premierLeague] = await db.select().from(competition).where(eq(competition.code, 'PL'));
+  if (premierLeague === undefined) throw new Error('The PL competition is not seeded');
+  const [row] = await db
+    .insert(sportEvent)
+    .values({
+      kind: 'football_match',
+      sport: 'football',
+      competitionId: premierLeague.id,
+      provider: 'football_data',
+      externalId,
+      startsAt: kickoff,
+      endsAt: new Date(kickoff.getTime() + 2 * 60 * minute),
+      status: 'scheduled',
+      isFollowed: true,
+    })
+    .returning({ id: sportEvent.id });
+  if (row === undefined) throw new Error('Insert returned no sport event');
+  return row.id;
+};
+
+const matchId = await insertMatch('m1');
+
 const reminder = (minutesBefore: number, start: Date = kickoff): DesiredNotification => ({
   type: 'football_kickoff',
   params: { minutesBefore },
   dedupeKey: `${scope}:${String(minutesBefore)}`,
   scheduledFor: new Date(start.getTime() - minutesBefore * minute),
   expiresAt: start,
+  sportEventId: matchId,
 });
 
 const rows = () =>
@@ -59,6 +83,7 @@ describe('upsertDesired', () => {
         status: 'pending',
         scheduledFor: reminder(15).scheduledFor,
         expiresAt: kickoff,
+        sportEventId: matchId,
         params: { minutesBefore: 15 },
         attempts: 0,
         createdAt: now,
@@ -111,6 +136,22 @@ describe('upsertDesired', () => {
         updatedAt: later,
       },
     ]);
+  });
+
+  it('moves a pending notification to another sport event', async () => {
+    await upsertDesired({ db, scope, desired: [reminder(60)], now });
+    const replayId = await insertMatch('m1-replay');
+
+    const summary = await upsertDesired({
+      db,
+      scope,
+      desired: [{ ...reminder(60), sportEventId: replayId }],
+      now: later,
+    });
+
+    expect(summary).toEqual({ insert: 0, reschedule: 1, revive: 0, cancel: 0 });
+    const [moved] = await db.select().from(notification);
+    expect(moved).toMatchObject({ sportEventId: replayId, status: 'pending', updatedAt: later });
   });
 
   it('cancels pending notifications that are no longer desired', async () => {

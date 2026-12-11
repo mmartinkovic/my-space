@@ -15,12 +15,17 @@ export type DesiredNotification = NotificationParams & {
   readonly scheduledFor: Date;
   /** `null` = never expires. */
   readonly expiresAt: Date | null;
+  /**
+   * The sport event of a kickoff/session reminder or result (required for those types by
+   * `notification_sport_event_check`); `null` for every other type.
+   */
+  readonly sportEventId: string | null;
 };
 
 /** The stored state the planner compares against. */
 export type ExistingNotification = Pick<
   NotificationRow,
-  'id' | 'status' | 'type' | 'dedupeKey' | 'scheduledFor' | 'expiresAt' | 'params'
+  'id' | 'status' | 'type' | 'dedupeKey' | 'scheduledFor' | 'expiresAt' | 'sportEventId' | 'params'
 >;
 
 /** One write that brings the stored notifications of a scope to the desired state. */
@@ -54,6 +59,7 @@ const hasSamePlan = (existing: ExistingNotification, desired: PlannedNotificatio
   existing.type === desired.type &&
   sameInstant(existing.scheduledFor, desired.scheduledFor) &&
   sameInstant(existing.expiresAt, desired.expiresAt) &&
+  existing.sportEventId === desired.sportEventId &&
   isDeepStrictEqual(existing.params, desired.params);
 
 const isExpired = ({ expiresAt }: PlannedNotificationValues, now: Date): boolean =>
@@ -74,7 +80,7 @@ const toPlannedValues = ({
     throw new RangeError(`Invalid notification scope "${scope}"`);
   }
   const seenKeys = new Set<string>();
-  return desired.map(({ dedupeKey, scheduledFor, expiresAt, ...typed }) => {
+  return desired.map(({ dedupeKey, scheduledFor, expiresAt, sportEventId, ...typed }) => {
     if (!isInScope({ scope, dedupeKey })) {
       throw new RangeError(`Dedupe key "${dedupeKey}" is outside the scope "${scope}"`);
     }
@@ -86,7 +92,7 @@ const toPlannedValues = ({
       throw new RangeError(`Invalid date in the notification "${dedupeKey}"`);
     }
     const { type, params } = notificationParamsSchema.parse(typed);
-    return { type, dedupeKey, scheduledFor, expiresAt, params };
+    return { type, dedupeKey, scheduledFor, expiresAt, sportEventId, params };
   });
 };
 
