@@ -47,6 +47,7 @@ Fallback: last cached forecast with "stale" badge; brief omits weather section w
 | Terms | No terms/attribution page found (unverified). Personal use, cache aggressively, show "Football data provided by football-data.org" as courtesy |
 
 IDs: Liverpool FC = **64** (TLA `LIV`), FC Barcelona = **81** (TLA `FCB`) — from doc examples; confirm via `/v4/teams/64` in P3-01b.
+Competition ids (verified 2026-12-11 in the lookup tables <https://docs.football-data.org/general/v4/lookup_tables.html>): PL = **2021**, PD = **2014**, CL = **2001**; the codes can be used wherever an id is accepted. Seeded into `competition` (P3-01a).
 Big-list teams (PL): IDs resolved at runtime from `/v4/competitions/PL/teams` by TLA (`LIV, MUN, MCI, CHE, TOT, ARS`) and stored in `team`.
 
 Endpoints (base `https://api.football-data.org/v4`):

@@ -5,11 +5,14 @@
 export {
   authEventKindEnum,
   backupRunKindEnum,
+  bigMatchReasonEnum,
   challengeKindEnum,
   channelEnum,
   clientKindEnum,
   dataSourceEnum,
   deliveryStatusEnum,
+  eventKindEnum,
+  eventStatusEnum,
   f1SessionTypeEnum,
   localeEnum,
   notificationStatusEnum,
@@ -26,4 +29,5 @@ export {
   notificationPreference,
 } from './notifications.ts';
 export { pushSubscription } from './push.ts';
+export { competition, footballMatch, sportEvent, team } from './sports.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
