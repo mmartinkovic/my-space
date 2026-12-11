@@ -719,10 +719,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 ## Phase 3 — Sports core
 
 ### P3-01 football-data integration & fixtures sync
-#### [ ] P3-01a Sports tables & seeds
+#### [x] P3-01a Sports tables & seeds
 - **Files:** `apps/backend/src/db/schema/{sports,notifications}.ts`, migration, seeds (competitions PL, PD, CL)
 - **Do:** `competition`, `team`, `sport_event`, `football_match`; add `notification.sport_event_id` (FK ON DELETE CASCADE, index, per-type reference check, `num_nonnulls` check) per DATA-MODEL.md `notification`. Reuse the `sport` and `f1_session_type` enums from P1-02a.
 - **Done:** constraint tests (unique `(provider, external_id)`, one headline per matchday).
+- **Notes (done 2026-12-11):** migrations `0008_sports` (enums `event_kind`, `event_status`, `big_match_reason`, the four tables, `notification.sport_event_id` with its FK, index, `notification_reference_check` = `num_nonnulls(sport_event_id) <= 1` and `notification_sport_event_check` for the four sport types) and the custom `0009_seed_competitions` (PL / PD / CL with `provider = 'football_data'` and football-data ids 2021 / 2014 / 2001, verified in the provider's lookup tables and recorded in DATA-SOURCES.md §2, all `followed`). The new enums stay backend-only until the sports API contract (P3-06a) needs them. `provider` uses `data_source` values; `football_match.score_duration` is checked against `REGULAR` / `EXTRA_TIME` / `PENALTY_SHOOTOUT` (both recorded in DATA-MODEL.md assumptions). Also touched: `db/schema/{enums,index}.ts`, `db/schema/notifications.int.test.ts` (sport-event reference tests), DATA-MODEL.md, DATA-SOURCES.md §2.
 - **Ctx:** DATA-MODEL.md "Sports" (`competition` … `football_match`), `notification`. **Deps:** P0-04c, P1-02a
 
 #### [ ] P3-01b football-data client & mapper (recorded fixtures)

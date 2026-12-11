@@ -57,3 +57,16 @@ export const notificationStatusEnum = pgEnum('notification_status', notification
 export const channelEnum = pgEnum('channel', channels);
 
 export const deliveryStatusEnum = pgEnum('delivery_status', deliveryStatuses);
+
+export const eventKindEnum = pgEnum('event_kind', ['football_match', 'f1_session']);
+
+export const eventStatusEnum = pgEnum('event_status', [
+  'scheduled',
+  'live',
+  'finished',
+  'postponed',
+  'cancelled',
+]);
+
+/** Why a football match is one of the main matches of the round (features/football.md). */
+export const bigMatchReasonEnum = pgEnum('big_match_reason', ['favourite_team', 'round_headline']);

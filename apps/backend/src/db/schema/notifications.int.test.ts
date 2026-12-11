@@ -9,6 +9,7 @@ import {
   notificationDelivery,
   notificationPreference,
 } from './notifications.ts';
+import { competition, sportEvent } from './sports.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
@@ -194,6 +195,63 @@ describe('notification', () => {
     const row = await insertNotification(values);
 
     expect(row).toMatchObject(values);
+  });
+});
+
+describe('notification sport event reference', () => {
+  const insertSportEvent = async () => {
+    const [premierLeague] = await db.select().from(competition).where(eq(competition.code, 'PL'));
+    if (premierLeague === undefined) throw new Error('The PL competition is not seeded');
+    const startsAt = new Date(Date.now() + 2 * HOUR_MS);
+    const [row] = await db
+      .insert(sportEvent)
+      .values({
+        kind: 'football_match',
+        sport: 'football',
+        competitionId: premierLeague.id,
+        provider: 'football_data',
+        externalId: uniqueDedupeKey(),
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 2 * HOUR_MS),
+        status: 'scheduled',
+        isFollowed: true,
+      })
+      .returning();
+    if (row === undefined) throw new Error('Insert returned no sport event');
+    return row;
+  };
+
+  it.each<[string, Partial<NewNotification>]>([
+    ['a kickoff reminder', { type: 'football_kickoff', params: { minutesBefore: 60 } }],
+    ['a football result', { type: 'football_result', params: {} }],
+    ['an F1 session reminder', { type: 'f1_session_start', params: { minutesBefore: 30 } }],
+    ['an F1 result', { type: 'f1_result', params: {} }],
+  ])('rejects %s without a sport event', async (_case, overrides) => {
+    await expectViolation(
+      db.insert(notification).values(newNotification(overrides)),
+      'notification_sport_event_check',
+    );
+  });
+
+  it('accepts a kickoff reminder for an event and deletes it with the event', async () => {
+    const event = await insertSportEvent();
+    const row = await insertNotification({
+      type: 'football_kickoff',
+      params: { minutesBefore: 60 },
+      sportEventId: event.id,
+    });
+
+    expect(row.sportEventId).toBe(event.id);
+
+    await db.delete(sportEvent).where(eq(sportEvent.id, event.id));
+    const remaining = await db.select().from(notification).where(eq(notification.id, row.id));
+    expect(remaining).toEqual([]);
+  });
+
+  it('leaves the reference empty on other types', async () => {
+    const row = await insertNotification();
+
+    expect(row.sportEventId).toBeNull();
   });
 });
 
