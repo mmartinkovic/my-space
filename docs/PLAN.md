@@ -808,9 +808,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/f1.md §2. **Deps:** P3-04a, P3-03c
 
 ### P3-05 Spoiler mode
-#### [ ] P3-05a Spoiler rule
+#### [x] P3-05a Spoiler rule
 - **Files:** `packages/core-domain/src/spoiler/**`
 - **Done:** table-driven tests (followed/unfollowed, watched, 24 h from finish, spoiler off, not finished).
+- **Notes (done 2026-12-11):** `resolveResultVisibility({ event: { isFollowed, finishedAt }, spoilerEnabledForSport, watchedAt, now, autoRevealHours })` → `visible` | `hidden { revealsAt }` | `not-finished`, the signature of ARCHITECTURE.md §6; "finished" means `finishedAt !== null`. `revealsAt = finishedAt + autoRevealHours` in absolute hours, visible from that instant on. `DEFAULT_AUTO_REVEAL_HOURS = 24`. Throws `RangeError` for `autoRevealHours` that is not a whole number ≥ 1 or an invalid `now` / `finishedAt`. The "result unavailable" edge case (no `finished_at` 24 h after `ends_at`) stays with the read endpoints (P3-05c). Also touched: `packages/core-domain/src/index.ts` (exports), features/spoiler-mode.md "Assumptions".
 - **Ctx:** features/spoiler-mode.md "Rule", ARCHITECTURE.md §6. **Deps:** P0-05b
 
 #### [ ] P3-05b Spoiler settings & watch API

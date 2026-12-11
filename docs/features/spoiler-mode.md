@@ -41,6 +41,11 @@ Returns a discriminated union: `visible` | `hidden { revealsAt }` | `not-finishe
 - Event without `finished_at` (provider never marked finished) → stays `not-finished`; sync job reconciles; after 24 h past `ends_at` the event is shown as "result unavailable".
 - Clock skew: rule uses server time only.
 
+## Assumptions
+- A watch counts whenever it was recorded, also before the event finished (marking a match watched while it runs is allowed); it never makes an unfinished event visible.
+- The reveal is exactly `finishedAt + autoRevealHours` in absolute hours (a DST change does not move it), and the result is visible from that instant on.
+- `spoiler_auto_reveal_hours` is a whole number ≥ 1; anything else is a programming error (`RangeError`). Settings validation (P3-05b) has to enforce the same range.
+
 ## Acceptance criteria
 - [ ] Table-driven unit tests for the rule (followed/not followed × spoiler on/off × watched × before/after 24 h × not finished).
 - [ ] Integration test: with spoiler on, `/api/sports/events`, brief payload, push payload, Telegram text and iCal for a finished match contain no score.
