@@ -760,9 +760,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/football.md "Favourites & followed events", "Sync & polling". **Deps:** P3-01a, P3-01b
 
 ### P3-02 Football live polling & results
-#### [ ] P3-02a Polling window rule
+#### [x] P3-02a Polling window rule
 - **Files:** `packages/core-domain/src/football/polling.ts`
 - **Done:** unit tests of the window logic.
+- **Notes (done 2026-12-11):** two exports: `matchdayPollingCadence({ now, matches })` → `{ kind: 'idle' } | { kind: 'poll', everyMinutes: 5 | 15 }` and the self-gating check `isMatchdayPollDue({ now, matches, lastPolledAt })` for P3-02b (polls once per epoch-aligned interval slot, so tick jitter never skips a poll). Matches carry our `event_status` (`EventStatus` type, local to `core-domain` until a shared one exists); `finished`, `postponed` and `cancelled` leave the window. Also touched `core-domain/src/index.ts` (exports) and `polling.test.ts`. Assumptions in DATA-SOURCES.md §2.
 - **Ctx:** DATA-SOURCES.md §2 (Matchday polling row). **Deps:** P0-05b
 
 #### [ ] P3-02b `football.poll-live` job
