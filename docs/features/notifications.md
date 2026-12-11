@@ -35,6 +35,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - A deferral that would land exactly on `expires_at` expires right away: the notification would already be stale when the dispatcher picks it up again.
 - Quiet-hours exemption is a fixed rule in `core-domain` (`isQuietHoursExempt`), not a setting: `morning_brief` and `system` notifications with reason `security_event` are sent at once; every other type, including any added later, is deferred.
 - DST follows [ADR 0011](../decisions/0011-time-handling.md): a skipped boundary moves forward by the gap, a repeated one counts at its first occurrence only. A window lying entirely in the skipped hour does not occur that night.
+- Planning: a cancelled notification that becomes desired again (a match un-postponed, a reminder offset added back) is revived as pending with a clean retry count; a notification whose expiry has already passed when it is planned is not created, and a pending one is cancelled; sent, failed, expired and sending notifications are never changed by a planner.
 
 ## Edge cases
 - Event time changes after planning → pending notification rescheduled; already-sent kickoff notification is not resent.
