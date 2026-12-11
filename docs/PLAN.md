@@ -837,10 +837,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/sports-calendar.md. **Deps:** P3-06a, P0-07a
 
 ### P3-07 iCal feeds
-#### [ ] P3-07a RFC 5545 writer
+#### [x] P3-07a RFC 5545 writer
 - **Files:** `apps/backend/src/modules/ical/writer.ts`, tests
 - **Done:** folding at 75 octets incl. multi-byte chars, escaping, CRLF, stable UIDs.
 - **Ctx:** features/ical-feed.md "Rules". **Deps:** P0-01d
+- **Notes (done 2026-12-11):** pure `writeIcalCalendar({ name, domain, events })` plus the exported helpers `foldIcalLine`, `escapeIcalText`, `formatIcalDateTime`, `icalUid`; it reads no clock. Event kinds (the `UID` prefix) are `sport` and `deadline`, after the source tables, so a UID is `sport-<uuid>@<domain>`. `DTSTAMP` equals `LAST-MODIFIED` (RFC 5545 §3.8.7.2 without `METHOD`: the last revision), which makes the output deterministic for the same data. Folding splits between code points only; escaping turns CRLF/CR/LF into `\n` and drops other control characters (not allowed in TEXT); `DTEND` is left out when the end is not after the start; dates outside years 1–9999 throw `RangeError`. Tests use a hand-written strict reader (CRLF, ≤ 75 octets per physical line, unfolding, nesting, required properties) instead of a parser dependency, plus a byte-exact known-good fixture inlined in the test (an `.ics` file would lose its CRLF to `.gitattributes`). Also touched: features/ical-feed.md (assumptions).
 
 #### [ ] P3-07b Feed endpoints & token rotation
 - **Files:** schema `ical_feed_token`, migration, `apps/backend/src/modules/ical/{routes.ts,service.ts}`, Caddyfile log filter, tests
