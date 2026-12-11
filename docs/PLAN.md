@@ -992,10 +992,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/football.md "Tables", features/spoiler-mode.md. **Deps:** P6-01a, P3-05c
 
 ### P6-02 Main matches of the round (Liverpool + headline)
-#### [ ] P6-02a Main-matches rule
+#### [x] P6-02a Main-matches rule
 - **Files:** `packages/core-domain/src/football/main-matches.ts`
 - **Done:** rule tests listed in features/football.md (tiers, tie-breaks, Liverpool excluded, matchday 1 with promoted teams).
 - **Ctx:** features/football.md "Main matches of the PL round". **Deps:** P0-01c
+- **Notes (done 2026-12-11):** `selectMainMatches({ fixtures, favouriteTeamIds, topListedTeamIds, standings, extraTopCount })` returns `{ matchId, reason }[]`: the favourite-team matches first, then at most one `round_headline`. Ids are football-data.org integer ids (team and match), which the tie-breaks and the promoted-team order need; P6-02b maps them from `external_id`. Favourites are a list rather than Liverpool alone, so `team.is_favourite` can be passed as is. Every fixture team missing from `standings` ranks below the whole table by team id, so matchday 1 only needs last season's final table; an empty table ranks every team by id. `extraTopCount` must be a whole number ≥ 0 (the 0–10 range is a settings rule), else `RangeError`. Assumptions recorded in features/football.md. Also touched: `core-domain/src/index.ts`, `main-matches.test.ts`, features/football.md.
 
 #### [ ] P6-02b Freeze, settings, markers, notifications
 - **Files:** sync hook in `apps/backend/src/modules/football/`, settings (top-listed teams, extra count), calendar/brief markers, planner update

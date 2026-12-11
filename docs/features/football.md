@@ -33,6 +33,11 @@ headline   = argmin over pool of (position(home) + position(away))
 - Exactly one headline per PL matchday — enforced by a partial unique index (DATA-MODEL.md `football_match`).
 - Configurable in Settings: top-listed teams (multi-select from PL teams), extra count (0–10).
 
+## Assumptions
+- Main matches (P6-02a): every PL match of a favourite team is a `favourite_team` match and none of them can be the headline, so another favourite PL team would be handled like Liverpool.
+- Main matches (P6-02a): the standings passed in are ranked by `position`; equal positions are ordered by provider team id. Every team in that table can be one of the `extraTopCount` extras, including teams relegated after the previous season (matchday 1), which rank above the promoted teams. With the default six top-listed teams a relegated team never becomes an extra; it can only take the last slot when top-listed teams plus extras cover 18 or more of the 20 table rows.
+- Main matches (P6-02a): ties after the earlier kickoff go to the lower football-data.org match id.
+
 ## Tables
 - PL and La Liga: position, team, played, W/D/L, goal difference, points; favourite rows highlighted; big-set teams marked in PL.
 - Spoiler: if a followed match of that competition is hidden → table as of last fully-visible matchday (`asOf` banner) — see spoiler-mode.md.
@@ -50,7 +55,7 @@ headline   = argmin over pool of (position(home) + position(away))
 - Matchday with fewer than 10 fixtures (postponements) → selection runs over the fixtures present.
 
 ## Acceptance criteria
-- [ ] Main-match unit tests: Liverpool match always `favourite_team`; headline from tier 1 by lowest position sum; Liverpool would be in the best pairing → next best chosen; empty tier 1 → fallback to all candidates; tie-breaks; matchday 1 with previous season and promoted teams; no Liverpool fixture in round.
+- [x] Main-match unit tests: Liverpool match always `favourite_team`; headline from tier 1 by lowest position sum; Liverpool would be in the best pairing → next best chosen; empty tier 1 → fallback to all candidates; tie-breaks; matchday 1 with previous season and promoted teams; no Liverpool fixture in round.
 - [ ] Integration: exactly one headline per matchday; decision unchanged after a later table change.
 - [ ] Sync mapper tests against recorded fixtures (PL matches, standings).
 - [ ] Notification planner creates kickoff + result notifications only for followed matches.

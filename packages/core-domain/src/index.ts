@@ -19,6 +19,14 @@ export type {
   LimitUsage,
   MonthlyOverview,
 } from './budget/budget.ts';
+export { selectMainMatches } from './football/main-matches.ts';
+export type {
+  BigMatchReason,
+  MainMatch,
+  MainMatchesQuery,
+  MatchdayFixture,
+  StandingPosition,
+} from './football/main-matches.ts';
 export { isMatchdayPollDue, matchdayPollingCadence } from './football/polling.ts';
 export type {
   EventStatus,
