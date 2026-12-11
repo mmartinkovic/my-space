@@ -90,7 +90,14 @@ Endpoints:
 | Past winners at circuit | `GET /circuits/{circuitId}/results/1/?limit=100` | weekly — **unverified route on Jolpica (Ergast had it); check in P7-04a** |
 
 Gaps: **no circuit length, no lap count** in the circuit object. Lap count = `laps` of the winner in the last race at the circuit. Circuit length = curated file `apps/backend/src/modules/f1/data/circuit-facts.ts` (facts, no images), reviewed each season.
-Budget: < 50 req/day (schedule + results), well under 500/h; limiter at 2 req/s.
+Budget: < 50 req/day (schedule + results), well under 500/h. Limiter (`createJolpicaLimiter`): buckets `{ burst 1, 1 s }` + `{ burst 20, 10 s }` = at most 2 requests in any second and 380 in any hour.
+
+Schedule response, observed on 2026-12-11 (fixtures `apps/backend/src/integrations/jolpica/__fixtures__/`, recorded with `?limit=100`):
+- All numbers are strings (`season`, `round`, `MRData.total`, `Location.lat/long`). The race itself is `date`/`time` on the race object; `Circuit{circuitId, url, circuitName, Location}` is embedded, so the schedule also feeds `f1_circuit`.
+- Sprint weekend = `FirstPractice, SprintQualifying, Sprint, Qualifying`; normal weekend = `FirstPractice, SecondPractice, ThirdPractice, Qualifying`. Keys appear in no fixed order. 2026: 23 rounds, sprints in rounds 2, 4, 5, 9, 12, 17.
+- A season whose calendar is not published yet answers `200` with `total: "0"` and `Races: []` (2027 on 2026-12-11).
+- Mapping: `isSprint` = the race has a `Sprint`; `ends_at` estimated per session type (features/f1.md §1).
+- **Assumption:** a session (or race) without `time` is left out of the mapped weekend instead of failing the schedule, because old seasons have no times and a new calendar may list dates before times; the daily sync picks it up once the time is published. A response with `MRData.total` greater than the races received is invalid (cut off by pagination).
 
 ---
 

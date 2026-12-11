@@ -756,10 +756,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Done:** constraint tests.
 - **Ctx:** DATA-MODEL.md "F1". **Deps:** P3-01a
 
-#### [ ] P3-03b Jolpica client & mapper
+#### [x] P3-03b Jolpica client & mapper
 - **Files:** `apps/backend/src/integrations/jolpica/**` incl. sprint + normal weekend fixtures
 - **Do:** custom User-Agent; limiter ≤ 2 req/s and ≤ 400/h; sprint vs normal weekend mapping; session `ends_at` estimates.
 - **Done:** mapper tests on both fixtures.
+- **Notes (done 2026-12-11):** `createJolpicaClient({ fetchJson, limiter, baseUrl? })` → `fetchSeasonSchedule({ season, signal? })` → `IntegrationResult<ScheduledWeekend[]>` (`GET /{season}/races/?limit=100`; a season outside 1950–9999 throws `RangeError`, a caller bug). `ScheduledWeekend` = season, round, name, circuit (the `f1_circuit` fields except `length_km`), `isSprint`, sessions `{ type, startsAt, endsAt }` sorted by start. `createJolpicaLimiter()` (≤ 2 per second, ≤ 380 per hour); the User-Agent is the shared `projectu-dashboard` set by `fetchJson`. Fixtures are real responses: the whole 2026 schedule (normal weekend round 1, sprint weekend round 2, all 23 rounds checked) and the still empty 2027 schedule, instead of two single-weekend files (no per-round schedule endpoint is listed). Sessions without a published time are left out (assumption in DATA-SOURCES.md §3). Not wired in `main.ts` and no `api_cache` yet: P3-03c registers the job and creates the client and limiter there. Files: `client.ts`, `schemas.ts`, `mapper.ts`, tests (`client-limiter.test.ts` is separate because fake timers would also run fetch's pool timers).
 - **Ctx:** DATA-SOURCES.md §3. **Deps:** P0-09c
 
 #### [ ] P3-03c F1 schedule sync job
