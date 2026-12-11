@@ -929,9 +929,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 ## Phase 5 — Budget
 
 ### P5-01 Budget domain & backend
-#### [ ] P5-01a Money & budget rules
+#### [x] P5-01a Money & budget rules
 - **Files:** `packages/core-domain/src/{money,budget}/**`
 - **Done:** money parsing/formatting tests (comma decimal, cents); limit status at exact thresholds.
+- **Notes (done 2026-12-11):** `money`: branded `Cents` (`toCents` / `isCents`, safe integers), `parseAmount(input)` → `{ ok, cents } | { ok: false, error }` (`empty`, `invalid-format`, `too-many-decimals`, `not-positive`, `too-large`) by string handling only: comma or dot decimal with at most two digits, thousands grouped by space / U+00A0 / U+202F in threes; signs, currency symbols, `,50` and `1.234,56` are rejected. `formatAmount({ cents, decimalSeparator })` gives `1234,56` (field prefill, CSV) and round-trips; display with the currency stays `formatEuro` in `core-i18n` (not duplicated). `budget`: `effectiveLimit`, `limitStatus` (integer comparison, nothing spent is `ok`, limit 0 + any expense is `over`), `limitUsage` (remaining, whole percent rounded down, `null` for limit 0), `monthlyOverview({ categories, transactions })` (expense rows with `limit: LimitUsage | null`, income rows, totals), `localMonthOf`, `budgetAlertThreshold` (takes spending before and after the write; returns the threshold crossed into, so `ok` → `over` alerts once with 100; current Bratislava month only) and `budgetAlertDedupeKey`. `BudgetThresholdPercent` is a local `80 | 100` type because `core-domain` does not depend on `core-schemas`. Also touched: `core-domain/src/index.ts`, features/budget.md (assumptions, acceptance ticks).
 - **Ctx:** features/budget.md "Rules". **Deps:** P0-01c
 
 #### [ ] P5-01b Budget backend
