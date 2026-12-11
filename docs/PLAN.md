@@ -1027,10 +1027,11 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 ## Phase 8 — Network tools
 
 ### P8-01 IPv4 subnet calculator & VLSM
-#### [ ] P8-01a IPv4 subnet library
+#### [x] P8-01a IPv4 subnet library
 - **Files:** `packages/core-nettools/src/ipv4/**`
 - **Done:** IPv4 part of features/network-tools.md "Acceptance criteria".
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
+- **Notes (done 2026-12-11):** `ipv4/address.ts` parses and formats addresses (unsigned 32-bit numbers) and masks; `ipv4/subnet.ts` has `parseIpv4Subnet` (`a.b.c.d/nn`, `a.b.c.d/m.m.m.m` or the two parts separated by whitespace) and `describeIpv4Subnet` (network, broadcast, first/last host, host and address counts, mask dotted/binary, wildcard, class, type, and `hostBitsStart` for the binary view's network/host highlight). Parsers never throw: they return `{ ok: true, value } | { ok: false, error }` with an error code (`empty`, `missingMask`, `invalidFormat`, `invalidAddress`, `invalidMask`) for P8-01c to localise; `describeIpv4Subnet` and `prefixToMask` throw `RangeError` only for out-of-range numbers, which parsed input never has. /31 and /32 report `broadcast: null`. No brand on addresses (no zod in this package; fields are named). The existing `isIpv4Address` moved from `src/index.ts` into `ipv4/address.ts` (its test with it), so `index.ts` is a barrel only. Also touched: features/network-tools.md (assumptions, IPv4 acceptance ticked).
 
 #### [ ] P8-01b VLSM library
 - **Files:** `packages/core-nettools/src/vlsm/**`
