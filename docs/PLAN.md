@@ -795,9 +795,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/f1.md §1. **Deps:** P3-03a, P3-03b
 
 ### P3-04 F1 session results
-#### [ ] P3-04a OpenF1 sessions & session_result
-- **Files:** `apps/backend/src/integrations/openf1/**` (sessions, session_result only)
+#### [x] P3-04a OpenF1 sessions & session_result
+- **Files:** `apps/backend/src/integrations/openf1/**` (sessions, session_result only), `apps/backend/src/integrations/http/fetch-json.ts` (+ test: `404` as empty result)
 - **Done:** `session_key` mapping unit tests on recorded fixtures.
+- **Notes (done 2026-12-11):** `createOpenF1Client({ fetchJson, limiter, baseUrl? })` → `fetchSessions({ year })` (`GET /sessions?year=YYYY`, the whole season; years before 2023 throw `RangeError`) → tracked `OpenF1Session[]` (`sessionKey, meetingKey, type, startsAt, endsAt, isCancelled`; testing days left out) and `fetchSessionResult({ sessionKey })` → `OpenF1ResultRow[]` (`driverNumber, position | null, retirement none/dnf/dns/dsq, laps, points | null, timing` overall or Q1–Q3 segments, gap in seconds or laps), classified drivers first. `findOpenF1Session({ sessions, type, startsAt })`: same type, not cancelled, closest start within 24 h. It does not use `country_name` (the plan's `&country_name=…` filter was dropped): OpenF1 and Jolpica name countries differently and the 2026 Miami race start differs by 3 h (DATA-SOURCES.md §4). `createOpenF1Limiter()` (≤ 2 per second, ≤ 27 per minute). OpenF1 answers an empty result with `404 {"detail":"No results found."}`, so `fetchJson` got an optional `notFoundSchema`: a `404` whose body it accepts is a success; *Files* were extended for it. Fixtures are real responses: the 2026 sessions and the session results of the 2026 Abu Dhabi race, Singapore qualifying (`position: "RT"`) and Miami sprint (DSQ, DNS); all 114 published 2026 session results were checked against the schema. Not wired in `main.ts`, no `api_cache` yet: P3-04b creates the client and limiter. `F1SessionType` is declared in `mapper.ts` like in the Jolpica mapper (P3-03b, not merged yet). Also touched: DATA-SOURCES.md §4 (observed fields, empty-result 404, mapping rule, limiter), features/f1.md "Edge cases" (mapping rule).
 - **Ctx:** DATA-SOURCES.md §4. **Deps:** P0-09c
 
 #### [ ] P3-04b `f1.poll-results` job

@@ -30,6 +30,11 @@ export type FetchJsonRequest<Schema extends z.ZodType> = {
   readonly source: DataSource;
   readonly url: URL;
   readonly schema: Schema;
+  /**
+   * For providers that answer an empty result with `404` (OpenF1): a `404` whose body this schema
+   * accepts is a success with its output. Any other `404` stays a failure.
+   */
+  readonly notFoundSchema?: z.ZodType<z.output<Schema>>;
   /** The source's own limiter, shared by all its calls. */
   readonly limiter: Limiter;
   readonly headers?: Readonly<Record<string, string>>;
@@ -145,6 +150,7 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
   const send = async <Schema extends z.ZodType>({
     url,
     schema,
+    notFoundSchema,
     limiter,
     headers,
     body: requestBody,
@@ -185,6 +191,12 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
         defaultPauseMs;
       limiter.pauseFor(retryAfterMs);
       return { ok: false, error: { kind: 'rate-limited', retryAfterMs } };
+    }
+    if (response.status === 404 && notFoundSchema !== undefined) {
+      const empty = parseBody(body, notFoundSchema);
+      if (empty.ok) {
+        return empty;
+      }
     }
     if (!response.ok) {
       const bodySample = body.slice(0, bodySampleMaxLength);

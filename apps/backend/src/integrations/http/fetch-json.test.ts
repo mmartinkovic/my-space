@@ -215,6 +215,34 @@ describe('failing source', () => {
   });
 });
 
+describe('404 for an empty result', () => {
+  const listSchema = z.array(schema);
+  const notFoundSchema = z
+    .object({ detail: z.literal('No results found.') })
+    .transform((): z.output<typeof listSchema> => []);
+  const fetchList = () =>
+    fetchJson({ source: 'openf1', url, schema: listSchema, notFoundSchema, limiter });
+
+  it('is a success when the body says there is no data', async () => {
+    handler = reply(404, '{"detail":"No results found."}');
+
+    expect(await fetchList()).toEqual({ ok: true, data: [] });
+    expect(recorded).toEqual(['openf1: ok']);
+    expect(logged).toEqual([]);
+  });
+
+  it.each<[string, Handler]>([
+    ['any other 404', reply(404, '<html>Not Found</html>')],
+    ['the same body with another status', reply(500, '{"detail":"No results found."}')],
+  ])('stays a failure for %s', async (_case, failing) => {
+    handler = failing;
+
+    expect(await fetchList()).toMatchObject({ ok: false, error: { kind: 'http-status' } });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatch(/^openf1: Unexpected HTTP status /);
+  });
+});
+
 describe('429', () => {
   it.each<[string, Record<string, string>, number]>([
     ['seconds', { 'retry-after': '120' }, 120_000],
