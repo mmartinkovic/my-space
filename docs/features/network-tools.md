@@ -19,8 +19,13 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 - Calculations deterministic and pure; UI state in URL params (shareable/bookmarkable).
 - CSP `connect-src` includes the two DoH hosts only.
 
+## Assumptions
+- IPv4 input: the address and the mask are separated by `/` or whitespace; the mask is a prefix length (`0`–`32`, optional leading `/` in a separate mask field) or a dotted mask with contiguous one bits. Leading zeros are rejected in octets and prefixes (`010.0.0.1`, `/08`), because some parsers read them as octal. Surrounding whitespace of the whole input is ignored.
+- /31 and /32 have no broadcast address (shown as none); /31 has 2 usable hosts (RFC 3021), /32 has 1.
+- Besides the listed ranges, the IPv4 type also names `thisNetwork` (0.0.0.0/8), `broadcast` (255.255.255.255) and `reserved` (240.0.0.0/4); anything else is `public`. Type and class describe the entered address, not the network.
+
 ## Acceptance criteria
-- [ ] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).
+- [x] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).
 - [ ] VLSM tests with known textbook examples (incl. exact-fit and overflow).
 - [ ] IPv6 tests: compression rules (longest zero run, lower-case, no single-group `::`), `::`, `::1`, IPv4-mapped.
 - [ ] DoH response zod schema tested against recorded responses; fallback on simulated failure.
