@@ -1,3 +1,12 @@
+export { isMatchdayPollDue, matchdayPollingCadence } from './football/polling.ts';
+export type {
+  EventStatus,
+  MatchdayPollDueQuery,
+  MatchdayPollingQuery,
+  PolledMatch,
+  PollingCadence,
+  PollingIntervalMinutes,
+} from './football/polling.ts';
 export { decideDispatch, isQuietHoursExempt } from './notifications/dispatch-decision.ts';
 export type {
   DispatchCandidate,

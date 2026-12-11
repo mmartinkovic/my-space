@@ -58,6 +58,11 @@ Endpoints (base `https://api.football-data.org/v4`):
 | Teams | `GET /competitions/PL/teams` | weekly |
 | Single match | `GET /matches/{id}` | on demand (rare) |
 
+Matchday polling rule: `matchdayPollingCadence` / `isMatchdayPollDue` in `core-domain` (`football/polling.ts`). Assumptions:
+- Window boundaries are inclusive: 5 min in `[kickoff, kickoff+3h]`, 15 min in `(kickoff+3h, kickoff+8h]`, nothing before kickoff or after +8 h. With several followed matches the shortest interval wins.
+- A match stops counting once our status is `finished` (incl. `AWARDED`), `postponed` or `cancelled`; `scheduled` and `live` keep it in the window (scores are delayed, so the status may still read `scheduled` after kickoff).
+- The job ticks every 5 min and polls once per interval slot aligned to the Unix epoch (15-min slots at :00, :15, :30, :45), so a poll that started a few seconds late never makes the next tick skip.
+
 Match `status` enum: `SCHEDULED, TIMED, IN_PLAY, PAUSED, EXTRA_TIME, PENALTY_SHOOTOUT, FINISHED, SUSPENDED, POSTPONED, CANCELLED, AWARDED` → mapped to our `event_status` (see DATA-MODEL.md). Fields used: `id, utcDate, status, matchday, stage, homeTeam{id,name,shortName,tla}, awayTeam{…}, score.fullTime{home,away}, score.duration, competition{code}`.
 
 Budget: ≈ 5 req/day baseline + ≈ 40 per match-day window → well under 10/min with limiter at 8/min.
