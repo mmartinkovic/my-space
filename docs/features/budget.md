@@ -25,8 +25,13 @@
 - Limit 0 → any expense = over.
 - Editing a past-month transaction recomputes that month; alerts only for the current month.
 
+## Assumptions
+- Amount input (P5-01a): comma or dot as the decimal separator with at most two digits; thousands may be grouped in threes by a space, a no-break space or a narrow no-break space; `,50`, signs, currency symbols and `1.234,56` are rejected rather than guessed.
+- An expense that jumps from `ok` straight to `over` sends only the 100 % alert. Alerts compare spending before and after the write, so an expense that keeps the category in the same status (also after deletions lowered it) sends nothing.
+- With a limit of 0 and nothing spent the status is `ok`; % used is not shown (no division by 0).
+
 ## Acceptance criteria
-- [ ] Money parsing/formatting unit tests (`4`, `4.5`, `4,50`, `0,01`, `1 234,56`, invalid inputs).
-- [ ] Limit status unit tests incl. thresholds exactly at 80 % and 100 %.
+- [x] Money parsing/formatting unit tests (`4`, `4.5`, `4,50`, `0,01`, `1 234,56`, invalid inputs).
+- [x] Limit status unit tests incl. thresholds exactly at 80 % and 100 %.
 - [ ] Integration test: two expenses crossing 80 % then 100 % produce exactly two alerts; a third expense produces none.
 - [ ] Telegram `/expense` and app quick add produce identical records.

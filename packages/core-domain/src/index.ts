@@ -1,3 +1,24 @@
+export {
+  budgetAlertDedupeKey,
+  budgetAlertThreshold,
+  effectiveLimit,
+  limitStatus,
+  limitUsage,
+  localMonthOf,
+  monthlyOverview,
+} from './budget/budget.ts';
+export type {
+  BudgetAlertQuery,
+  BudgetCategory,
+  BudgetCategoryKind,
+  BudgetThresholdPercent,
+  BudgetTransaction,
+  ExpenseCategorySummary,
+  IncomeCategorySummary,
+  LimitStatus,
+  LimitUsage,
+  MonthlyOverview,
+} from './budget/budget.ts';
 export { isMatchdayPollDue, matchdayPollingCadence } from './football/polling.ts';
 export type {
   EventStatus,
@@ -7,6 +28,8 @@ export type {
   PollingCadence,
   PollingIntervalMinutes,
 } from './football/polling.ts';
+export { formatAmount, isCents, parseAmount, toCents } from './money/money.ts';
+export type { AmountParseError, AmountParseResult, Cents } from './money/money.ts';
 export { decideDispatch, isQuietHoursExempt } from './notifications/dispatch-decision.ts';
 export type {
   DispatchCandidate,
