@@ -91,11 +91,11 @@ When the spoiler rule (`core-domain/spoiler`) hides a result, the UI renders a p
 - Full stop: circle `cx 75 cy 62 r 5.5`.
 - The whole mark sits within a radius of 37 of the centre, inside the 40-radius safe zone of a maskable icon.
 
-### Files (`apps/web/public/icons/`)
+### Files
 | File | Content | Use |
 |---|---|---|
-| `icon.svg` | Full-bleed square, `#121111` background, *m* `#EDEAE8`, dot `#E5565D` | Source for every PNG in P0-08a (192, 512, maskable 512, apple-touch-icon 180) and the SVG favicon |
-| `logo.svg` | Mark only, transparent; *m* follows `text` and the dot follows `accent`, switching with `prefers-color-scheme` | In-app header and auth pages |
+| `apps/web/public/icons/icon.svg` | Full-bleed square, `#121111` background, *m* `#EDEAE8`, dot `#E5565D` | Source for every PNG in P0-08a (192, 512, maskable 512, apple-touch-icon 180) and the SVG favicon |
+| `apps/web/src/features/shell/app-logo.tsx` (`AppLogo`) | Mark only, transparent, inline SVG; *m* uses the `text` token and the dot the `accent` token, so it switches with the page's light/dark tokens. Not an `<img>`: iOS does not reliably apply `prefers-color-scheme` inside SVG images, which showed a dark *m* on the dark background | In-app header and auth pages |
 
 ### Rules
 - The app icon is always the black variant. iOS and the maskable mask round the corners, so the source stays square and unrounded.
