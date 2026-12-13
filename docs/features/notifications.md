@@ -38,6 +38,9 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Planning: a cancelled notification that becomes desired again (a match un-postponed, a reminder offset added back) is revived as pending with a clean retry count; a notification whose expiry has already passed when it is planned is not created, and a pending one is cancelled; sent, failed, expired and sending notifications are never changed by a planner.
 - Web Push is always sent with `Urgency: high` (P1-01b): every push is something to show now, and Apple may hold back lower urgencies to save battery.
 - The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
+- Web Push is "on" for a device when the browser has a subscription and the server still lists it; after the server deleted a dead one, the button to enable it is offered again. The server's id of the device's subscription is kept in `localStorage`, because the API never returns the endpoint.
+- Where push cannot be enabled (iPhone browser tab, unsupported browser, blocked permission), one line says why instead of the button. The test button is always there, because it sends to every subscribed device.
+- A tap on a notification shown by the service worker reuses an open window of the app; a URL outside the app opens the start page.
 
 - Sports texts (P3-08a, `renderSportsNotification`): kickoff = teams as the title, "Výkop: 18:30 · Premier League" as the body; F1 session = "Monaco Grand Prix · Kvalifikácia", "Začiatok: 15:00". The start is the event's current local time (not "in 60 min", which a deferral would make wrong), with the date when the event is not on the local day of sending.
 - Football results have the competition as the title and "Liverpool – Arsenal 2:1" (extra time "po predĺžení", penalties "p. pk.") or, when hidden or without a score yet, "Liverpool – Arsenal skončil" as the body.

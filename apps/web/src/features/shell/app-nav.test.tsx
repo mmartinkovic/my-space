@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppNav } from './app-nav.tsx';
 import type { NavItem } from './nav-items.ts';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/inbox/42' }));
+const usePathname = vi.hoisted(() => vi.fn<() => string>());
+vi.mock('next/navigation', () => ({ usePathname }));
+
+beforeEach(() => {
+  usePathname.mockReturnValue('/inbox/42');
+});
 
 afterEach(cleanup);
 
@@ -26,6 +31,13 @@ describe('AppNav', () => {
     expect(links.map((link) => link.textContent)).toEqual(labels);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/inbox']);
     expect(screen.getByRole('link', { current: 'page' }).textContent).toBe(active);
+  });
+
+  it.each(['/login', '/setup', '/recovery', '/offline'])('renders nothing on %s', (pathname) => {
+    usePathname.mockReturnValue(pathname);
+    render(<AppNav locale="sk" items={items} />);
+
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('renders nothing while no item is enabled', () => {

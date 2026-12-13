@@ -250,6 +250,35 @@ export const en = {
       databaseSize: 'Database size',
     },
   },
+  settings: {
+    notifications: {
+      title: 'Notifications',
+      push: {
+        title: 'Notifications on this device',
+        intro: 'They arrive even when the app is closed.',
+        loading: 'Checking notifications…',
+        enable: 'Enable on this device',
+        enabling: 'Enabling…',
+        enabled: 'Enabled on this device.',
+        blocked:
+          'Notifications are blocked for this app. Allow them in the settings of the device or browser.',
+        needsInstalledApp:
+          'On iPhone and iPad they can be enabled only in the app opened from the Home Screen, not in the browser.',
+        unsupported: 'This browser does not support notifications.',
+        notAllowed: 'Notifications were not allowed.',
+        notConfigured: 'The server has no VAPID keys, so notifications cannot be used.',
+        failed: 'Notifications could not be enabled. Try again.',
+        testIntro: 'The test notification goes to every device where they are enabled.',
+        test: 'Send test notification',
+        testing: 'Sending…',
+        delivered: ({ count }) =>
+          `Sent to ${withNumber(count, pluralEn(count, { one: 'device', other: 'devices' }))}.`,
+        undelivered: ({ count }) =>
+          `Failed on ${withNumber(count, pluralEn(count, { one: 'device', other: 'devices' }))}.`,
+        noDevices: 'Notifications are not enabled on any device yet.',
+      },
+    },
+  },
   notifications: {
     test: {
       title: 'Test notification',

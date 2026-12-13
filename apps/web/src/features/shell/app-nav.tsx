@@ -4,6 +4,7 @@ import { getDictionary } from '@projectu/core-i18n';
 import type { Locale } from '@projectu/core-schemas';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { isPublicPage } from '../auth/page-access.ts';
 import { isActivePath, type NavItem } from './nav-items.ts';
 
 type AppNavProps = {
@@ -13,12 +14,13 @@ type AppNavProps = {
 
 /**
  * Main navigation: a bottom bar on phones, a side rail from the `md` breakpoint. It comes first
- * in the DOM and moves to the bottom visually on phones. Renders nothing while no item is enabled.
+ * in the DOM and moves to the bottom visually on phones. Renders nothing while no item is enabled
+ * and on the pages that work without a session, where every link would lead back to the login.
  */
 export const AppNav = ({ locale, items }: AppNavProps) => {
   const pathname = usePathname();
   const enabledItems = items.filter((item) => item.enabled);
-  if (enabledItems.length === 0) return null;
+  if (enabledItems.length === 0 || isPublicPage(pathname)) return null;
 
   const labels = getDictionary(locale).nav;
   return (
