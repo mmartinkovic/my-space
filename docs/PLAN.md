@@ -1127,9 +1127,21 @@ Split on 2026-12-13 (size rule) into b1–b3: the geometry, the storage and the 
 - **Ctx:** features/network-tools.md. **Deps:** P8-01a
 - **Notes (done 2026-12-13):** `vlsm/plan.ts` has `planVlsm({ base, requirements })`: `base` is the parsed subnet from `parseIpv4Subnet`, `requirements` a list of `{ name, hostsNeeded }`. It returns the allocations in address order (largest first, equal requirements in input order), each with `name`, `hostsNeeded`, `wastedHosts` and `subnet` (the `Ipv4SubnetDetails` of P8-01a, so the table has size, range, mask and broadcast). Problems come back as `{ ok: false, error }` with a code for P8-01c to localise: `noRequirements`, `invalidHostsNeeded` (with the row `index`) and `doesNotFit` (with `requiredAddresses` and `availableAddresses`). Names are passed through unchecked. Smallest block is /30, host bits in the base are ignored, waste counts usable addresses (assumptions in the feature doc). Also touched: `src/index.ts` (exports), features/network-tools.md (assumptions, VLSM acceptance ticked).
 
-#### [ ] P8-01c Subnet & VLSM UI
-- **Done:** component tests (invalid input, results table).
-- **Ctx:** features/network-tools.md. **Deps:** P8-01b, P0-07a
+#### P8-01c Subnet & VLSM UI
+Split on 2026-12-13 (size rule) into c1 and c2: the tools page with its navigation entry and package wiring, the subnet page and the VLSM page, each with tests, and their sk/en texts were ~16 files. "The tools page of P8-01c" elsewhere is the one from c1; "Deps: P8-01c" elsewhere means both are merged.
+
+#### [ ] P8-01c1 Tools page & subnet calculator UI
+- **Files:** `apps/web/src/features/tools/subnet/**` + tests, `apps/web/src/app/tools/page.tsx`, `apps/web/src/app/tools/subnet/page.tsx`, `apps/web/src/features/shell/nav-items.ts` + test, `packages/core-i18n/src/{sk,en}.ts`; one-line wiring of `@projectu/core-nettools` in `apps/web/package.json` (+ lockfile) and `apps/web/next.config.ts` (`transpilePackages`)
+- **Do:** `/tools` lists links to the tools that exist (the subnet calculator for now; later subtasks add theirs) and becomes the first enabled item of the main navigation. `/tools/subnet`: one text field for the address with prefix or mask, recalculated while typing with `parseIpv4Subnet` and `describeIpv4Subnet`; shows every value listed in the feature doc ("none" for the missing broadcast of /31 and /32, host counts via `formatNumber`, class and type localised) and a binary view of the address and the mask with the network and host bits told apart by more than colour. Every `Ipv4ParseError` code has a localised message; an empty field shows a hint, not an error. The input is kept in the URL params (`subnet`), so the page can be bookmarked and reloaded.
+- **Done:** component tests: results for a /24 with the binary view split at the host bits, /31 without broadcast, one message per error code, empty field without an error, input read from and written to the URL; nav test: only Tools is enabled.
+- **Ctx:** features/network-tools.md, DESIGN.md §2–4. **Deps:** P8-01a, P0-07a
+
+#### [ ] P8-01c2 VLSM planner UI
+- **Files:** `apps/web/src/features/tools/vlsm/**` + tests, `apps/web/src/app/tools/vlsm/page.tsx`, `apps/web/src/app/tools/page.tsx` (link), `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** `/tools/vlsm`: base network field and a list of rows (name, needed hosts) that can be added and removed, planned while typing with `parseIpv4Subnet` and `planVlsm`; result table with name, needed hosts, allocated size, network/prefix, range, broadcast and waste, which scrolls sideways on a phone without moving the page. Base network errors reuse the messages of c1; `invalidHostsNeeded` is shown at its row, `noRequirements` and `doesNotFit` (needed and available addresses) above the table. The base network and the rows are kept in the URL params.
+- **Done:** component tests: results table of a textbook example (largest first), invalid base network, invalid needed hosts at the right row, plan that does not fit, adding and removing a row; URL tests: rows survive a round trip (diacritics, `&` and `,` in a name, empty row), malformed params are ignored.
+- **Assumption:** row names end up in the URL because the feature doc asks for shareable state; they are labels, not secrets.
+- **Ctx:** features/network-tools.md, DESIGN.md §2–4. **Deps:** P8-01b, P8-01c1
 
 ### P8-02 IPv6 calculator
 #### [x] P8-02a IPv6 library
