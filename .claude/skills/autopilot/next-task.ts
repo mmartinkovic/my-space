@@ -44,8 +44,25 @@ const field = (value: unknown, key: string): unknown =>
 const parseState = (raw: string | undefined): Task['state'] | null =>
   raw === ' ' || raw === 'x' || raw === '~' ? raw : null;
 
+// Split subtasks sit under a parent heading without a checkbox ("#### P0-07a …"
+// with "#### [x] P0-07a1 …", or "##### [x] P0-06c1 …"). Deps may name the
+// parent; it counts as done once all of its subtasks are done.
+const parseParentIds = (plan: string): string[] =>
+  [...plan.matchAll(/^#{3,5} (P\d+-\d+[a-z0-9]*) /gm)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  );
+
+const doneIds = (plan: string, tasks: Task[]): Set<string> => {
+  const done = new Set(tasks.filter((task) => task.state === 'x').map((task) => task.id));
+  for (const parent of parseParentIds(plan)) {
+    const children = tasks.filter((task) => task.id !== parent && task.id.startsWith(parent));
+    if (children.length > 0 && children.every((task) => task.state === 'x')) done.add(parent);
+  }
+  return done;
+};
+
 const parseTasks = (plan: string): Task[] => {
-  const heading = /^#### \[([ x~])\] (P(\d+)-\S+) (.*)$/gm;
+  const heading = /^#{4,5} \[([ x~])\] (P(\d+)-\S+) (.*)$/gm;
   const matches = [...plan.matchAll(heading)];
   return matches.flatMap((match, index) => {
     const state = parseState(match[1]);
@@ -146,7 +163,8 @@ const main = (): void => {
   const skip = parseList(argv, '--skip');
   const skipPrs = parseList(argv, '--skip-prs');
   run('git', ['fetch', 'origin', '--prune', '--quiet']);
-  const tasks = parseTasks(run('git', ['show', 'origin/main:docs/PLAN.md']));
+  const plan = run('git', ['show', 'origin/main:docs/PLAN.md']);
+  const tasks = parseTasks(plan);
   const pullRequests = parsePullRequests(
     run('gh', [
       'pr',
@@ -164,7 +182,7 @@ const main = (): void => {
     .map((line) => line.split('refs/heads/')[1]?.trim() ?? '')
     .filter((name) => name !== '');
 
-  const done = new Set(tasks.filter((task) => task.state === 'x').map((task) => task.id));
+  const done = doneIds(plan, tasks);
   const earlierPhasesOpen = tasks.some((task) => task.phase < 9 && task.state !== 'x');
   const migrationPrOpen = pullRequests.some((pr) => pr.touchesMigrations);
   const branchPrefix = (task: Task): string => `feat/${task.id.toLowerCase()}-`;
