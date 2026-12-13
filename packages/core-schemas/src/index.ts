@@ -129,6 +129,8 @@ export type {
   FailedJob,
   SystemSummaryResponse,
 } from './system.ts';
+export { requestHeaderSchema, whoamiResponseSchema } from './tools.ts';
+export type { RequestHeader, WhoamiResponse } from './tools.ts';
 
 /** UI and message languages supported by the app (ADR 0008). */
 export const localeSchema = z.enum(['sk', 'en']);

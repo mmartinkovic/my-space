@@ -27,6 +27,7 @@ import {
   telegramWebhookRoutes,
   type TelegramWebhookRoutesOptions,
 } from './modules/telegram/webhook.routes.ts';
+import { whoamiRoutes } from './modules/tools/whoami.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerCacheControl } from './plugins/cache-control.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
@@ -109,6 +110,7 @@ export const buildApp = ({
     checkTimeoutMs: readinessCheckTimeoutMs,
   });
   app.register(setupRoutes, { setup, sessions });
+  app.register(whoamiRoutes);
   if (login !== undefined) {
     app.register(loginRoutes, { ...login, sessions });
     app.register(logoutRoutes, { sessions, authEvents: login.authEvents });

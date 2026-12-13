@@ -1216,11 +1216,12 @@ Split on 2026-12-13 (size rule) into a1–a3: the encoding library, the encoders
 #### P8-04b Whoami & ports catalogue
 Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a library or API part and a web page, plus tests and sk/en texts, were ~20 files. "Deps: P8-04b" elsewhere means all four are merged.
 
-#### [ ] P8-04b1 Whoami route
+#### [x] P8-04b1 Whoami route
 - **Files:** `packages/core-schemas/src/tools.ts` (+ `index.ts`), `apps/backend/src/modules/tools/whoami.routes.ts` + test, `apps/backend/src/app.ts` (registration), `docs/SECURITY.md` §2 (I4)
 - **Do:** `GET /api/tools/whoami` for a full session → `{ ip, ipVersion: 4 | 6, headers: [{ name, value }] }`, headers sorted by name. `ip` is `request.ip` (trusted proxy only); an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is returned as IPv4. Left out of the echo: `cookie`, `authorization`, `proxy-authorization` and the proxy headers `x-forwarded-*`, `x-real-ip`, `forwarded`, `via`; the list is named in SECURITY.md I4. The response is not logged.
 - **Done:** tests over `app.inject`: no session → 401 (the route-enumeration test covers it too), `cookie`/`authorization`/proxy headers are missing from the response while ordinary ones (`user-agent`, `accept-language`) are returned, IPv4, IPv6 and IPv4-mapped clients, `X-Forwarded-For` used only from a trusted proxy.
 - **Ctx:** SECURITY.md §2 (I4) and §4, features/network-tools.md. **Deps:** P0-06a
+- **Notes (done 2026-12-13):** contract `whoamiResponseSchema` (`WhoamiResponse`, `RequestHeader`) in `core-schemas`; header names are lower case, a repeated header is one entry joined with `, `. The route has no dependencies, so `buildApp` registers it in every role, like the health and setup routes; it still needs a full session. The interface suffix of a link-local IPv6 client (`%eth0`) is dropped. A trusted proxy that sends something other than an IP address is a misconfiguration and answers 500. Also touched: `plugins/auth.test.ts` (the route is named in the enumeration test), features/network-tools.md.
 
 #### [ ] P8-04b2 Whoami UI
 - **Files:** `apps/web/src/features/tools/whoami/**` + tests, `apps/web/src/app/tools/whoami/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)

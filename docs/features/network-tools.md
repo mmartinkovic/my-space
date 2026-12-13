@@ -9,7 +9,7 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 | **VLSM planner (IPv4)** | Input base network + list of `{name, hostsNeeded}`; allocate largest-first, aligned; output table (name, needed, allocated size, network/prefix, range, broadcast, waste); error when it doesn't fit |
 | **IPv6 calculator** | Input `addr/prefix` (any compressed form); output full and compressed (RFC 5952) forms, network prefix, first/last address, number of /64 subnets, type (global unicast, ULA fc00::/7, link-local fe80::/10, multicast, loopback, documentation 2001:db8::/32). `bigint` arithmetic |
 | **DNS lookup** | Name + record type (A, AAAA, CNAME, MX, TXT, NS, SOA, CAA, PTR (auto-reverse for IPs), SRV); queries Cloudflare DoH JSON from the browser, fallback Google; shows status (NOERROR/NXDOMAIN…), answers with TTL, AD (DNSSEC) flag; compare-both-resolvers toggle |
-| **My IP & request headers** | `GET /api/tools/whoami` (authenticated): client IP as seen by the server (from trusted proxy), IP version, request headers minus `cookie`, `authorization` and internal headers |
+| **My IP & request headers** | `GET /api/tools/whoami` (authenticated): client IP as seen by the server (from trusted proxy), IP version, request headers sorted by name, minus credentials and proxy headers (list in SECURITY.md §2 I4) |
 | **Encoders** | Base64 (standard + URL-safe), hex, URL encode/decode, UTF-8 aware; live two-way conversion |
 | **Hashes** | SHA-1, SHA-256, SHA-384, SHA-512 via WebCrypto `crypto.subtle.digest` for text or file (hex + base64). MD5 not offered (not in WebCrypto; obsolete) |
 | **Ports & protocols cheat sheet** | Static searchable table (port, protocol TCP/UDP, service, note) for ~60 common ports + OSI/TCP-IP layer reference; data in `core-nettools/consts` |
@@ -34,6 +34,7 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 - Base64 URL-safe output has no padding (as in JWT); hex output is lower case without separators, and a `0x` prefix or `:` separators are rejected on input.
 - URL encoding works on a URL component like `encodeURIComponent` (everything except letters, digits and `-_.~!*'()` is escaped). When decoding, `+` stays a plus sign and characters that are not escaped are kept.
 - Decoded bytes that are not valid UTF-8 are an error, never replaced by `U+FFFD`.
+- My IP: an IPv4-mapped IPv6 client (`::ffff:a.b.c.d`) is shown as IPv4; the interface suffix of a link-local address (`%eth0`) is dropped. Header names are shown in lower case, as the server receives them.
 
 ## Acceptance criteria
 - [x] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).

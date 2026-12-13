@@ -155,6 +155,7 @@ describe('route enumeration', () => {
         'PATCH /api/push/subscriptions/:id',
         'DELETE /api/push/subscriptions/:id',
         'POST /api/push/test',
+        'GET /api/tools/whoami',
       ]),
     );
     for (const route of protectedRoutes) {
