@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",
+    "@projectu/core-i18n": "workspace:*",
     "@projectu/core-schemas": "workspace:*"
   }
 }

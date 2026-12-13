@@ -857,9 +857,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** README "Subscribing to the iCal feeds". **Deps:** P3-07b
 
 ### P3-08 Sports notifications
-#### [ ] P3-08a Sports notification renderers
-- **Files:** `packages/core-domain/src/notifications/render/sports.ts`
+#### [x] P3-08a Sports notification renderers
+- **Files:** `packages/core-domain/src/notifications/render/sports.ts` + test, `packages/core-domain/{package.json,src/index.ts,src/assert-never.ts}`, `packages/core-i18n/src/{sk,en}.ts`
 - **Done:** renderer tests (spoiler on/off, sk/en, push and Telegram variants).
+- **Notes (done 2026-12-13):** `renderSportsNotification({ notification, locale, zone, now })` → `{ webPush: { title, body }, telegram: { title, body, watchButton: string | null } }`. `notification` is a union by notification type with the event's current facts: `football_kickoff` / `f1_session_start` take `startsAt`, `football_result` takes `score` (`null` = none yet) and `f1_result` takes `classification`. The caller runs `resolveResultVisibility` and passes the answer as `visibility`; its type excludes `not-finished`, so the dispatcher context (P3-08b, P3-08c) has to decide what to do with an unfinished event. Output is plain text: the Telegram channel (P1-03b) puts `title` and `body` through `tgHtml` and builds `callback_data`. `params.minutesBefore` is not used: the message shows the start time itself. New workspace dependency `core-domain` → `core-i18n` (ARCHITECTURE.md §5 step 5; `core-i18n` depends only on `core-schemas`, so there is no cycle); texts under `sports.*`. `assertNever` moved from `index.ts` to `assert-never.ts` (same export) so that modules of the package can use it without an import cycle. Also touched: features/notifications.md "Rules" and "Assumptions" (texts, button only while hidden).
 - **Ctx:** features/notifications.md, features/spoiler-mode.md. **Deps:** P3-05a, P0-05a
 
 #### [ ] P3-08b Football notification planner
