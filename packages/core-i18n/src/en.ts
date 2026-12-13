@@ -279,4 +279,39 @@ export const en = {
       watched: '👀 Watched',
     },
   },
+  brief: {
+    greeting: 'Good morning',
+    nothingScheduled: 'Nothing scheduled today.',
+    more: ({ count }) => `+${withNumber(count, 'more')}`,
+    counts: {
+      deadlines: ({ count }) =>
+        withNumber(count, pluralEn(count, { one: 'deadline', other: 'deadlines' })),
+      matches: ({ count }) =>
+        withNumber(count, pluralEn(count, { one: 'match', other: 'matches' })),
+      f1Sessions: ({ count }) => `${formatNumber({ value: count, locale: 'en' })}× F1`,
+    },
+    weather: {
+      title: 'Weather',
+      unavailable: 'Weather is unavailable',
+      temperatures: ({ temperature, min, max }) =>
+        `${formatNumber({ value: temperature, locale: 'en' })} °C (${formatNumber({ value: min, locale: 'en' })} to ${formatNumber({ value: max, locale: 'en' })} °C)`,
+      precipitation: ({ percent }) =>
+        `precipitation ${formatNumber({ value: percent, locale: 'en' })}%`,
+    },
+    deadlines: {
+      title: 'Deadlines',
+      today: ({ time }) => `today ${time}`,
+      overdue: ({ date }) => `overdue since ${date}`,
+    },
+    sport: {
+      title: "Today's sport",
+      mayBeOutdated: 'may be outdated',
+      headline: '⭐ match of the round',
+    },
+    results: {
+      title: "Yesterday's results",
+      hidden: 'result hidden',
+      missing: 'result not available yet',
+    },
+  },
 } satisfies Dictionary;

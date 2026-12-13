@@ -899,9 +899,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/weather.md. **Deps:** P4-01b
 
 ### P4-02 Morning brief
-#### [ ] P4-02a `composeBrief` & renderers
-- **Files:** `packages/core-domain/src/brief/**`
+#### [x] P4-02a `composeBrief` & renderers
+- **Files:** `packages/core-domain/src/brief/**`, `packages/core-domain/{package.json,src/index.ts}`, `packages/core-i18n/src/{sk,en}.ts`
 - **Done:** unit tests: sections, empty states, truncation, spoiler, weather = primary + `show_in_brief` locations.
+- **Notes (done 2026-12-13):** `composeBrief({ generatedAt, now, zone, locations, deadlines, events, outdatedSports, spoiler })` → `Brief { localDate, weather, deadlines, todaySport, yesterdayResults }`, an empty section is `null`; `isBriefEmpty(brief)` is the "Nothing scheduled today." rule for the app page too. The caller passes open deadlines and stored events with raw results; composing filters, sorts and runs `resolveResultVisibility`, and a hidden result is absent from the output type (`BriefResult` = `hidden | score | podium | missing`). Two instants on purpose: `generatedAt` fixes the day, overdue and forecast age, `now` drives the spoiler rule, so P4-02b can store the forecasts and ids with `generated_at`, load the rows again at render time and call the same function (for `/today` both are the current time). `renderBrief({ brief, locale, zone })` → `{ webPush: { title, body }, telegram: { title, body, watchButtons: { eventId, label }[] } }` in plain text: the Telegram channel escapes it with `tgHtml`, puts a blank line between title and body (counted in the 4096 limit) and builds `callback_data`. Weather icons in messages are emoji from a WMO table in `brief/weather-emoji.ts`; the labels stay with P4-01c. New workspace dependency `core-domain` → `core-i18n` (ARCHITECTURE.md §5 step 5; no cycle). Texts under `brief.*`; `sports.f1Sessions` and `sports.notifications.*` use the same keys and texts as P3-08a, which was open at the same time: whichever merges second keeps one copy. Also touched: features/morning-brief.md "Assumptions".
 - **Ctx:** features/morning-brief.md. **Deps:** P3-05a, P0-05a
 
 #### [ ] P4-02b Brief planning & generation

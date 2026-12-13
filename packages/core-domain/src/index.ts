@@ -1,4 +1,19 @@
 export { assertNever } from './assert-never.ts';
+export { composeBrief, isBriefEmpty } from './brief/compose.ts';
+export type {
+  Brief,
+  BriefDeadline,
+  BriefDeadlines,
+  BriefEvent,
+  BriefEventCandidate,
+  BriefForecast,
+  BriefLocation,
+  BriefResult,
+  BriefWeather,
+  ComposeBriefQuery,
+} from './brief/compose.ts';
+export { renderBrief } from './brief/render.ts';
+export type { BriefWatchButton, RenderBriefQuery, RenderedBrief } from './brief/render.ts';
 export {
   budgetAlertDedupeKey,
   budgetAlertThreshold,
