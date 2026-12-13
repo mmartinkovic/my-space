@@ -289,7 +289,7 @@ Indexes: `(occurred_on)`, `(category_id, occurred_on)`.
 `id` uuid PK · `name text UNIQUE` · `latitude numeric(8,5) CHECK (-90..90)` · `longitude numeric(8,5) CHECK (-180..180)` · `sort_order smallint UNIQUE` · `is_primary boolean NOT NULL DEFAULT false` · `show_in_brief boolean NOT NULL DEFAULT false`. Partial unique index `(is_primary) WHERE is_primary` — at most one primary location. **No seed**: locations are personal data and are added in the app via geocoding search; the first added location becomes primary.
 
 ### `api_cache`
-PK `(source data_source, cache_key text)` · `payload jsonb` · `http_status smallint` · `etag text NULL` · `fetched_at` · `expires_at` (`CHECK (expires_at >= fetched_at)`). Raw provider payloads (genuinely third-party → jsonb justified).
+PK `(source data_source, cache_key text)` · `payload jsonb` · `http_status smallint` · `etag text NULL` · `fetched_at` · `expires_at` (`CHECK (expires_at >= fetched_at)`). Raw provider payloads (genuinely third-party → jsonb justified). OpenF1 entries hold only the fields its schema reads and never expire (`expires_at` = 9999-12-31).
 
 ### `data_source_status`
 PK `source data_source` · `last_success_at NULL` · `last_failure_at NULL` · `last_error text NULL` · `consecutive_failures integer DEFAULT 0 CHECK (>= 0)`.

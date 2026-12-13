@@ -3,11 +3,22 @@ import { describe, expect, it } from 'vitest';
 import {
   type F1SessionType,
   findOpenF1Session,
+  mapDrivers,
+  mapLaps,
+  mapLocations,
   mapSessionResult,
   mapSessions,
+  mapStints,
   type OpenF1Session,
 } from './mapper.ts';
-import { sessionResultSchema, sessionsSchema } from './schemas.ts';
+import {
+  driversSchema,
+  lapsSchema,
+  locationsSchema,
+  sessionResultSchema,
+  sessionsSchema,
+  stintsSchema,
+} from './schemas.ts';
 
 const readFixture = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8'));
@@ -18,6 +29,10 @@ const qualifyingResult = sessionResultSchema.parse(
   await readFixture('session-result-qualifying.json'),
 );
 const sprintResult = sessionResultSchema.parse(await readFixture('session-result-sprint.json'));
+const qualifyingLaps = lapsSchema.parse(await readFixture('laps-qualifying.json'));
+const raceStints = stintsSchema.parse(await readFixture('stints-race.json'));
+const raceDrivers = driversSchema.parse(await readFixture('drivers-race.json'));
+const lapLocations = locationsSchema.parse(await readFixture('location-lap.json'));
 
 describe('mapSessions', () => {
   it('keeps the tracked sessions of the season in start order', () => {
@@ -235,5 +250,167 @@ describe('mapSessionResult', () => {
       null,
       null,
     ]);
+  });
+});
+
+describe('mapLaps', () => {
+  it('maps the laps of a driver in lap order', () => {
+    const laps = mapLaps(qualifyingLaps.toReversed());
+
+    expect(laps.map(({ lapNumber }) => lapNumber)).toEqual(
+      Array.from({ length: 15 }, (_, index) => index + 1),
+    );
+    expect(laps[10]).toEqual({
+      lapNumber: 11,
+      startsAt: new Date('2026-10-10T14:19:02.216Z'),
+      durationSeconds: 91.373,
+      sectorSeconds: [27.002, 38.531, 25.84],
+      isPitOutLap: false,
+    });
+    expect(laps.filter(({ isPitOutLap }) => isPitOutLap).map(({ lapNumber }) => lapNumber)).toEqual(
+      [1, 4, 7, 10, 13],
+    );
+  });
+
+  it('keeps laps without a time', () => {
+    expect(mapLaps(qualifyingLaps).at(-1)).toEqual({
+      lapNumber: 15,
+      startsAt: new Date('2026-10-10T14:31:08.060Z'),
+      durationSeconds: null,
+      sectorSeconds: [39.46, 50.405, null],
+      isPitOutLap: false,
+    });
+  });
+
+  it('keeps a lap without a start', () => {
+    const [lap] = mapLaps(qualifyingLaps.slice(0, 1).map((row) => ({ ...row, date_start: null })));
+
+    expect(lap).toMatchObject({ lapNumber: 1, startsAt: null });
+  });
+});
+
+describe('mapStints', () => {
+  it('maps the stints by driver in the order they were driven', () => {
+    const stints = mapStints(raceStints.toReversed());
+
+    expect(stints.filter(({ driverNumber }) => driverNumber === 3)).toEqual([
+      {
+        driverNumber: 3,
+        stintNumber: 1,
+        lapStart: 1,
+        lapEnd: 14,
+        compound: 'soft',
+        tyreAgeAtStart: 3,
+      },
+      {
+        driverNumber: 3,
+        stintNumber: 2,
+        lapStart: 15,
+        lapEnd: 34,
+        compound: 'medium',
+        tyreAgeAtStart: 0,
+      },
+      {
+        driverNumber: 3,
+        stintNumber: 3,
+        lapStart: 35,
+        lapEnd: 58,
+        compound: 'soft',
+        tyreAgeAtStart: 0,
+      },
+    ]);
+    const drivers = stints.map(({ driverNumber }) => driverNumber);
+    expect(drivers).toEqual(drivers.toSorted((a, b) => a - b));
+  });
+
+  it('leaves out tyres changed before they did a lap', () => {
+    // Driver 77 in the 2026 race with session key 11299.
+    const rows = stintsSchema.parse([
+      {
+        session_key: 11299,
+        stint_number: 1,
+        driver_number: 77,
+        lap_start: 1,
+        lap_end: 0,
+        compound: 'SOFT',
+        tyre_age_at_start: 0,
+      },
+      {
+        session_key: 11299,
+        stint_number: 2,
+        driver_number: 77,
+        lap_start: 1,
+        lap_end: 15,
+        compound: 'MEDIUM',
+        tyre_age_at_start: 0,
+      },
+    ]);
+
+    expect(mapStints(rows)).toMatchObject([
+      { stintNumber: 2, lapStart: 1, lapEnd: 15, compound: 'medium' },
+    ]);
+  });
+
+  it.each([
+    { compound: 'SOFT', expected: 'soft' },
+    { compound: 'MEDIUM', expected: 'medium' },
+    { compound: 'HARD', expected: 'hard' },
+    { compound: 'INTERMEDIATE', expected: 'intermediate' },
+    { compound: 'WET', expected: 'wet' },
+    { compound: 'UNKNOWN', expected: 'unknown' },
+    { compound: 'HYPERSOFT', expected: 'unknown' },
+    { compound: null, expected: 'unknown' },
+  ])('maps the compound $compound to $expected', ({ compound, expected }) => {
+    const [stint] = mapStints(raceStints.slice(0, 1).map((row) => ({ ...row, compound })));
+
+    expect(stint?.compound).toBe(expected);
+  });
+});
+
+describe('mapDrivers', () => {
+  it('maps the drivers sorted by number', () => {
+    const drivers = mapDrivers(raceDrivers.toReversed());
+
+    expect(drivers).toHaveLength(22);
+    expect(drivers.slice(0, 2)).toEqual([
+      {
+        driverNumber: 1,
+        code: 'NOR',
+        firstName: 'Lando',
+        lastName: 'Norris',
+        teamName: 'McLaren',
+        teamColour: '#F47600',
+      },
+      {
+        driverNumber: 3,
+        code: 'VER',
+        firstName: 'Max',
+        lastName: 'Verstappen',
+        teamName: 'Red Bull Racing',
+        teamColour: '#4781D7',
+      },
+    ]);
+  });
+
+  it.each([null, '', 'red', '4781D7;x'])('drops the invalid team colour %j', (colour) => {
+    const [driver] = mapDrivers(
+      raceDrivers.slice(0, 1).map((row) => ({ ...row, team_colour: colour })),
+    );
+
+    expect(driver?.teamColour).toBeNull();
+  });
+});
+
+describe('mapLocations', () => {
+  it('maps the positions of one lap in time order', () => {
+    const locations = mapLocations(lapLocations.toReversed());
+
+    expect(locations).toHaveLength(347);
+    expect(locations[0]).toEqual({ at: new Date('2026-10-10T14:19:02.497Z'), x: 1005, y: -164 });
+    expect(locations.at(-1)).toEqual({
+      at: new Date('2026-10-10T14:20:33.416Z'),
+      x: 1058,
+      y: -487,
+    });
   });
 });

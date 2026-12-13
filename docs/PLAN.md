@@ -1019,9 +1019,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 
 ## Phase 7 — F1 extended
 
-#### [ ] P7-01 OpenF1 laps, stints, drivers, location
+#### [x] P7-01 OpenF1 laps, stints, drivers, location
 - **Files:** `apps/backend/src/integrations/openf1/**` extension, permanent cache, limiter 2 req/s & 25 req/min, `docs/DATA-SOURCES.md` §4
 - **Done:** field lists verified with live requests and recorded; mapper tests on fixtures.
+- **Notes (done 2026-12-13):** `OpenF1Client` got `fetchLaps({ session, driverNumber })`, `fetchStints({ session })`, `fetchDrivers({ session })` and `fetchLocations({ session, driverNumber, from, to })`; `session` = `{ sessionKey, endsAt }` (scheduled end). Results: `OpenF1Lap` (`lapNumber, startsAt, durationSeconds, sectorSeconds, isPitOutLap`), `OpenF1Stint` (`driverNumber, stintNumber, lapStart, lapEnd, compound, tyreAgeAtStart`), `OpenF1Driver` (`driverNumber, code, firstName, lastName, teamName, teamColour` as `#RRGGBB`), `OpenF1Location` (`at, x, y`). OpenF1 marks only out laps; a comparison finds in laps through the stints' `lapEnd` (P7-03). Stints without a lap (tyres changed on the grid) are left out. A location window must be at most 10 minutes (`RangeError`), because a whole session is ≈ 49 MB. Permanent cache = new `cache.ts`, `createOpenF1Cache({ db, clock, log })` on `api_cache`: written only for a non-empty answer from 3 h after the scheduled end, so a session that overran is never frozen incomplete; a cached entry the schema no longer accepts is fetched again; database errors are logged and the call goes to OpenF1. `createOpenF1Client` now requires `cache` (still not wired in `main.ts`: P3-04b creates client, limiter and cache). Limiter lowered from ≤ 27 to ≤ 25 per minute. Fixtures are real responses: laps of one driver and one lap of positions from 2026 Singapore qualifying, stints and drivers of the 2026 Abu Dhabi race. Also touched: DATA-MODEL.md `api_cache`.
 - **Ctx:** DATA-SOURCES.md §4. **Deps:** P3-04a
 
 ### P7-02 Standings & results UI
