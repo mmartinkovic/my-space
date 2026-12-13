@@ -1040,9 +1040,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/f1.md §3. **Deps:** P7-03a, P5-03
 
 ### P7-04 Track overview
-#### [ ] P7-04a Circuit facts & past winners
+#### [x] P7-04a Circuit facts & past winners
 - **Files:** `apps/backend/src/modules/f1/data/circuit-facts.ts`, past-winners call (verify the Jolpica route, update DATA-SOURCES.md §3)
 - **Done:** past-winners mapper test.
+- **Notes (done 2026-12-13):** the Jolpica route exists and works like Ergast's. `JolpicaClient.fetchCircuitWinners({ jolpicaCircuitId, signal? })` → `IntegrationResult<WonRace[]>`, every race at the circuit, newest first: `season, round, raceName, date, laps, winners` (1, or 2 for a shared car: `jolpicaDriverId, givenName, familyName, jolpicaConstructorId, constructorName`). An id that is not a Jolpica slug throws `RangeError` (it becomes part of the URL path). All races are returned, not the last 10, because the list includes the current season: the caller first drops races hidden by the spoiler rule (match by season + round), then takes 10; `laps` of the newest visible race is the lap count. `findCircuitLengthKm(jolpicaCircuitId)` in `circuit-facts.ts` covers the 26 circuits of 2025 and 2026 (lengths from formula1.com, DATA-SOURCES.md §3); its test fails when the recorded schedule has a circuit without a length. Nothing is stored or wired yet: `f1_circuit` does not exist (P3-03a), so P7-04c does that. Files: `jolpica/{client,schemas,mapper}.ts` + tests, fixtures `winners-miami.json` and `winners-aintree.json` (real responses). Also touched: features/f1.md §4 (spoiler rule for laps and winners).
 - **Ctx:** features/f1.md §4, DATA-SOURCES.md §3. **Deps:** P3-03b
 
 #### [ ] P7-04b Track outline generation
@@ -1051,6 +1052,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/f1.md §4, DATA-SOURCES.md §4. **Deps:** P7-01
 
 #### [ ] P7-04c Track overview page
+- **Do:** use `findCircuitLengthKm` and `fetchCircuitWinners` from P7-04a (cached in `api_cache`, weekly); drop races hidden by the spoiler rule before taking the last 10 winners and the lap count.
 - **Done:** component test (missing outline → graceful fallback; weekend weather shown).
 - **Ctx:** features/f1.md §4. **Deps:** P7-04a, P7-04b, P4-01a
 

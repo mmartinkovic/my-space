@@ -1,5 +1,11 @@
 import type { f1SessionTypeEnum } from '../../db/schema/index.ts';
-import type { JolpicaRace, JolpicaSeasonSchedule, JolpicaSessionStart } from './schemas.ts';
+import type {
+  JolpicaCircuitWinners,
+  JolpicaRace,
+  JolpicaSeasonSchedule,
+  JolpicaSessionStart,
+  JolpicaWonRace,
+} from './schemas.ts';
 
 export type F1SessionType = (typeof f1SessionTypeEnum.enumValues)[number];
 
@@ -29,6 +35,26 @@ export type ScheduledWeekend = {
   readonly isSprint: boolean;
   /** Sorted by start. Sessions whose time is not published yet are left out. */
   readonly sessions: readonly ScheduledSession[];
+};
+
+export type RaceWinner = {
+  readonly jolpicaDriverId: string;
+  readonly givenName: string;
+  readonly familyName: string;
+  readonly jolpicaConstructorId: string;
+  readonly constructorName: string;
+};
+
+/** A past race at a circuit. It is a result: apply the spoiler rule before showing it. */
+export type WonRace = {
+  readonly season: number;
+  readonly round: number;
+  readonly raceName: string;
+  /** Local calendar date of the race, `YYYY-MM-DD`. */
+  readonly date: string;
+  readonly laps: number;
+  /** One driver, or two who shared the winning car (1951, 1956 and 1957). */
+  readonly winners: readonly [RaceWinner, ...RaceWinner[]];
 };
 
 /** Estimated session lengths for `ends_at` (features/f1.md §1). */
@@ -90,3 +116,29 @@ const toWeekend = (race: JolpicaRace): ScheduledWeekend => {
 /** Maps a season schedule to race weekends in round order. */
 export const mapSeasonSchedule = (schedule: JolpicaSeasonSchedule): readonly ScheduledWeekend[] =>
   schedule.MRData.RaceTable.Races.map(toWeekend).sort((a, b) => a.round - b.round);
+
+const toWinner = ({ Driver, Constructor }: JolpicaWonRace['Results'][number]): RaceWinner => ({
+  jolpicaDriverId: Driver.driverId,
+  givenName: Driver.givenName,
+  familyName: Driver.familyName,
+  jolpicaConstructorId: Constructor.constructorId,
+  constructorName: Constructor.name,
+});
+
+const toWonRace = (race: JolpicaWonRace): WonRace => {
+  const [first, ...others] = race.Results;
+  return {
+    season: race.season,
+    round: race.round,
+    raceName: race.raceName,
+    date: race.date,
+    laps: first.laps,
+    winners: [toWinner(first), ...others.map(toWinner)],
+  };
+};
+
+/** Maps the winners at a circuit to its races, newest first. */
+export const mapCircuitWinners = (response: JolpicaCircuitWinners): readonly WonRace[] =>
+  response.MRData.RaceTable.Races.map(toWonRace).sort(
+    (a, b) => b.season - a.season || b.round - a.round,
+  );
