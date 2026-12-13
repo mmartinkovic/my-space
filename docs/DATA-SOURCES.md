@@ -177,6 +177,12 @@ Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, 
 - `editMessageText{chat_id, message_id, text, parse_mode: "HTML", reply_markup?}` → the edited `Message` (`true` only for inline messages, which the app does not use).
 - `answerCallbackQuery{callback_query_id, text?}` → `true`; without `text` nothing is shown, but the client stops its progress indicator.
 
+**Incoming `Update`** (webhook body, fields the app reads, verified 2026-12-13):
+- `update_id`: positive integer, increases sequentially; after a week without updates the next one is random. At most one of the optional fields is present.
+- `message?`: `Message{chat.id, from?.id, date, text?}`. `from` can be missing for messages sent to channels, `text` for photos, stickers etc.; `date` is Unix time.
+- `callback_query?`: `CallbackQuery{id, from.id, message?, data?}`. `message` is a `Message` or, when deleted or otherwise inaccessible, an `InaccessibleMessage{chat, message_id, date: 0}`; it is missing for buttons of inline messages, `data` for game buttons.
+- Update types outside `allowed_updates` can still arrive for a short time after `setWebhook`. Any status other than 2xx makes Telegram repeat the request.
+
 **HTML formatting** (`parse_mode: "HTML"`, "Formatting options" → "HTML style", verified 2026-12-11):
 - Supported tags only: `b`/`strong`, `i`/`em`, `u`/`ins`, `s`/`strike`/`del`, `span class="tg-spoiler"`/`tg-spoiler`, `a href`, `tg-emoji emoji-id`, `tg-time unix format`, `code`, `pre` (language via nested `<code class="language-…">`), `blockquote` (optionally `expandable`).
 - Every `<`, `>` and `&` that is not part of a tag or entity must be replaced by `&lt;`, `&gt;`, `&amp;`. All numeric entities are supported; the only named entities are `&lt;`, `&gt;`, `&amp;`, `&quot;`.

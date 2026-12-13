@@ -653,14 +653,15 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Ctx:** ARCHITECTURE.md §5, SECURITY.md §2 (R1). **Deps:** P1-03a, P1-02d
 
 ### P1-04 Telegram webhook & commands skeleton
-#### [ ] P1-04a Webhook route
+#### [x] P1-04a Webhook route
 - **Files:** `apps/backend/src/db/schema/telegram.ts`, migration, `apps/backend/src/modules/telegram/webhook.routes.ts`, tests
 - **Do:** constant-time secret check, chat allowlist (foreign chats ignored silently), dedupe by `update_id`, rate limit.
 - **Done:** integration: missing/wrong secret → 401; foreign chat ignored and nothing stored; duplicate `update_id` processed once.
+- **Notes (done 2026-12-13):** migration `0010_telegram_update`. `telegramWebhookRoutes` takes `{ secret, allowedChatId, updates, handleUpdate }`; the secret is compared (SHA-256 digests, `timingSafeEqual`) in a route `onRequest` hook, before the body is read. `telegramUpdateSchema` (`modules/telegram/update.ts`) turns an `Update` into a `message` / `callback` / `unsupported` union. `createTelegramUpdateRepository({ db, clock }).processOnce({ updateId, run })` records the update and runs the handler in one transaction, so a failed handler answers 500 and Telegram delivers again. For P1-04b: `TelegramUpdateHandler` gets `{ update, tx }` and resolves with an optional function that sends the reply; the route calls it after the commit and after the 200, and logs its failure. Until then `main.ts` passes `ignoreTelegramUpdate` (nothing calls the webhook before `telegram:set-webhook` exists). `config.telegramWebhook` needs both `TELEGRAM_WEBHOOK_SECRET` (43–256 characters) and `TELEGRAM_ALLOWED_CHAT_ID`; otherwise the route is not registered. The public allowlist, the Origin exemption and the 60 / min limit existed since P0-06a / P0-06b. Also touched: `config.ts`, `app.ts`, `main.ts`, `compose.yaml` and `.env.example` (the two variables), `system.cleanup` (updates older than 7 days), `plugins/auth.test.ts`, `test/app.ts`, DATA-MODEL.md, DATA-SOURCES.md §6, SECURITY.md §4, ARCHITECTURE.md §4, features/telegram-bot.md.
 - **Ctx:** features/telegram-bot.md "Webhook handling", SECURITY.md §2 (S2). **Deps:** P1-03a, P0-06b
 
 #### [ ] P1-04b Command router, `/start`, `/help`, CLIs
-- **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/router.ts`, `cli.ts` (`telegram:whoami`, `telegram:set-webhook`), `getWebhookInfo` in settings
+- **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/router.ts` (replaces `ignoreTelegramUpdate` in `main.ts`), `cli.ts` (`telegram:whoami`, `telegram:set-webhook`), `getWebhookInfo` in settings
 - **Done:** parser unit tests; integration: `/help` reply sent to the fake Bot API.
 - **Ctx:** features/telegram-bot.md "Setup", "Commands". **Deps:** P1-04a
 

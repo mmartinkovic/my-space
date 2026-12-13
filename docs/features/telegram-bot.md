@@ -26,12 +26,13 @@ Source facts: [DATA-SOURCES.md §6](../DATA-SOURCES.md#6-telegram-bot-api).
 Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount accepts `4.50`, `4,50`, `4`, `€4.50`, `4.50€`; rejects ≤ 0, > 100 000, more than 2 decimals. Category matched by slug or alias, case- and diacritics-insensitive (`skola` = `škola`). Unknown category → reply with the list of categories.
 
 ## Webhook handling
-1. Constant-time compare of `X-Telegram-Bot-Api-Secret-Token`; mismatch → 401.
+1. Constant-time compare of `X-Telegram-Bot-Api-Secret-Token`; mismatch → 401, before the body is read.
 2. zod-parse a minimal `Update` subset (`update_id`, `message{chat.id, from.id, text, date}`, `callback_query{id, from.id, data, message{message_id, chat.id}}`); unknown update types → 200 ignored.
-3. `chat.id`/`from.id` ≠ allowlisted → 200, no reply, log at `warn` (counter).
+3. `chat.id`/`from.id` ≠ allowlisted → 200, no reply, log at `warn` (counter), nothing stored.
 4. `INSERT telegram_update(update_id) ON CONFLICT DO NOTHING` — if not inserted, it's a redelivery → 200.
-5. Execute command in the same transaction as its DB writes; the Telegram reply is sent after commit (failure to reply is logged; the write stands).
-6. Always return 200 quickly (< 2 s); heavy work (e.g. `/today` rendering) is fine inline because it reads DB only.
+5. Execute command in the same transaction as its DB writes; the Telegram reply is sent after the commit and after the 200 answer (failure to reply is logged; the write stands).
+6. A failing command rolls back with its `telegram_update` row and answers 500, so Telegram delivers the update again.
+7. Otherwise always return 200 quickly (< 2 s); heavy work (e.g. `/today` rendering) is fine inline because it reads DB only.
 - Expense idempotency: `budget_transaction.idempotency_key` = UUIDv5(update_id).
 - Callback data: `watch:<eventUuid>`, `undo-tx:<txUuid>` (undo allowed within 10 min).
 
@@ -41,7 +42,7 @@ Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount acc
 - Bot blocked by user → delivery fails, System page shows it.
 
 ## Acceptance criteria
-- [ ] Forged request without/with wrong secret → 401; correct secret but foreign chat → ignored, nothing stored.
+- [x] Forged request without/with wrong secret → 401; correct secret but foreign chat → ignored, nothing stored.
 - [ ] Same `update_id` delivered twice → one inbox item / one expense.
 - [ ] Parser unit tests cover all formats above and error replies.
 - [ ] Inline "Watched" reveals the result by editing the original message.

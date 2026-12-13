@@ -6,7 +6,8 @@ export const testAppOrigin = 'https://app.example.test';
 
 /**
  * The production app with test defaults: no logging, no proxy, no readiness checks, no setup,
- * no login/logout, passkey, recovery, security log, system summary or push routes.
+ * no login/logout, passkey, recovery, security log, system summary, push or Telegram
+ * webhook routes.
  */
 export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
   buildApp({
@@ -22,5 +23,6 @@ export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
     securityLog: undefined,
     systemSummary: undefined,
     push: undefined,
+    telegramWebhook: undefined,
     ...options,
   });

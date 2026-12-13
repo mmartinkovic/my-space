@@ -23,6 +23,10 @@ import {
   systemSummaryRoutes,
   type SystemSummaryRoutesOptions,
 } from './modules/system/summary.routes.ts';
+import {
+  telegramWebhookRoutes,
+  type TelegramWebhookRoutesOptions,
+} from './modules/telegram/webhook.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
 import { registerErrorHandling } from './plugins/error-handler.ts';
@@ -62,6 +66,11 @@ export type BuildAppOptions = {
    * role, or no VAPID keys configured).
    */
   readonly push: PushRoutesOptions | undefined;
+  /**
+   * Telegram webhook; `undefined` leaves it unregistered (no `api` role, or no webhook secret or
+   * allowed chat configured).
+   */
+  readonly telegramWebhook: TelegramWebhookRoutesOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -80,6 +89,7 @@ export const buildApp = ({
   securityLog,
   systemSummary,
   push,
+  telegramWebhook,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -117,6 +127,9 @@ export const buildApp = ({
   }
   if (push !== undefined) {
     app.register(pushRoutes, push);
+  }
+  if (telegramWebhook !== undefined) {
+    app.register(telegramWebhookRoutes, telegramWebhook);
   }
   return app;
 };

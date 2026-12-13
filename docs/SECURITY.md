@@ -165,6 +165,13 @@ Implementation (P0-06a): the allowlist is `publicRoutes` in `apps/backend/src/pl
 
 Push endpoints (P1-01a3): a Web Push subscription is the one URL the client supplies that the server later POSTs to, so it is the only exception to E3, and a narrow one. `pushSubscribeRequestSchema` (`core-schemas`) accepts an endpoint only when it is `https://`, a lowercase DNS host without port or user info, a path of printable ASCII, at most 2048 characters, and the host is a push service listed in DATA-SOURCES.md §7: exactly `fcm.googleapis.com` or `updates.push.services.mozilla.com`, or a subdomain of `push.apple.com` or `notify.windows.com`. Endpoints that are not already in that form are refused, not normalised, so the host checked is the host connected to. Adding a push service means verifying its host in official docs, adding it to DATA-SOURCES.md §7 and to `pushServiceHosts`. The full endpoint is a capability URL: the API returns only its host (`endpointHost`).
 
+Telegram webhook (P1-04a): `apps/backend/src/modules/telegram/webhook.routes.ts`. The route exists only with the `api` role and both `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_ALLOWED_CHAT_ID` set. The secret header is compared with `timingSafeEqual` over the SHA-256 digests in `onRequest`, before the body is read: missing and wrong → the same 401. An update is processed only when both the chat id and the sender id equal `TELEGRAM_ALLOWED_CHAT_ID`; any other gets 200, is not stored and is logged at `warn` with a counter (since process start), without ids, text or names. Accepted updates are recorded in `telegram_update` in the transaction that executes them, so a redelivered or replayed `update_id` does nothing. Message text is never logged.
+
+### Assumptions (P1-04a, 2026-12-13)
+- `TELEGRAM_WEBHOOK_SECRET` must have at least 43 characters, stricter than Telegram's 1–256: the route is public, so the secret has to carry 32 random bytes like `SETUP_TOKEN`.
+- `TELEGRAM_ALLOWED_CHAT_ID` must be positive, i.e. a private chat: only there is the chat id also the sender's id, which the check requires.
+- Setting only one of the two variables is not a startup error, it leaves the webhook off: during setup the secret exists before the chat id is known.
+
 ### Assumptions (P1-01a4, 2026-12-11)
 - Renaming and deleting a push subscription need a full session but no step-up: a subscription grants no access, and a deleted device subscribes again from its settings.
 

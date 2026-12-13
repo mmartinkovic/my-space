@@ -42,6 +42,11 @@ const vapidPartialRule = 'is required when any VAPID_* variable is set (set all 
 const vapidVariables = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
 const vapidVariableSet = new Set<PropertyKey>(vapidVariables);
 
+/** 32 random bytes in base64url or hex; 256 characters is Telegram's limit for `secret_token`. */
+const webhookSecretRule =
+  'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
+const telegramChatIdRule = 'must be the numeric id of a private chat (a positive integer)';
+
 /** RFC 8292 §2.1: the `sub` claim is a `mailto:` or `https:` contact URI. */
 const isVapidSubject = (value: string): boolean => {
   if (value.startsWith('mailto:')) {
@@ -167,6 +172,23 @@ const envSchema = z
         .refine(isVapidSubject, { error: vapidSubjectRule })
         .optional(),
     ),
+    TELEGRAM_WEBHOOK_SECRET: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: webhookSecretRule })
+        .regex(/^[A-Za-z0-9_-]{43,256}$/, { error: webhookSecretRule })
+        .optional(),
+    ),
+    TELEGRAM_ALLOWED_CHAT_ID: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: telegramChatIdRule })
+        // Telegram ids have at most 52 significant bits, so 16 digits always suffice.
+        .regex(/^[1-9]\d{0,15}$/, { error: telegramChatIdRule })
+        .transform(Number)
+        .pipe(z.number().int({ error: telegramChatIdRule }))
+        .optional(),
+    ),
   })
   .superRefine(
     (env, context) => {
@@ -228,6 +250,15 @@ const envSchema = z
             privateKey: env.VAPID_PRIVATE_KEY,
             subject: env.VAPID_SUBJECT,
           }
+        : undefined,
+    /**
+     * `undefined` = no webhook route. One variable alone is no error: while the bot is being set
+     * up, the secret exists before the chat id is known. The secret authenticates Telegram: never
+     * log it.
+     */
+    telegramWebhook:
+      env.TELEGRAM_WEBHOOK_SECRET !== undefined && env.TELEGRAM_ALLOWED_CHAT_ID !== undefined
+        ? { secret: env.TELEGRAM_WEBHOOK_SECRET, allowedChatId: env.TELEGRAM_ALLOWED_CHAT_ID }
         : undefined,
   }));
 
