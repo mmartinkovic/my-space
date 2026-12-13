@@ -605,6 +605,13 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Done:** component test of the standalone gate; owner: push received on iPhone with the app closed (recorded).
 - **Ctx:** DATA-SOURCES.md §7. **Deps:** P1-01b, P0-08b1
 
+#### [ ] P1-01d Web: list of subscribed devices
+Added 2026-12-13: features/settings-and-system.md lists "push subscriptions (list, rename, remove)" and the API exists since P1-01a4, but no subtask built the UI (found in P1-01c).
+- **Files:** `apps/web/src/features/notifications/{push-subscriptions-section.tsx,push-subscriptions-section.test.tsx,push-section.tsx,push-device.ts}`, `apps/web/src/app/settings/notifications/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** section on `/settings/notifications` with every subscribed device: label, push service host, added, last successful push, a note when pushes keep failing (`consecutiveFailures` > 0), and a mark on the device in use (P1-01c keeps its subscription id in `localStorage`). Rename (1–64 characters) and remove after a confirmation, over the existing `GET` / `PATCH` / `DELETE /api/push/subscriptions`; no step-up (SECURITY.md §4). Interaction and states follow `features/auth/passkeys-section.tsx`. Enabling, testing, renaming and removing refresh both the list and the state of this device, so removing the device in use brings "Enable on this device" back.
+- **Done:** component tests: list, empty list, error; rename; remove with confirmation; a device already gone (404 `push-subscription-not-found`) disappears from the list; removing the device in use shows the enable button again; Slovak texts.
+- **Ctx:** features/settings-and-system.md, SECURITY.md §4, P1-01a4 and P1-01c notes. **Deps:** P1-01c, P1-01a4
+
 ### P1-02 Notification pipeline
 #### [x] P1-02a Notification tables
 - **Files:** `apps/backend/src/db/schema/notifications.ts`, migration (+ seeded preferences), `packages/core-schemas/src/notifications.ts`, tests
