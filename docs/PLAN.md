@@ -661,10 +661,38 @@ P1-01a (push subscription API & VAPID) was split by the size rule into a1–a4 (
 - **Notes (done 2026-12-13):** migration `0010_telegram_update`. `telegramWebhookRoutes` takes `{ secret, allowedChatId, updates, handleUpdate }`; the secret is compared (SHA-256 digests, `timingSafeEqual`) in a route `onRequest` hook, before the body is read. `telegramUpdateSchema` (`modules/telegram/update.ts`) turns an `Update` into a `message` / `callback` / `unsupported` union. `createTelegramUpdateRepository({ db, clock }).processOnce({ updateId, run })` records the update and runs the handler in one transaction, so a failed handler answers 500 and Telegram delivers again. For P1-04b: `TelegramUpdateHandler` gets `{ update, tx }` and resolves with an optional function that sends the reply; the route calls it after the commit and after the 200, and logs its failure. Until then `main.ts` passes `ignoreTelegramUpdate` (nothing calls the webhook before `telegram:set-webhook` exists). `config.telegramWebhook` needs both `TELEGRAM_WEBHOOK_SECRET` (43–256 characters) and `TELEGRAM_ALLOWED_CHAT_ID`; otherwise the route is not registered. The public allowlist, the Origin exemption and the 60 / min limit existed since P0-06a / P0-06b. Also touched: `config.ts`, `app.ts`, `main.ts`, `compose.yaml` and `.env.example` (the two variables), `system.cleanup` (updates older than 7 days), `plugins/auth.test.ts`, `test/app.ts`, DATA-MODEL.md, DATA-SOURCES.md §6, SECURITY.md §4, ARCHITECTURE.md §4, features/telegram-bot.md.
 - **Ctx:** features/telegram-bot.md "Webhook handling", SECURITY.md §2 (S2). **Deps:** P1-03a, P0-06b
 
-#### [ ] P1-04b Command router, `/start`, `/help`, CLIs
-- **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/router.ts` (replaces `ignoreTelegramUpdate` in `main.ts`), `cli.ts` (`telegram:whoami`, `telegram:set-webhook`), `getWebhookInfo` in settings
-- **Done:** parser unit tests; integration: `/help` reply sent to the fake Bot API.
-- **Ctx:** features/telegram-bot.md "Setup", "Commands". **Deps:** P1-04a
+#### P1-04b Command router, `/start`, `/help`, CLIs
+Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router with the bot wiring, two CLIs with three new Bot API methods, and the webhook status (API and Settings UI), with tests and sk/en texts, were ~25 files. "Deps: P1-04b" elsewhere means all five are merged.
+
+#### [ ] P1-04b1 Command parser
+- **Files:** `packages/core-domain/src/telegram-commands/**`, `packages/core-domain/src/index.ts`
+- **Do:** `as const` catalogue of the commands that work (here `start` and `help`; P2-04, P4-02c and P5-05 add theirs), each with its aliases; `parseTelegramMessage(text)` → discriminated union: a known command with its argument text, `unknown-command` with the name, `text` for a message without a command, `empty`. Command names ignore case, `/help@SomeBot` is accepted, surrounding whitespace is dropped, line breaks inside the arguments are kept. Arguments of a command are parsed by the subtask that adds it.
+- **Done:** table-driven tests: names, aliases, case, `@bot` suffix, whitespace and line breaks, `/` alone, unknown command, plain text containing a `/`; catalogue test: names and aliases are unique.
+- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04a
+
+#### [ ] P1-04b2 Router, `/start`, `/help`
+- **Files:** `apps/backend/src/modules/telegram/{router.ts,router.int.test.ts}`, `apps/backend/src/{main,config,config.test}.ts`, `compose.yaml`, `.env.example`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** `TELEGRAM_BOT_TOKEN` in `config.ts` (secret; format checked, value never in the message) and in `backend.environment` of `compose.yaml`; one `TelegramClient` per process in `main.ts`, reused by P1-03b. Without a token the webhook route is not registered, because the bot could not answer. `createTelegramRouter` implements `TelegramUpdateHandler` and replaces `ignoreTelegramUpdate`: it dispatches on the parser result and returns the reply as `AfterCommit`, in the language of `app_settings.locale`. `/start` and `/help` answer with the command list generated from the catalogue; an unknown command and, until P2-04, plain text get a short hint to send `/help`. Messages without text and button presses get no reply yet (P3-08d and P5-05 add the callbacks). A failed send is logged, the update stays processed.
+- **Done:** integration through the webhook route with a local fake Bot API: `/help` and `/start` replies sent once to the allowed chat, in sk and en; unknown command gets the hint with its name escaped; a redelivered update sends nothing; a Bot API error leaves the update recorded and the token out of the logs; config tests for the token.
+- **Ctx:** features/telegram-bot.md "Commands", "Webhook handling", SECURITY.md §4 (webhook row and note). **Deps:** P1-04b1, P1-03a
+
+#### [ ] P1-04b3 CLIs `telegram:whoami`, `telegram:set-webhook`
+- **Files:** `apps/backend/src/integrations/telegram/{client,client.test,schemas}.ts`, `apps/backend/src/modules/telegram/{setup.ts,setup.test.ts}`, `apps/backend/src/cli.ts`, `packages/core-i18n/src/{sk,en}.ts`, `docs/DATA-SOURCES.md` §6, `docs/DEPLOYMENT.md` §6
+- **Do:** verify `getUpdates`, `setWebhook` and `setMyCommands` (`BotCommand` limits, language handling) in the Bot API docs and record them, then add them to the client. `telegram:whoami` needs only the token and prints the id of the last private chat that wrote to the bot, or what to do when there is none or a webhook is already set. `telegram:set-webhook` needs the token, the secret and the chat id, and names a missing variable; it registers `{APP_ORIGIN}/api/telegram/webhook` with the parameters in "Setup" step 3 and the commands of the P1-04b1 catalogue, described in the language of `app_settings.locale`. Neither prints the token or the secret. Every later subtask that adds a command tells the owner to run `telegram:set-webhook` again.
+- **Done:** tests against a local fake Bot API: exact request bodies, no updates, webhook already set, an origin that is not https refused before any call, a failed call exits with an error without the token.
+- **Ctx:** features/telegram-bot.md "Setup", DATA-SOURCES.md §6. **Deps:** P1-04b2
+
+#### [ ] P1-04b4 Webhook status API
+- **Files:** `packages/core-schemas/src/{telegram,telegram.test,index}.ts`, `apps/backend/src/integrations/telegram/{client,client.test,schemas}.ts`, `apps/backend/src/modules/telegram/{status.routes.ts,status.routes.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`, `docs/DATA-SOURCES.md` §6, `docs/ARCHITECTURE.md` §1
+- **Do:** verify the `WebhookInfo` fields in the Bot API docs and record them; `getWebhookInfo` in the client; `GET /api/telegram/status` (full session) → `not-configured` | `unreachable` | the state of the webhook (registered for this app's URL, for another URL, or not at all), waiting updates, time and text of the last delivery error. It asks Telegram on demand with a 5 s limit, an exception to "reads come from DB/cache" that ARCHITECTURE.md §1 then names. The response carries neither the token, the secret nor a foreign URL.
+- **Done:** tests with a fake Bot API for every state, a timeout answered with `unreachable`, 401 without a session; the route-enumeration test stays green.
+- **Ctx:** features/settings-and-system.md "Settings", DATA-SOURCES.md §6. **Deps:** P1-04b2, P0-06a
+
+#### [ ] P1-04b5 Telegram status in Settings
+- **Files:** `apps/web/src/features/telegram/**` + tests, `apps/web/src/app/settings/notifications/page.tsx` (section), `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** "Telegram" section on the notification settings page of P1-01c: the state in words, waiting updates and the last delivery error with its time; when the bot is not set up, which CLI command to run; loading and error states with retry like the System page (P0-12b). The test-message button belongs to P1-03b and goes into the same section.
+- **Done:** component tests: every state shown, error state with a working retry.
+- **Ctx:** features/settings-and-system.md "Settings". **Deps:** P1-04b4, P1-01c
 
 ---
 
@@ -738,7 +766,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P2-04 `/note`, plain text, `/deadlines`
 - **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/commands/**`
 - **Done:** parser tests (sk/en aliases); integration: note created once per update; replies localised.
-- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04b, P2-03a
+- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04b2, P2-03a
 
 ---
 
@@ -876,7 +904,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P3-08d Telegram "Watched" callback
 - **Files:** `apps/backend/src/modules/telegram/callbacks/watched.ts`, tests
 - **Done:** integration: callback marks watched idempotently and edits the message to include the result.
-- **Ctx:** features/telegram-bot.md, features/spoiler-mode.md. **Deps:** P3-08b, P1-04b, P3-05b
+- **Ctx:** features/telegram-bot.md, features/spoiler-mode.md. **Deps:** P3-08b, P1-04b2, P3-05b
 
 ---
 
@@ -913,7 +941,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P4-02c Brief page & `/today`
 - **Files:** `apps/web/src/app/brief/[date]/**`, `apps/backend/src/modules/telegram/commands/today.ts`
 - **Done:** component test of the page; integration test of `/today`.
-- **Ctx:** features/morning-brief.md, features/telegram-bot.md "Commands". **Deps:** P4-02b
+- **Ctx:** features/morning-brief.md, features/telegram-bot.md "Commands". **Deps:** P4-02b, P1-04b2
 
 ### P4-03 Dashboard
 #### [x] P4-03a Dashboard layout & widget boundary
@@ -978,7 +1006,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P5-05 Telegram budget commands
 - **Files:** `packages/core-domain/src/telegram-commands/**` (`/expense`, `/income`, `/budget`), undo callback
 - **Done:** parser tests (amount formats, categories with/without diacritics, errors); integration: redelivery creates one transaction; undo within 10 min.
-- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P5-01b, P1-04b
+- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P5-01b, P1-04b2
 
 #### [ ] P5-06 Inbox → expense
 - **Files:** inbox triage action + pre-fill parser
