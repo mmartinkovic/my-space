@@ -119,9 +119,23 @@ export const vapidPublicKeyResponseSchema = z.object({
   publicKey: z.string().regex(p256dhPattern),
 });
 
+/**
+ * `POST /api/push/test` — outcome of the test notification, counted over all subscriptions; all
+ * zero when no device is subscribed.
+ */
+export const pushTestResponseSchema = z.object({
+  /** Accepted by the push service. */
+  delivered: z.int().min(0),
+  /** Not accepted; the subscription is kept and its failure counted. */
+  failed: z.int().min(0),
+  /** Subscriptions deleted: expired, or failed for the 10th time in a row. */
+  removed: z.int().min(0),
+});
+
 export type PushSubscriptionId = z.infer<typeof pushSubscriptionIdSchema>;
 export type PushSubscribeRequest = z.input<typeof pushSubscribeRequestSchema>;
 export type PushSubscriptionRenameRequest = z.input<typeof pushSubscriptionRenameRequestSchema>;
 export type PushSubscriptionInfo = z.infer<typeof pushSubscriptionInfoSchema>;
 export type PushSubscriptionListResponse = z.infer<typeof pushSubscriptionListResponseSchema>;
+export type PushTestResponse = z.infer<typeof pushTestResponseSchema>;
 export type VapidPublicKeyResponse = z.infer<typeof vapidPublicKeyResponseSchema>;

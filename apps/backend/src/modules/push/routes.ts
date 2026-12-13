@@ -1,4 +1,5 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod';
+import { getDictionary } from '@projectu/core-i18n';
 import {
   pushEndpointHost,
   pushSubscribeRequestSchema,
@@ -6,11 +7,14 @@ import {
   pushSubscriptionInfoSchema,
   pushSubscriptionListResponseSchema,
   pushSubscriptionRenameRequestSchema,
+  pushTestResponseSchema,
   vapidPublicKeyResponseSchema,
 } from '@projectu/core-schemas';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
+import type { LocaleReader } from '../settings/locale.ts';
 import type { PushSubscriptionRepository, PushSubscriptionRow } from './repository.ts';
+import type { PushDelivery, PushSender } from './sender.ts';
 
 /**
  * Dependencies of the Web Push routes; absent in a process without the `api` role or without
@@ -20,6 +24,10 @@ export type PushRoutesOptions = {
   readonly subscriptions: PushSubscriptionRepository;
   /** `VAPID_PUBLIC_KEY`, the application server key browsers subscribe with. */
   readonly vapidPublicKey: string;
+  readonly sendPush: PushSender;
+  readonly readLocale: LocaleReader;
+  /** `APP_ORIGIN`: a tap on the test notification opens the app there. */
+  readonly appOrigin: string;
 };
 
 const pushSubscriptionParamsSchema = z.object({ id: pushSubscriptionIdSchema });
@@ -43,6 +51,16 @@ const toSubscriptionInfo = (row: PushSubscriptionRow) => ({
   consecutiveFailures: row.consecutiveFailures,
 });
 
+const countDeliveries = (deliveries: readonly PushDelivery[]) => {
+  const failures = deliveries.filter((delivery) => delivery.status === 'failed');
+  const removed = failures.filter((failure) => failure.removed).length;
+  return {
+    delivered: deliveries.length - failures.length,
+    failed: failures.length - removed,
+    removed,
+  };
+};
+
 const subscriptionNotFound = (): AppError =>
   new AppError({
     kind: 'not-found',
@@ -57,7 +75,7 @@ const subscriptionNotFound = (): AppError =>
  */
 export const pushRoutes: FastifyPluginCallbackZod<PushRoutesOptions> = (
   app,
-  { subscriptions, vapidPublicKey },
+  { subscriptions, vapidPublicKey, sendPush, readLocale, appOrigin },
   done,
 ) => {
   app.get(
@@ -124,6 +142,21 @@ export const pushRoutes: FastifyPluginCallbackZod<PushRoutesOptions> = (
       }
       request.log.info({ pushSubscriptionId: request.params.id }, 'push subscription deleted');
       return reply.code(204).send(null);
+    },
+  );
+
+  // The outcome per device is logged by the sender.
+  app.post(
+    '/api/push/test',
+    { schema: { response: { 200: pushTestResponseSchema } } },
+    async (request) => {
+      const locale = await readLocale();
+      const { title, body } = getDictionary(locale).notifications.test;
+      const deliveries = await sendPush({
+        message: { title, body, navigate: `${appOrigin}/`, lang: locale, expiresAt: null },
+        log: request.log,
+      });
+      return countDeliveries(deliveries);
     },
   );
 

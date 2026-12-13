@@ -122,3 +122,39 @@ describe('remove', () => {
     expect(await repository.list()).toHaveLength(1);
   });
 });
+
+describe('recordSuccess', () => {
+  it('sets the delivery time and resets the failures of that subscription only', async () => {
+    const delivered = await repository.upsert(input());
+    const other = await repository.upsert(input({ endpoint: `${endpoint}-other` }));
+    await db.update(pushSubscription).set({ consecutiveFailures: 5 });
+    const at = new Date('2026-12-13T07:00:00Z');
+
+    await repository.recordSuccess({ id: delivered.id, at });
+
+    expect(await repository.list()).toEqual(
+      expect.arrayContaining([
+        { ...delivered, lastSuccessAt: at, consecutiveFailures: 0 },
+        { ...other, consecutiveFailures: 5 },
+      ]),
+    );
+  });
+});
+
+describe('recordFailure', () => {
+  it('counts up to 9 failures and deletes the subscription on the 10th', async () => {
+    const { id } = await repository.upsert(input());
+
+    for (let failures = 1; failures < 10; failures += 1) {
+      expect(await repository.recordFailure(id)).toBe(false);
+      expect(await repository.list()).toMatchObject([{ id, consecutiveFailures: failures }]);
+    }
+
+    expect(await repository.recordFailure(id)).toBe(true);
+    expect(await repository.list()).toEqual([]);
+  });
+
+  it('returns false for a missing id', async () => {
+    expect(await repository.recordFailure(randomUUID())).toBe(false);
+  });
+});

@@ -204,7 +204,7 @@ Assumptions (P1-03a): one limiter bucket of 1 request per 1.1 s is shared by all
 | `userVisibleOnly: true`; **every push must display a notification** — violations revoke the subscription | [WebKit 12945](https://webkit.org/blog/12945/meet-web-push/), [16535](https://webkit.org/blog/16535/meet-declarative-web-push/) |
 | Uses APNs; no Apple Developer account needed; allow `*.push.apple.com` outbound | WebKit 13878 |
 | Badging API (`setAppBadge`) supported | WebKit 13878 |
-| **Declarative Web Push** (iOS/iPadOS 18.4+): JSON payload `{"web_push":8030,"notification":{"title","navigate","body","app_badge"}}` shown without a service worker; SW `push` handler still works and may replace it | WebKit 16535 |
+| **Declarative Web Push** (iOS/iPadOS 18.4+): JSON payload `{"web_push":8030,"notification":{"title","navigate","body"},"app_badge"}` shown without a service worker; SW `push` handler still works and may replace it | WebKit 16535 |
 | ITP may delete service-worker registrations of sites not visited for a while → classic push breaks; declarative push still shows notifications | WebKit 16535 |
 | Focus modes apply; multiple installs allowed | WebKit 13878 |
 | HTTPS required (secure context for Service Worker/Push API) | general W3C requirement; Apple doc page not machine-readable — verify manually in P1-01c |
@@ -221,7 +221,13 @@ Assumptions (P1-03a): one limiter bucket of 1 request per 1.1 s is shared by all
 
 `PushSubscription.toJSON()` reports `keys.p256dh` (65-byte uncompressed P-256 point) and `keys.auth` (16 bytes) in base64url, with or without `=` padding ([web.dev example](https://web.dev/articles/push-notifications-subscribing-a-user) is padded); the server stores them unpadded.
 
-Unverified: APNs web-push payload size limit, TTL/Urgency header handling. Keep payloads < 2 KB and set `TTL` per notification (`expires_at − now`).
+**Sending** (`modules/push/sender.ts`), verified 2026-12-13 against [Apple: Sending web push notifications](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers), [RFC 8030](https://www.rfc-editor.org/rfc/rfc8030) and the WebKit source (`NotificationJSONParser.cpp`):
+- 201 = accepted. 404 (RFC 8030 §7.3) and 410 (Apple: "The device token has expired") = the subscription is dead. Apple explains errors in a JSON `reason` (e.g. 400 `BadTtl`, 403 `BadJwtToken`).
+- Payload limit of Apple: 4 KB; RFC 8030 forbids a 413 up to 4096 bytes. We stay < 2 KB before encryption.
+- `TTL` is mandatory and for Apple must be positive; Apple stores a push for at most 30 days. We send `expires_at − now`, clamped to 1 s – 28 days, 12 h without an expiry.
+- `Urgency: high` = "attempt to deliver the notification immediately" (Apple).
+- Apple: "Don't refresh your JWT more frequently than once per hour" → one VAPID token per push service is reused for 6 h (`web-push` signs them for 12 h).
+- `title` (non-empty) and `navigate` (absolute URL) are required. `app_badge` (number or digits) is read from the **top level** since May 2025 ([WebKit bug 293457](https://bugs.webkit.org/show_bug.cgi?id=293457)); older builds, like the example in WebKit 16535, had it inside `notification`.
 
 ---
 

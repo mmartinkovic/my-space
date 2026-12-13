@@ -229,7 +229,7 @@ Assumptions:
 | `drizzle-orm`, `drizzle-kit` (dev), `pg` | backend | query layer, migrations, driver (ADR 0003) |
 | `pg-boss` | backend | jobs (ADR 0004); 12.40.0. Its required peer `@opentelemetry/api` (tracing API only, a no-op without an SDK) is installed with it — accepted, no SDK is added |
 | `@simplewebauthn/server` / `@simplewebauthn/browser` | backend / web | WebAuthn ceremonies (ADR 0005); server 14.1.0, browser 14.0.0 (its latest release — the two are released separately; it has no dependencies of its own) |
-| `web-push` | backend | VAPID + payload encryption (ADR 0006) |
+| `web-push`, `@types/web-push` (dev) | backend | VAPID + payload encryption (ADR 0006); the request itself is sent with `fetch`. 4.0.0 (ESM, same API as 3.x); its typings exist only for 3.6 |
 | `@date-fns/tz` | core-domain | zone offsets from the runtime's `Intl` data for DST-safe zone math (ADR 0011) |
 | `next`, `react`, `react-dom` | web | UI framework (given) |
 | `@tanstack/react-query` | web | server-state caching, retries, focus refetch; portable to Expo |

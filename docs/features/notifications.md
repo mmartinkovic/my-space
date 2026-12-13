@@ -24,10 +24,10 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 ## Rules
 - Quiet hours window may wrap midnight (22:00–07:00). A notification due inside the window is moved to the window end; if that is after `expires_at`, it is marked `expired` (shown on the System page, not sent).
 - Rendering happens at send time in the user's locale; spoiler rule applied (see spoiler-mode.md).
-- Web Push payload: Declarative Web Push JSON (`web_push: 8030`, `notification.title`, `.body`, `.navigate` deep link, `.app_badge` = number of open deadlines due within 3 days). `TTL` = seconds until `expires_at` (default 12 h).
+- Web Push payload: Declarative Web Push JSON (`web_push: 8030`, `notification.title`, `.body`, `.lang`, `.navigate` absolute deep link, repeated in `.data.navigate` for the service worker; top-level `app_badge` = number of open deadlines due within 3 days), below 2 KB: a longer body is cut with "…", a title at 100 characters. `TTL` = seconds until `expires_at` (default 12 h).
 - Telegram messages use HTML parse mode with escaped dynamic text; result messages include an inline button "👀 Watched" (`callback_data = watch:<eventId>`).
 - Push subscription UI: shown only when `display-mode: standalone` on iOS; permission requested only on button tap.
-- Test button per channel ("Send test notification").
+- Test button per channel ("Send test notification"). Web Push: `POST /api/push/test` sends to every subscribed device and returns how many deliveries succeeded, failed, or removed a dead subscription.
 
 ## Assumptions
 - A quiet hours window includes its start and excludes its end: with 22:00–07:00, 22:00 is quiet and 07:00 is not.
@@ -36,6 +36,8 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Quiet-hours exemption is a fixed rule in `core-domain` (`isQuietHoursExempt`), not a setting: `morning_brief` and `system` notifications with reason `security_event` are sent at once; every other type, including any added later, is deferred.
 - DST follows [ADR 0011](../decisions/0011-time-handling.md): a skipped boundary moves forward by the gap, a repeated one counts at its first occurrence only. A window lying entirely in the skipped hour does not occur that night.
 - Planning: a cancelled notification that becomes desired again (a match un-postponed, a reminder offset added back) is revived as pending with a clean retry count; a notification whose expiry has already passed when it is planned is not created, and a pending one is cancelled; sent, failed, expired and sending notifications are never changed by a planner.
+- Web Push is always sent with `Urgency: high` (P1-01b): every push is something to show now, and Apple may hold back lower urgencies to save battery.
+- The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
 
 ## Edge cases
 - Event time changes after planning → pending notification rescheduled; already-sent kickoff notification is not resent.

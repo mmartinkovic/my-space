@@ -14,6 +14,8 @@ import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
+import { createPushSender } from './modules/push/sender.ts';
+import { createLocaleReader } from './modules/settings/locale.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
@@ -52,6 +54,8 @@ const webauthn = createWebAuthnService({
   challenges: createChallengeRepository(database.db),
   credentials,
 });
+
+const pushSubscriptions = createPushSubscriptionRepository(database.db);
 
 const app = buildApp({
   logger: createLoggerOptions(config),
@@ -100,8 +104,15 @@ const app = buildApp({
   push:
     isApi && config.vapid !== undefined
       ? {
-          subscriptions: createPushSubscriptionRepository(database.db),
+          subscriptions: pushSubscriptions,
           vapidPublicKey: config.vapid.publicKey,
+          sendPush: createPushSender({
+            subscriptions: pushSubscriptions,
+            vapid: config.vapid,
+            clock,
+          }),
+          readLocale: createLocaleReader(database.db),
+          appOrigin: config.appOrigin,
         }
       : undefined,
   // Without a webhook secret and an allowed chat the bot accepts no input.
