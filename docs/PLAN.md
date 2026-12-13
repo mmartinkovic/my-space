@@ -912,13 +912,15 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/morning-brief.md, features/telegram-bot.md "Commands". **Deps:** P4-02b
 
 ### P4-03 Dashboard
-#### [ ] P4-03a Dashboard layout & widget boundary
+#### [x] P4-03a Dashboard layout & widget boundary
 - **Files:** `apps/web/src/features/dashboard/{layout,widget-boundary}/**`
 - **Done:** component tests: a widget error card or stale indicator doesn't affect sibling widgets.
+- **Assumptions:** one column on phones, two from 1024 px; the stale indicator always shows date and time ("Outdated · updated 13 Dec 2026, 18:30"), because an installed PWA can stay open overnight.
+- **Notes (done 2026-12-13):** `DashboardLayout({ locale, widgets: { id, title, content }[] })` in `layout/` wraps every widget in its own `WidgetBoundary` (titled card, React error boundary with "Try again", `Suspense` so that a crash during server rendering is contained too). A widget's content passes its TanStack query to `WidgetQuery({ locale, query, children: (data) => … })`, which shows loading, error + retry, or the data; existing data stays visible with `StaleIndicator` when a reload fails or the device is offline. `StaleIndicator({ locale, updatedAt })` can also be used directly for staleness the server reports (weather, P4-01c). Nothing is visible yet: `app/page.tsx` and the `dashboard` nav item stay unchanged until P4-03b adds the first widgets. Also touched: `packages/core-i18n/src/{sk,en}.ts` (`dashboard.widget.*`), ARCHITECTURE.md §8.
 - **Ctx:** ARCHITECTURE.md §8 (UI line). **Deps:** P0-07a
 
 #### [ ] P4-03b Dashboard widgets
-- **Files:** `apps/web/src/features/dashboard/widgets/**`
+- **Files:** `apps/web/src/features/dashboard/widgets/**`, `apps/web/src/app/page.tsx` (renders `DashboardLayout`), `apps/web/src/features/shell/nav-items.ts` (enable `dashboard`)
 - **Do:** brief summary (link to full), weather, next 3 followed events with countdown, deadlines (next 5 + overdue), inbox count.
 - **Done:** component tests per widget (data, empty, error).
 - **Ctx:** features/sports-calendar.md, features/deadlines.md. **Deps:** P4-03a, P4-02c, P4-01c, P3-06b, P2-03b

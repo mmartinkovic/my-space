@@ -28,6 +28,14 @@ export const en = {
       retry: 'Try again',
     },
   },
+  dashboard: {
+    widget: {
+      loading: 'Loading…',
+      broken: 'This section could not be shown.',
+      retry: 'Try again',
+      stale: ({ date }) => `Outdated · updated ${date}`,
+    },
+  },
   auth: {
     login: {
       title: 'Sign in',
