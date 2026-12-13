@@ -160,7 +160,7 @@ The three reference columns, their indexes and the checks above are added to `no
 - `sport` and `f1_session_type` are created here (first used by `event_reminder_rule`); the notification enums take their values from `core-schemas`.
 
 ### `telegram_update` (webhook dedupe)
-`update_id bigint` PK · `received_at`. Cleanup after 7 days.
+`update_id bigint` PK (`CHECK (> 0)`) · `received_at timestamptz`. Written in the transaction that processes the update; updates of foreign chats and of unsupported types are not stored. `system.cleanup` deletes rows older than 7 days (Telegram redelivers for at most 24 h).
 
 ---
 

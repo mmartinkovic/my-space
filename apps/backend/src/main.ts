@@ -17,6 +17,8 @@ import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
+import { createTelegramUpdateRepository } from './modules/telegram/update.repository.ts';
+import { ignoreTelegramUpdate } from './modules/telegram/update.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -100,6 +102,16 @@ const app = buildApp({
       ? {
           subscriptions: createPushSubscriptionRepository(database.db),
           vapidPublicKey: config.vapid.publicKey,
+        }
+      : undefined,
+  // Without a webhook secret and an allowed chat the bot accepts no input.
+  telegramWebhook:
+    isApi && config.telegramWebhook !== undefined
+      ? {
+          ...config.telegramWebhook,
+          updates: createTelegramUpdateRepository({ db: database.db, clock }),
+          // The command router handles updates from P1-04b on.
+          handleUpdate: ignoreTelegramUpdate,
         }
       : undefined,
 });

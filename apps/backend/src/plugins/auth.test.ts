@@ -13,6 +13,7 @@ import {
 } from '../modules/auth/session.service.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
+import type { TelegramWebhookRoutesOptions } from '../modules/telegram/webhook.routes.ts';
 import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
 
 type RouteHook = (route: RouteOptions) => void;
@@ -64,10 +65,19 @@ const unreachablePush: PushRoutesOptions = {
   vapidPublicKey: `BA${'a'.repeat(85)}`,
 };
 
+/** Telegram webhook dependencies that are never called: the secret check rejects first. */
+const unreachableTelegramWebhook: TelegramWebhookRoutesOptions = {
+  secret: 's'.repeat(43),
+  allowedChatId: 1,
+  updates: { processOnce: notReached },
+  handleUpdate: notReached,
+};
+
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary and Web Push) plus two protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
- * the plugins of `buildApp` load only at `ready()`.
+ * log, the system summary, Web Push and the Telegram webhook) plus two protected probe routes.
+ * `onRoute` is attached before any route exists, so it sees every route — the plugins of
+ * `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
   const app = buildTestApp({
@@ -78,6 +88,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     securityLog: unreachableSecurityLog,
     systemSummary: unreachableSystemSummary,
     push: unreachablePush,
+    telegramWebhook: unreachableTelegramWebhook,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);

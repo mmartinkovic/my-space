@@ -41,6 +41,14 @@ const vapidSubjectRule = 'must be mailto:<address> or an https URL, e.g. mailto:
 const vapidPairRule =
   'must be the private key of VAPID_PUBLIC_KEY (generate both with `vapid:generate`)';
 const vapidPartialRule = 'is required when any VAPID_* variable is set (set all three or none)';
+const webhookSecret = 'f0e1d2c3'.repeat(8);
+const telegramEnv = {
+  TELEGRAM_WEBHOOK_SECRET: webhookSecret,
+  TELEGRAM_ALLOWED_CHAT_ID: '123456789',
+};
+const webhookSecretRule =
+  'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
+const telegramChatIdRule = 'must be the numeric id of a private chat (a positive integer)';
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -61,6 +69,7 @@ describe('loadConfig', () => {
         healthchecksHeartbeatUrl: undefined,
         gitSha: undefined,
         vapid: undefined,
+        telegramWebhook: undefined,
       },
     });
   });
@@ -82,6 +91,7 @@ describe('loadConfig', () => {
         HEALTHCHECKS_HEARTBEAT_URL: heartbeatUrl,
         GIT_SHA: gitSha,
         ...vapidEnv,
+        ...telegramEnv,
       }),
     ).toEqual({
       ok: true,
@@ -100,6 +110,7 @@ describe('loadConfig', () => {
         healthchecksHeartbeatUrl: heartbeatUrl,
         gitSha,
         vapid: { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject },
+        telegramWebhook: { secret: webhookSecret, allowedChatId: 123_456_789 },
       },
     });
   });
@@ -299,6 +310,32 @@ describe('loadConfig', () => {
     });
   });
 
+  it.each([
+    ['both are unset', {}],
+    ['both are empty', { TELEGRAM_WEBHOOK_SECRET: '', TELEGRAM_ALLOWED_CHAT_ID: '' }],
+    ['the chat id is not known yet', { TELEGRAM_WEBHOOK_SECRET: webhookSecret }],
+    ['the secret is missing', { TELEGRAM_ALLOWED_CHAT_ID: '123456789' }],
+  ])('disables the Telegram webhook when %s', (_case, telegram) => {
+    const result = loadConfig({ ...validEnv, ...telegram });
+    expect(result.ok ? result.config.telegramWebhook : 'invalid').toBeUndefined();
+  });
+
+  it.each([
+    ['TELEGRAM_WEBHOOK_SECRET', 'a'.repeat(42), webhookSecretRule],
+    ['TELEGRAM_WEBHOOK_SECRET', 'a'.repeat(257), webhookSecretRule],
+    ['TELEGRAM_WEBHOOK_SECRET', `${webhookSecret}+`, webhookSecretRule],
+    ['TELEGRAM_ALLOWED_CHAT_ID', '0', telegramChatIdRule],
+    ['TELEGRAM_ALLOWED_CHAT_ID', '-1001234567890', telegramChatIdRule],
+    ['TELEGRAM_ALLOWED_CHAT_ID', '12.5', telegramChatIdRule],
+    ['TELEGRAM_ALLOWED_CHAT_ID', '9999999999999999', telegramChatIdRule],
+    ['TELEGRAM_ALLOWED_CHAT_ID', '@owner', telegramChatIdRule],
+  ])('rejects %s=%s', (variable, value, message) => {
+    expect(loadConfig({ ...validEnv, ...telegramEnv, [variable]: value })).toEqual({
+      ok: false,
+      issues: [{ variable, message }],
+    });
+  });
+
   it('never echoes received values in issues', () => {
     const secretLike = 'p4ssw0rd-should-not-appear';
     const result = loadConfig({
@@ -308,6 +345,8 @@ describe('loadConfig', () => {
       DATABASE_URL: `mysql://u:${secretLike}@db/x`,
       VAPID_PRIVATE_KEY: secretLike,
       VAPID_SUBJECT: `mailto:${secretLike}`,
+      TELEGRAM_WEBHOOK_SECRET: secretLike,
+      TELEGRAM_ALLOWED_CHAT_ID: secretLike,
     });
     expect(JSON.stringify(result)).not.toContain(secretLike);
   });

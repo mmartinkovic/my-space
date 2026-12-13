@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/db.ts';
-import { authEvent, session, webauthnChallenge } from '../../db/schema/index.ts';
+import { authEvent, session, telegramUpdate, webauthnChallenge } from '../../db/schema/index.ts';
 import { createCleanupJob } from './cleanup.job.ts';
 
 const database = await createTestDatabase();
@@ -92,6 +92,7 @@ describe('system.cleanup', () => {
     await db.delete(webauthnChallenge);
     await db.delete(session);
     await db.delete(authEvent);
+    await db.delete(telegramUpdate);
   });
 
   it('deletes only expired sessions and challenges', async () => {
@@ -109,7 +110,9 @@ describe('system.cleanup', () => {
       challenges: [activeChallenge],
       authEvents: [],
     });
-    expect(entries).toEqual([{ deletedChallenges: 2, deletedSessions: 2, deletedAuthEvents: 0 }]);
+    expect(entries).toEqual([
+      { deletedChallenges: 2, deletedSessions: 2, deletedAuthEvents: 0, deletedTelegramUpdates: 0 },
+    ]);
   });
 
   it('deletes only audit log entries older than one year', async () => {
@@ -121,7 +124,9 @@ describe('system.cleanup', () => {
 
     const { authEvents } = await remainingIds();
     expect(new Set(authEvents)).toEqual(new Set([exactlyOneYearOld, recent]));
-    expect(entries).toEqual([{ deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 1 }]);
+    expect(entries).toEqual([
+      { deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 1, deletedTelegramUpdates: 0 },
+    ]);
   });
 
   it('keeps audit log entries for the whole year when it contains a leap day', async () => {
@@ -130,6 +135,27 @@ describe('system.cleanup', () => {
     await runCleanup(new Date('2028-03-01T03:00:00Z'));
 
     expect((await remainingIds()).authEvents).toEqual([exactlyOneYearOld]);
+  });
+
+  it('deletes only Telegram updates received more than 7 days ago', async () => {
+    await db.insert(telegramUpdate).values([
+      { updateId: 1, receivedAt: new Date('2026-02-22T02:59:59.999Z') },
+      { updateId: 2, receivedAt: new Date('2026-02-22T03:00:00Z') },
+      { updateId: 3, receivedAt: fromNow(-1) },
+    ]);
+
+    const entries = await runCleanup();
+
+    const remaining = await db.select({ updateId: telegramUpdate.updateId }).from(telegramUpdate);
+    expect(new Set(remaining.map(({ updateId }) => updateId))).toEqual(new Set([2, 3]));
+    expect(entries).toEqual([
+      {
+        deletedChallenges: 0,
+        deletedSessions: 0,
+        deletedAuthEvents: 0,
+        deletedTelegramUpdates: 1,
+      },
+    ]);
   });
 
   it('can run again with nothing left to delete', async () => {
@@ -143,6 +169,8 @@ describe('system.cleanup', () => {
       challenges: [],
       authEvents: [],
     });
-    expect(entries).toEqual([{ deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 0 }]);
+    expect(entries).toEqual([
+      { deletedChallenges: 0, deletedSessions: 0, deletedAuthEvents: 0, deletedTelegramUpdates: 0 },
+    ]);
   });
 });
