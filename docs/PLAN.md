@@ -1101,10 +1101,28 @@ Split on 2026-12-11 (size rule) into a and b: the original scope (DoH zod schema
 - **Ctx:** DATA-SOURCES.md §5, features/network-tools.md. **Deps:** P8-03a, P8-02a, P8-01c, P0-07b
 
 ### P8-04 Encoders, hashes, whoami, ports
-#### [ ] P8-04a Encoders & hashes
-- **Files:** `packages/core-nettools/src/encoding/**`, web UI (hashes via WebCrypto)
-- **Done:** encoder round-trip tests incl. UTF-8.
-- **Ctx:** features/network-tools.md. **Deps:** P0-07a
+#### P8-04a Encoders & hashes
+Split on 2026-12-13 (size rule) into a1–a3: the encoding library, the encoders page and the hashes page (text and file input, WebCrypto), each with tests, and their sk/en texts were ~15 files. "Deps: P8-04a" elsewhere means all three are merged.
+
+#### [ ] P8-04a1 Encoding library
+- **Files:** `packages/core-nettools/src/encoding/**`, `packages/core-nettools/src/index.ts`
+- **Do:** bytes ↔ Base64 (standard and URL-safe) and bytes ↔ hex, also used by P8-04a3 to show digests; text ↔ Base64, Base64 URL-safe, hex and URL percent-encoding, always through UTF-8. Pure ES, no new dependency (the package has no DOM typings, so no `TextEncoder`, `atob` or `btoa`). Functions never throw on bad input: they return `{ ok: true, value } | { ok: false, error }` with an error code for P8-04a2 to localise (characters outside the alphabet, wrong length or padding, malformed percent sequence, bytes that are not valid UTF-8, lone surrogate in the text).
+- **Done:** table tests with the RFC 4648 §10 vectors; round-trip tests for every encoding incl. UTF-8 (Slovak diacritics, emoji, empty text) and all 256 byte values; one test per error code.
+- **Ctx:** features/network-tools.md. **Deps:** P0-01c
+
+#### [ ] P8-04a2 Encoders UI
+- **Files:** `apps/web/src/features/tools/encoders/**` + tests, `apps/web/src/app/tools/encoders/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
+- **Do:** encoding picker (Base64, Base64 URL-safe, hex, URL) with a plain and an encoded field converted live in both directions; invalid input shows the localised message of its error code and leaves the other field alone; linked from the tools page of P8-01c.
+- **Done:** component tests: typing in either field updates the other, switching the encoding re-encodes the plain text, invalid encoded input shows its message.
+- **Assumption:** only the chosen encoding is kept in the URL params, not the entered text: it may be a token or password, and URLs end up in the browser history and server logs.
+- **Ctx:** features/network-tools.md. **Deps:** P8-04a1, P8-01c, P0-07a
+
+#### [ ] P8-04a3 Hashes UI
+- **Files:** `apps/web/src/features/tools/hashes/**` + tests, `apps/web/src/app/tools/hashes/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
+- **Do:** SHA-1, SHA-256, SHA-384 and SHA-512 of a text (UTF-8) or a local file via `crypto.subtle.digest`, each shown in hex and Base64 (P8-04a1); everything stays in the browser, the file is never uploaded; a result that arrives after the input changed is dropped; linked from the tools page of P8-01c.
+- **Done:** tests with known SHA vectors (empty input, `abc`, text with diacritics); component tests: text and file input, an unreadable file shows a message, a late result does not replace a newer one.
+- **Assumption:** the entered text is not kept in the URL params (same reason as P8-04a2).
+- **Ctx:** features/network-tools.md. **Deps:** P8-04a1, P8-01c, P0-07a
 
 #### P8-04b Whoami & ports catalogue
 Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a library or API part and a web page, plus tests and sk/en texts, were ~20 files. "Deps: P8-04b" elsewhere means all four are merged.
