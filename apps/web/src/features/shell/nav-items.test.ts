@@ -15,8 +15,8 @@ describe('isActivePath', () => {
 });
 
 describe('navItems', () => {
-  it('keeps every item disabled until its feature ships', () => {
-    expect(navItems.filter((item) => item.enabled)).toEqual([]);
+  it('enables only the items whose feature has shipped', () => {
+    expect(navItems.filter((item) => item.enabled).map((item) => item.key)).toEqual(['settings']);
   });
 
   it('has unique keys and hrefs', () => {

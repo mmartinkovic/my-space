@@ -9,7 +9,7 @@ export type NavItem = {
 };
 
 /**
- * Main navigation in display order. Every item stays disabled until its feature's page ships;
+ * Main navigation in display order. An item stays disabled until its feature's page ships;
  * the subtask that adds the page flips `enabled`.
  */
 export const navItems: readonly NavItem[] = [
@@ -20,7 +20,7 @@ export const navItems: readonly NavItem[] = [
   { key: 'budget', href: '/budget', enabled: false },
   { key: 'f1', href: '/f1', enabled: false },
   { key: 'tools', href: '/tools', enabled: false },
-  { key: 'settings', href: '/settings', enabled: false },
+  { key: 'settings', href: '/settings', enabled: true },
 ];
 
 /** Whether `pathname` belongs to the section at `href`; the root only matches itself. */
