@@ -28,6 +28,7 @@ import {
   type TelegramWebhookRoutesOptions,
 } from './modules/telegram/webhook.routes.ts';
 import { registerAuth } from './plugins/auth.ts';
+import { registerCacheControl } from './plugins/cache-control.ts';
 import { registerCsrfOrigin } from './plugins/csrf-origin.ts';
 import { registerErrorHandling } from './plugins/error-handler.ts';
 import { registerRateLimit } from './plugins/rate-limit.ts';
@@ -98,7 +99,8 @@ export const buildApp = ({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
-  // `onRequest` hooks run in this order: rate limit → Origin check → session.
+  // `onRequest` hooks run in this order: cache header → rate limit → Origin check → session.
+  registerCacheControl(app);
   registerRateLimit(app);
   registerCsrfOrigin(app, { appOrigin });
   registerAuth(app, { sessions });
