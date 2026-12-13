@@ -9,6 +9,7 @@ import {
   notificationDelivery,
   notificationPreference,
 } from './notifications.ts';
+import { deadline } from './school.ts';
 import { competition, sportEvent } from './sports.ts';
 
 const database = await createTestDatabase();
@@ -42,6 +43,37 @@ const newNotification = (overrides: Partial<NewNotification> = {}): NewNotificat
 const insertNotification = async (overrides: Partial<NewNotification> = {}) => {
   const [row] = await db.insert(notification).values(newNotification(overrides)).returning();
   if (row === undefined) throw new Error('Insert returned no notification');
+  return row;
+};
+
+const insertSportEvent = async () => {
+  const [premierLeague] = await db.select().from(competition).where(eq(competition.code, 'PL'));
+  if (premierLeague === undefined) throw new Error('The PL competition is not seeded');
+  const startsAt = new Date(Date.now() + 2 * HOUR_MS);
+  const [row] = await db
+    .insert(sportEvent)
+    .values({
+      kind: 'football_match',
+      sport: 'football',
+      competitionId: premierLeague.id,
+      provider: 'football_data',
+      externalId: uniqueDedupeKey(),
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 2 * HOUR_MS),
+      status: 'scheduled',
+      isFollowed: true,
+    })
+    .returning();
+  if (row === undefined) throw new Error('Insert returned no sport event');
+  return row;
+};
+
+const insertDeadline = async () => {
+  const [row] = await db
+    .insert(deadline)
+    .values({ title: 'Project handover', dueAt: new Date(Date.now() + 24 * HOUR_MS) })
+    .returning();
+  if (row === undefined) throw new Error('Insert returned no deadline');
   return row;
 };
 
@@ -199,28 +231,6 @@ describe('notification', () => {
 });
 
 describe('notification sport event reference', () => {
-  const insertSportEvent = async () => {
-    const [premierLeague] = await db.select().from(competition).where(eq(competition.code, 'PL'));
-    if (premierLeague === undefined) throw new Error('The PL competition is not seeded');
-    const startsAt = new Date(Date.now() + 2 * HOUR_MS);
-    const [row] = await db
-      .insert(sportEvent)
-      .values({
-        kind: 'football_match',
-        sport: 'football',
-        competitionId: premierLeague.id,
-        provider: 'football_data',
-        externalId: uniqueDedupeKey(),
-        startsAt,
-        endsAt: new Date(startsAt.getTime() + 2 * HOUR_MS),
-        status: 'scheduled',
-        isFollowed: true,
-      })
-      .returning();
-    if (row === undefined) throw new Error('Insert returned no sport event');
-    return row;
-  };
-
   it.each<[string, Partial<NewNotification>]>([
     ['a kickoff reminder', { type: 'football_kickoff', params: { minutesBefore: 60 } }],
     ['a football result', { type: 'football_result', params: {} }],
@@ -252,6 +262,49 @@ describe('notification sport event reference', () => {
     const row = await insertNotification();
 
     expect(row.sportEventId).toBeNull();
+  });
+});
+
+describe('notification deadline reference', () => {
+  const reminder = { type: 'deadline_reminder', params: { offsetDays: 3 } } as const;
+
+  it('rejects a deadline reminder without a deadline', async () => {
+    await expectViolation(
+      db.insert(notification).values(newNotification(reminder)),
+      'notification_deadline_check',
+    );
+  });
+
+  it('accepts a deadline reminder and deletes it with the deadline', async () => {
+    const { id: deadlineId } = await insertDeadline();
+    const { id: otherDeadlineId } = await insertDeadline();
+    const row = await insertNotification({ ...reminder, deadlineId });
+    const otherRow = await insertNotification({ ...reminder, deadlineId: otherDeadlineId });
+
+    expect(row.deadlineId).toBe(deadlineId);
+
+    await db.delete(deadline).where(eq(deadline.id, deadlineId));
+    const remaining = await db
+      .select({ id: notification.id })
+      .from(notification)
+      .where(eq(notification.type, 'deadline_reminder'));
+    expect(remaining).toEqual([{ id: otherRow.id }]);
+  });
+
+  it('rejects a notification that references a deadline and a sport event', async () => {
+    const { id: deadlineId } = await insertDeadline();
+    const { id: sportEventId } = await insertSportEvent();
+
+    await expectViolation(
+      db.insert(notification).values(newNotification({ ...reminder, deadlineId, sportEventId })),
+      'notification_reference_check',
+    );
+  });
+
+  it('leaves the reference empty on other types', async () => {
+    const row = await insertNotification();
+
+    expect(row.deadlineId).toBeNull();
   });
 });
 

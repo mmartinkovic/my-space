@@ -1,6 +1,8 @@
 import {
   channels,
   dataSources,
+  deadlinePriorities,
+  deadlineStatuses,
   deliveryStatuses,
   localeSchema,
   notificationStatuses,
@@ -70,3 +72,10 @@ export const eventStatusEnum = pgEnum('event_status', [
 
 /** Why a football match is one of the main matches of the round (features/football.md). */
 export const bigMatchReasonEnum = pgEnum('big_match_reason', ['favourite_team', 'round_headline']);
+
+/** Archived subjects stay on their deadlines but are no longer offered for new ones. */
+export const subjectStatusEnum = pgEnum('subject_status', ['active', 'archived']);
+
+export const deadlinePriorityEnum = pgEnum('deadline_priority', deadlinePriorities);
+
+export const deadlineStatusEnum = pgEnum('deadline_status', deadlineStatuses);
