@@ -24,9 +24,13 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 - /31 and /32 have no broadcast address (shown as none); /31 has 2 usable hosts (RFC 3021), /32 has 1.
 - Besides the listed ranges, the IPv4 type also names `thisNetwork` (0.0.0.0/8), `broadcast` (255.255.255.255) and `reserved` (240.0.0.0/4); anything else is `public`. Type and class describe the entered address, not the network.
 - VLSM: the smallest block is /30 (the textbook rule: needed hosts + network + broadcast address); /31 and /32 are never assigned, even for 1 or 2 hosts. Host bits set in the base network are ignored (`192.168.1.77/24` plans `192.168.1.0/24`). Needed hosts is a whole number of at least 1. Waste is the number of usable addresses left over (a /25 for 100 hosts wastes 26). Rows come out largest first; equal requirements keep the order they were entered in.
+- IPv6 input: the address and the prefix length (`0`–`128`, no leading zeros) are separated by `/` or whitespace. Any RFC 4291 text form is accepted, including a dotted-quad tail (`::ffff:192.0.2.1`); zone ids (`%eth0`) and brackets are rejected. `::` must stand for at least one group.
+- IPv6 compressed form: IPv4-mapped addresses (`::ffff:0:0/96`) keep the dotted quad (RFC 5952 §5), all others are plain hex. The reverse (PTR) name has no trailing dot.
+- IPv6 first/last address is the whole range of the subnet. A prefix longer than /64 has 0 subnets of size /64.
+- Besides the listed ranges, the IPv6 type also names `unspecified` (`::`), `ipv4Mapped` (`::ffff:0:0/96`) and the second documentation range 3fff::/20 (RFC 9637). Global unicast is 2000::/3, the space IANA allocates from; anything else is `reserved`. The type describes the entered address, not the network.
 
 ## Acceptance criteria
 - [x] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).
 - [x] VLSM tests with known textbook examples (incl. exact-fit and overflow).
-- [ ] IPv6 tests: compression rules (longest zero run, lower-case, no single-group `::`), `::`, `::1`, IPv4-mapped.
+- [x] IPv6 tests: compression rules (longest zero run, lower-case, no single-group `::`), `::`, `::1`, IPv4-mapped.
 - [ ] DoH response zod schema tested against recorded responses; fallback on simulated failure.

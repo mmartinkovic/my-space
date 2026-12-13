@@ -1083,11 +1083,12 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/network-tools.md. **Deps:** P8-01b, P0-07a
 
 ### P8-02 IPv6 calculator
-#### [ ] P8-02a IPv6 library
+#### [x] P8-02a IPv6 library
 - **Files:** `packages/core-nettools/src/ipv6/**`
 - **Do:** besides the calculator functions, `ipv6ReverseName` (nibble form under `ip6.arpa`) for the DNS PTR auto-reverse of P8-03b.
 - **Done:** IPv6 part of features/network-tools.md "Acceptance criteria".
 - **Ctx:** features/network-tools.md. **Deps:** P8-01a
+- **Notes (done 2026-12-13):** addresses are unsigned 128-bit `bigint` values. `ipv6/address.ts` has `parseIpv6Address`, `parseIpv6Prefix`, `formatIpv6Full`, `formatIpv6Compressed` (RFC 5952), `ipv6PrefixToMask` and `ipv6ReverseName(address)` (takes the parsed value, no trailing dot); `ipv6/subnet.ts` has `parseIpv6Subnet` and `describeIpv6Subnet` (full and compressed address, `networkPrefix` with its length, first/last address, `subnet64Count` as `bigint`, type). Same contract as the IPv4 library: parsers return `{ ok: true, value } | { ok: false, error }` with a code for P8-02b to localise (`empty`, `missingPrefix`, `invalidFormat`, `invalidAddress`, `invalidPrefix`); only out-of-range numbers throw `RangeError`. Also touched: `src/index.ts` (exports), features/network-tools.md (assumptions, IPv6 acceptance ticked).
 
 #### [ ] P8-02b IPv6 UI
 - **Done:** component test (compression/expansion display, invalid input).
