@@ -20,3 +20,5 @@ export type {
   Ipv4Subnet,
   Ipv4SubnetDetails,
 } from './ipv4/subnet.ts';
+export { planVlsm } from './vlsm/plan.ts';
+export type { VlsmAllocation, VlsmError, VlsmRequirement, VlsmResult } from './vlsm/plan.ts';

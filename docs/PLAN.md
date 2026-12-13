@@ -1065,10 +1065,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
 - **Notes (done 2026-12-11):** `ipv4/address.ts` parses and formats addresses (unsigned 32-bit numbers) and masks; `ipv4/subnet.ts` has `parseIpv4Subnet` (`a.b.c.d/nn`, `a.b.c.d/m.m.m.m` or the two parts separated by whitespace) and `describeIpv4Subnet` (network, broadcast, first/last host, host and address counts, mask dotted/binary, wildcard, class, type, and `hostBitsStart` for the binary view's network/host highlight). Parsers never throw: they return `{ ok: true, value } | { ok: false, error }` with an error code (`empty`, `missingMask`, `invalidFormat`, `invalidAddress`, `invalidMask`) for P8-01c to localise; `describeIpv4Subnet` and `prefixToMask` throw `RangeError` only for out-of-range numbers, which parsed input never has. /31 and /32 report `broadcast: null`. No brand on addresses (no zod in this package; fields are named). The existing `isIpv4Address` moved from `src/index.ts` into `ipv4/address.ts` (its test with it), so `index.ts` is a barrel only. Also touched: features/network-tools.md (assumptions, IPv4 acceptance ticked).
 
-#### [ ] P8-01b VLSM library
+#### [x] P8-01b VLSM library
 - **Files:** `packages/core-nettools/src/vlsm/**`
 - **Done:** VLSM part of features/network-tools.md "Acceptance criteria".
 - **Ctx:** features/network-tools.md. **Deps:** P8-01a
+- **Notes (done 2026-12-13):** `vlsm/plan.ts` has `planVlsm({ base, requirements })`: `base` is the parsed subnet from `parseIpv4Subnet`, `requirements` a list of `{ name, hostsNeeded }`. It returns the allocations in address order (largest first, equal requirements in input order), each with `name`, `hostsNeeded`, `wastedHosts` and `subnet` (the `Ipv4SubnetDetails` of P8-01a, so the table has size, range, mask and broadcast). Problems come back as `{ ok: false, error }` with a code for P8-01c to localise: `noRequirements`, `invalidHostsNeeded` (with the row `index`) and `doesNotFit` (with `requiredAddresses` and `availableAddresses`). Names are passed through unchecked. Smallest block is /30, host bits in the base are ignored, waste counts usable addresses (assumptions in the feature doc). Also touched: `src/index.ts` (exports), features/network-tools.md (assumptions, VLSM acceptance ticked).
 
 #### [ ] P8-01c Subnet & VLSM UI
 - **Done:** component tests (invalid input, results table).
