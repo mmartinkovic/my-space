@@ -16,6 +16,11 @@ export type {
 export { ipv4ReverseName, parseDnsName } from './doh/name.ts';
 export type { DnsNameError, DnsNameResult } from './doh/name.ts';
 export type { DohAnswer, DohResponse } from './doh/response.ts';
+export { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from './encoding/bytes.ts';
+export type { Base64Variant } from './encoding/bytes.ts';
+export type { EncodingError, EncodingResult } from './encoding/result.ts';
+export { decodeText, encodeText, textEncodings } from './encoding/text.ts';
+export type { TextEncoding } from './encoding/text.ts';
 export {
   formatIpv4Address,
   formatIpv4Binary,

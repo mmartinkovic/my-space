@@ -1116,11 +1116,12 @@ Split on 2026-12-11 (size rule) into a and b: the original scope (DoH zod schema
 #### P8-04a Encoders & hashes
 Split on 2026-12-13 (size rule) into a1–a3: the encoding library, the encoders page and the hashes page (text and file input, WebCrypto), each with tests, and their sk/en texts were ~15 files. "Deps: P8-04a" elsewhere means all three are merged.
 
-#### [ ] P8-04a1 Encoding library
+#### [x] P8-04a1 Encoding library
 - **Files:** `packages/core-nettools/src/encoding/**`, `packages/core-nettools/src/index.ts`
 - **Do:** bytes ↔ Base64 (standard and URL-safe) and bytes ↔ hex, also used by P8-04a3 to show digests; text ↔ Base64, Base64 URL-safe, hex and URL percent-encoding, always through UTF-8. Pure ES, no new dependency (the package has no DOM typings, so no `TextEncoder`, `atob` or `btoa`). Functions never throw on bad input: they return `{ ok: true, value } | { ok: false, error }` with an error code for P8-04a2 to localise (characters outside the alphabet, wrong length or padding, malformed percent sequence, bytes that are not valid UTF-8, lone surrogate in the text).
 - **Done:** table tests with the RFC 4648 §10 vectors; round-trip tests for every encoding incl. UTF-8 (Slovak diacritics, emoji, empty text) and all 256 byte values; one test per error code.
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
+- **Notes (done 2026-12-13):** `encoding/bytes.ts` has `bytesToBase64(bytes, variant?)` and `base64ToBytes(text, variant?)` (`base64` by default, or `base64url`), `bytesToHex` and `hexToBytes`; `encoding/text.ts` has `textEncodings` (`base64`, `base64url`, `hex`, `url`) with `encodeText(text, encoding)` and `decodeText(encoded, encoding)`; `encoding/utf8.ts` (not exported) is a strict UTF-8 codec. Byte results are `Uint8Array<ArrayBuffer>`, which `crypto.subtle.digest` accepts. Everything that can fail returns `{ ok: true, value } | { ok: false, error }` with a code for P8-04a2 to localise: `invalidCharacter`, `invalidLength`, `invalidPadding`, `malformedPercent`, `invalidUtf8`, `loneSurrogate`; `encodeText` can only fail with `loneSurrogate`. Decoding is lenient about whitespace, missing Base64 padding and hex case (assumptions in the feature doc). Also touched: features/network-tools.md (assumptions).
 
 #### [ ] P8-04a2 Encoders UI
 - **Files:** `apps/web/src/features/tools/encoders/**` + tests, `apps/web/src/app/tools/encoders/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
