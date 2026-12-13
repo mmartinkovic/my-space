@@ -22,3 +22,19 @@ export type {
 } from './ipv4/subnet.ts';
 export { planVlsm } from './vlsm/plan.ts';
 export type { VlsmAllocation, VlsmError, VlsmRequirement, VlsmResult } from './vlsm/plan.ts';
+export {
+  formatIpv6Compressed,
+  formatIpv6Full,
+  ipv6PrefixToMask,
+  ipv6ReverseName,
+  parseIpv6Address,
+  parseIpv6Prefix,
+} from './ipv6/address.ts';
+export type { Ipv6ParseError, Ipv6ParseResult } from './ipv6/address.ts';
+export {
+  classifyIpv6Address,
+  describeIpv6Subnet,
+  ipv6AddressTypes,
+  parseIpv6Subnet,
+} from './ipv6/subnet.ts';
+export type { Ipv6AddressType, Ipv6Subnet, Ipv6SubnetDetails } from './ipv6/subnet.ts';
