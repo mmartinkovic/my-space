@@ -171,6 +171,13 @@ Fallback: comparison falls back to Jolpica-only metrics (points, quali H2H, avg 
 
 Called directly from the browser (no backend involvement, no key). CSP `connect-src` must allow both hosts. Primary Cloudflare, fallback Google on network error/5xx. Response parsed with zod in `core-nettools`.
 
+Verified 2026-12-13 (docs and recorded responses, fixtures in `packages/core-nettools/src/doh/__fixtures__/`):
+- DNS failures are HTTP 200 with the RCODE in `Status` (NXDOMAIN 3, SERVFAIL 2) and no `Answer`. An invalid name or type is HTTP 400 (Cloudflare `{"error": "…"}`, Google an HTML page).
+- Names: 1–253 characters without the optional trailing dot, labels of 1–63; non-ASCII names must be sent as punycode (both answer 400 otherwise).
+- `type` in the response is numeric. An `A` query for an alias also returns the `CNAME` records of the chain.
+- Text differences between the two: Google writes names with a trailing dot, Cloudflare without; TXT `data` is quoted by Cloudflare (`"v=spf1 -all"`) and bare from Google; the SRV target ends with a dot only at Google. `Comment` is an array at Cloudflare and a string at Google (not used).
+- Google also accepts the `Accept: application/dns-json` header, so the client sends it to both.
+
 ---
 
 ## 6. Telegram Bot API
