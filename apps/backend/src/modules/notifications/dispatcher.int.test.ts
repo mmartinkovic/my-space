@@ -1,0 +1,533 @@
+import { asc, eq } from 'drizzle-orm';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestDatabase } from '../../../test/db.ts';
+import { createPushReceiver, startFakePushService } from '../../../test/push-service.ts';
+import {
+  notification,
+  notificationDelivery,
+  notificationPreference,
+  pushSubscription,
+} from '../../db/schema/index.ts';
+import { createPushSubscriptionRepository } from '../push/repository.ts';
+import { createPushSender } from '../push/sender.ts';
+import { generateVapidKeys } from '../push/vapid.ts';
+import { createPushChannel } from './channels/push.ts';
+import type { DeliveryResult } from './dispatch.repository.ts';
+import { createDispatchJob } from './dispatch.job.ts';
+import {
+  createDispatcher,
+  type DispatcherOptions,
+  type NotificationRenderer,
+  renderNoNotification,
+} from './dispatcher.ts';
+
+const database = await createTestDatabase();
+const { db } = database;
+const pushService = await startFakePushService();
+const vapidKeys = await generateVapidKeys();
+const subscriptions = createPushSubscriptionRepository(db);
+
+const minute = 60_000;
+/** 13:00 in Bratislava, outside the default quiet hours 22:00–07:00. */
+const noon = new Date('2026-12-13T12:00:00Z');
+const after = (start: Date, minutes: number) => new Date(start.getTime() + minutes * minute);
+
+const endpoint = 'https://web.push.apple.com/QGuQyavXutnMH8jYfMpM';
+const receiver = createPushReceiver();
+
+let now = noon;
+let logged: { readonly fields: object; readonly text: string }[] = [];
+/** Titles the fake Telegram channel got; `renderText` makes the title the notification id. */
+let telegramSent: string[] = [];
+let telegramReply: DeliveryResult = { status: 'sent', providerMessageId: '42' };
+
+const record = (fields: object, text: string) => {
+  logged.push({ fields, text });
+};
+const log = { info: record, warn: record, error: record };
+
+beforeEach(async () => {
+  await db.delete(notification);
+  await db.delete(pushSubscription);
+  await db.update(notificationPreference).set({ enabled: false });
+  await setChannels('deadline_reminder', ['web_push']);
+  await subscriptions.upsert({
+    endpoint,
+    p256dh: receiver.p256dh,
+    auth: receiver.auth,
+    label: 'iPhone',
+    userAgent: null,
+  });
+  pushService.reset();
+  now = noon;
+  logged = [];
+  telegramSent = [];
+  telegramReply = { status: 'sent', providerMessageId: '42' };
+});
+
+afterAll(async () => {
+  await pushService.stop();
+  await database.drop();
+});
+
+const setChannels = async (
+  type: 'deadline_reminder' | 'morning_brief',
+  enabled: readonly ('web_push' | 'telegram')[],
+) => {
+  for (const channel of enabled) {
+    await db
+      .insert(notificationPreference)
+      .values({ type, channel, enabled: true })
+      .onConflictDoUpdate({
+        target: [notificationPreference.type, notificationPreference.channel],
+        set: { enabled: true },
+      });
+  }
+};
+
+const insert = async (
+  values: Partial<typeof notification.$inferInsert> & { readonly dedupeKey: string },
+): Promise<string> => {
+  const [row] = await db
+    .insert(notification)
+    .values({
+      type: 'deadline_reminder',
+      params: { offsetDays: 1 },
+      scheduledFor: noon,
+      createdAt: after(noon, -24 * 60),
+      updatedAt: after(noon, -24 * 60),
+      ...values,
+    })
+    .returning({ id: notification.id });
+  if (row === undefined) throw new Error('Insert returned no notification');
+  return row.id;
+};
+
+const renderText: NotificationRenderer = ({ notification: { id }, locale }) =>
+  Promise.resolve({ webPush: { title: id, body: `Text (${locale})`, path: '/school' } });
+
+const pushChannel = createPushChannel({
+  sendPush: createPushSender({
+    subscriptions,
+    vapid: { ...vapidKeys, subject: 'mailto:owner@example.test' },
+    clock: () => now,
+    transport: pushService.transport,
+  }),
+  appOrigin: 'https://app.example.test',
+});
+
+const tick = (
+  options: Partial<Pick<DispatcherOptions, 'render' | 'channels'>> = {},
+  signal = new AbortController().signal,
+) =>
+  createDispatcher({
+    db,
+    render: renderText,
+    channels: {
+      web_push: pushChannel,
+      telegram: ({ content }) => {
+        telegramSent.push(content.webPush.title);
+        return Promise.resolve(telegramReply);
+      },
+    },
+    clock: () => now,
+    ...options,
+  })({ signal, log });
+
+const tickAt = async (at: Date) => {
+  now = at;
+  await tick();
+};
+
+const stored = async (id: string) => {
+  const [row] = await db.select().from(notification).where(eq(notification.id, id));
+  if (row === undefined) throw new Error('Notification not found');
+  return row;
+};
+
+const deliveriesOf = (id: string) =>
+  db
+    .select({
+      channel: notificationDelivery.channel,
+      status: notificationDelivery.status,
+      providerMessageId: notificationDelivery.providerMessageId,
+      error: notificationDelivery.error,
+    })
+    .from(notificationDelivery)
+    .where(eq(notificationDelivery.notificationId, id))
+    .orderBy(asc(notificationDelivery.channel));
+
+/** Titles of the pushes received, which are the notification ids. */
+const pushedTitles = () =>
+  pushService.received.map(({ body }) => {
+    const [, title] = /"title":"([^"]+)"/.exec(receiver.decrypt(body)) ?? [];
+    return title;
+  });
+
+describe('sending', () => {
+  it('sends a due notification to its enabled channels and records both', async () => {
+    await setChannels('deadline_reminder', ['telegram']);
+    const id = await insert({ dedupeKey: 'deadline:1:1', expiresAt: after(noon, 60) });
+
+    await tick();
+
+    expect(await stored(id)).toMatchObject({ status: 'sent', sentAt: noon, attempts: 1 });
+    expect(await deliveriesOf(id)).toEqual([
+      { channel: 'web_push', status: 'sent', providerMessageId: null, error: null },
+      { channel: 'telegram', status: 'sent', providerMessageId: '42', error: null },
+    ]);
+    const [push] = pushService.received;
+    expect(push?.headers.ttl).toBe('3600');
+    expect(JSON.parse(receiver.decrypt(push?.body ?? Buffer.alloc(0)))).toMatchObject({
+      notification: {
+        title: id,
+        body: 'Text (sk)',
+        navigate: 'https://app.example.test/school',
+      },
+    });
+  });
+
+  it('leaves a notification alone until it is due', async () => {
+    const id = await insert({ dedupeKey: 'deadline:1:1', scheduledFor: after(noon, 1) });
+
+    await tick();
+    expect(await stored(id)).toMatchObject({ status: 'pending', attempts: 0 });
+
+    await tickAt(after(noon, 1));
+    expect(await stored(id)).toMatchObject({ status: 'sent' });
+    expect(pushedTitles()).toEqual([id]);
+  });
+
+  it('sends nothing for a type without an enabled channel and closes it', async () => {
+    const id = await insert({
+      dedupeKey: 'brief:2026-12-13',
+      type: 'morning_brief',
+      params: { localDate: '2026-12-13' },
+    });
+
+    await tick();
+
+    expect(await stored(id)).toMatchObject({ status: 'expired', attempts: 0 });
+    expect(await deliveriesOf(id)).toEqual([]);
+  });
+
+  it('claims at most 20 notifications per tick, oldest first', async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 21; index += 1) {
+      ids.push(
+        await insert({
+          dedupeKey: `deadline:${String(index)}:1`,
+          scheduledFor: after(noon, index - 30),
+        }),
+      );
+    }
+
+    await tick();
+    expect(pushedTitles()).toEqual(ids.slice(0, 20));
+
+    await tick();
+    expect(pushedTitles()).toEqual(ids);
+  });
+});
+
+describe('no double send', () => {
+  it('sends once when the process died between the claim and the delivery insert', async () => {
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+    const claimed = Promise.withResolvers<undefined>();
+    // This dispatcher has committed its claim and never comes back from rendering.
+    void tick({
+      render: () => {
+        claimed.resolve(undefined);
+        return new Promise(() => undefined);
+      },
+    });
+    await claimed.promise;
+    expect(await stored(id)).toMatchObject({ status: 'sending', attempts: 1 });
+
+    await tickAt(after(noon, 9));
+    expect(pushService.received).toEqual([]);
+
+    await tickAt(after(noon, 10));
+    await tickAt(after(noon, 11));
+    await tickAt(after(noon, 30));
+
+    expect(pushedTitles()).toEqual([id]);
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 2 });
+    expect(logged).toContainEqual({
+      fields: { notificationId: id, type: 'deadline_reminder', attempts: 1 },
+      text: 'resuming interrupted notification',
+    });
+  });
+
+  it('resumes only the channels that have not delivered yet', async () => {
+    await setChannels('deadline_reminder', ['telegram']);
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      status: 'sending',
+      attempts: 1,
+      updatedAt: after(noon, -10),
+    });
+    await db
+      .insert(notificationDelivery)
+      .values({ notificationId: id, channel: 'web_push', status: 'sent' });
+
+    await tick();
+
+    expect(pushService.received).toEqual([]);
+    expect(telegramSent).toEqual([id]);
+    expect(await stored(id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('sends each notification once when ticks overlap', async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      ids.push(await insert({ dedupeKey: `deadline:${String(index)}:1` }));
+    }
+
+    await Promise.all([tick(), tick(), tick()]);
+
+    expect(pushedTitles().toSorted()).toEqual(ids.toSorted());
+  });
+
+  it('gives up on a notification whose every attempt was interrupted', async () => {
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      status: 'sending',
+      attempts: 4,
+      updatedAt: after(noon, -10),
+    });
+
+    await tick();
+
+    expect(await stored(id)).toMatchObject({
+      status: 'failed',
+      lastError: 'Interrupted while sending',
+    });
+    expect(pushService.received).toEqual([]);
+  });
+
+  it('gives claimed notifications back when it is stopped', async () => {
+    const first = await insert({ dedupeKey: 'deadline:1:1', scheduledFor: after(noon, -2) });
+    const second = await insert({ dedupeKey: 'deadline:2:1', scheduledFor: after(noon, -1) });
+    const controller = new AbortController();
+
+    await tick(
+      {
+        render: (input) => {
+          controller.abort();
+          return renderText(input);
+        },
+      },
+      controller.signal,
+    );
+
+    expect(await stored(first)).toMatchObject({ status: 'sent' });
+    expect(await stored(second)).toMatchObject({ status: 'pending', attempts: 0 });
+
+    await tick();
+    expect(pushedTitles()).toEqual([first, second]);
+  });
+});
+
+describe('quiet hours and expiry', () => {
+  /** 23:30 in Bratislava; quiet hours end at 07:00, which is 06:00 UTC. */
+  const night = new Date('2026-12-13T22:30:00Z');
+  const morning = new Date('2026-12-14T06:00:00Z');
+
+  it('defers to the end of quiet hours and sends then', async () => {
+    const id = await insert({ dedupeKey: 'deadline:1:1', scheduledFor: night });
+
+    await tickAt(night);
+    expect(await stored(id)).toMatchObject({
+      status: 'pending',
+      scheduledFor: morning,
+      attempts: 0,
+    });
+
+    await tickAt(after(morning, -1));
+    expect(pushService.received).toEqual([]);
+
+    await tickAt(morning);
+    expect(await stored(id)).toMatchObject({ status: 'sent', sentAt: morning });
+    expect(pushedTitles()).toEqual([id]);
+  });
+
+  it('sends an exempt type during quiet hours', async () => {
+    await setChannels('morning_brief', ['web_push']);
+    const id = await insert({
+      dedupeKey: 'brief:2026-12-13',
+      type: 'morning_brief',
+      params: { localDate: '2026-12-13' },
+      scheduledFor: night,
+    });
+
+    await tickAt(night);
+
+    expect(await stored(id)).toMatchObject({ status: 'sent' });
+  });
+
+  it.each([
+    { name: 'expired while the server was down', at: noon, expiresAt: after(noon, -1) },
+    { name: 'expires right now', at: noon, expiresAt: noon },
+    { name: 'expires during quiet hours', at: night, expiresAt: after(night, 15) },
+  ])('never sends a notification that $name', async ({ at, expiresAt }) => {
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      scheduledFor: after(at, -60),
+      expiresAt,
+    });
+
+    await tickAt(at);
+    await tickAt(after(morning, 60));
+
+    expect(await stored(id)).toMatchObject({ status: 'expired', sentAt: null });
+    expect(await deliveriesOf(id)).toEqual([]);
+    expect(pushService.received).toEqual([]);
+  });
+});
+
+describe('failures', () => {
+  it('retries after 1, 5 and 15 minutes, then fails', async () => {
+    pushService.replyTo(endpoint, { status: 500 });
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+    const lastError = 'web_push: Push service answered HTTP 500';
+
+    await tick();
+    expect(await stored(id)).toMatchObject({
+      status: 'pending',
+      scheduledFor: after(noon, 1),
+      attempts: 1,
+      lastError,
+    });
+    await tickAt(after(noon, 1));
+    expect(await stored(id)).toMatchObject({ scheduledFor: after(noon, 6), attempts: 2 });
+    await tickAt(after(noon, 6));
+    expect(await stored(id)).toMatchObject({ scheduledFor: after(noon, 21), attempts: 3 });
+    await tickAt(after(noon, 21));
+    await tickAt(after(noon, 60));
+
+    expect(await stored(id)).toMatchObject({ status: 'failed', attempts: 4, lastError });
+    expect(pushService.received).toHaveLength(4);
+    expect(await deliveriesOf(id)).toEqual([
+      {
+        channel: 'web_push',
+        status: 'failed',
+        providerMessageId: null,
+        error: 'Push service answered HTTP 500',
+      },
+    ]);
+  });
+
+  it('records the delivery when a retry gets through', async () => {
+    pushService.replyTo(endpoint, { status: 500 });
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+    await tick();
+
+    pushService.reset();
+    await tickAt(after(noon, 1));
+
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 2 });
+    expect(await deliveriesOf(id)).toEqual([
+      { channel: 'web_push', status: 'sent', providerMessageId: null, error: null },
+    ]);
+  });
+
+  it('fails at once when the retry would come after the expiry', async () => {
+    pushService.replyTo(endpoint, { status: 500 });
+    const id = await insert({ dedupeKey: 'deadline:1:1', expiresAt: after(noon, 1) });
+
+    await tick();
+
+    expect(await stored(id)).toMatchObject({ status: 'failed', attempts: 1 });
+  });
+
+  it('counts as sent when one of two channels delivers, without a retry', async () => {
+    await setChannels('deadline_reminder', ['telegram']);
+    telegramReply = { status: 'failed', error: 'Bot API answered HTTP 403' };
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+
+    await tick();
+    await tickAt(after(noon, 30));
+
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 1 });
+    expect(await deliveriesOf(id)).toMatchObject([
+      { channel: 'web_push', status: 'sent' },
+      { channel: 'telegram', status: 'failed', error: 'Bot API answered HTTP 403' },
+    ]);
+    expect(telegramSent).toEqual([id]);
+  });
+
+  it.each<{
+    name: string;
+    options: Partial<Pick<DispatcherOptions, 'render' | 'channels'>>;
+    lastError: string;
+  }>([
+    {
+      name: 'a channel that is not configured',
+      options: { channels: {} },
+      lastError: 'web_push: Channel is not configured',
+    },
+    {
+      name: 'a channel that throws',
+      options: { channels: { web_push: () => Promise.reject(new Error('secret detail')) } },
+      lastError: 'web_push: Channel failed unexpectedly',
+    },
+    {
+      name: 'a renderer that throws',
+      options: { render: () => Promise.reject(new Error('secret detail')) },
+      lastError: 'Rendering failed',
+    },
+    {
+      name: 'a type nothing renders',
+      options: { render: renderNoNotification },
+      lastError: 'No renderer for "deadline_reminder"',
+    },
+  ])('retries after $name', async ({ options, lastError }) => {
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+
+    await tick(options);
+
+    expect(await stored(id)).toMatchObject({ status: 'pending', attempts: 1, lastError });
+  });
+
+  it('fails a notification with broken params and still sends the others', async () => {
+    const broken = await insert({
+      dedupeKey: 'deadline:1:1',
+      params: { offsetDays: 'tomorrow' },
+      scheduledFor: after(noon, -1),
+    });
+    const intact = await insert({ dedupeKey: 'deadline:2:1' });
+
+    await tick();
+
+    expect(await stored(broken)).toMatchObject({
+      status: 'failed',
+      lastError: 'Invalid notification params',
+    });
+    expect(pushedTitles()).toEqual([intact]);
+  });
+});
+
+describe('notifications.dispatch', () => {
+  it('runs every minute, without pg-boss retries, and dispatches', async () => {
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+    const job = createDispatchJob({
+      dispatch: createDispatcher({
+        db,
+        render: renderText,
+        channels: { web_push: pushChannel },
+        clock: () => now,
+      }),
+      log,
+    });
+
+    expect(job).toMatchObject({
+      name: 'notifications.dispatch',
+      cronUtc: '* * * * *',
+      queue: { retryLimit: 0, expireInSeconds: 300 },
+    });
+    await job.handler({ jobId: 'test', data: null, signal: new AbortController().signal });
+
+    expect(await stored(id)).toMatchObject({ status: 'sent' });
+  });
+});

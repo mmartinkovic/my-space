@@ -37,6 +37,10 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - DST follows [ADR 0011](../decisions/0011-time-handling.md): a skipped boundary moves forward by the gap, a repeated one counts at its first occurrence only. A window lying entirely in the skipped hour does not occur that night.
 - Planning: a cancelled notification that becomes desired again (a match un-postponed, a reminder offset added back) is revived as pending with a clean retry count; a notification whose expiry has already passed when it is planned is not created, and a pending one is cancelled; sent, failed, expired and sending notifications are never changed by a planner.
 - Web Push is always sent with `Urgency: high` (P1-01b): every push is something to show now, and Apple may hold back lower urgencies to save battery.
+- Retries (P1-02d): when no channel delivers, the notification is tried again after 1, 5 and 15 minutes, then it is failed; no retry is planned past `expires_at`. When one of two channels delivers, the notification counts as sent and the other one is not retried.
+- A due notification whose type has no enabled channel is closed as `expired`, not `cancelled`: a cancelled one would be revived by the next planning run, and switching a channel on later would send old notifications.
+- The channels are read when a notification is sent, so a change of the matrix also applies to notifications planned or deferred earlier.
+- After a crash while sending, the notification is resumed 10 minutes later, for the channels that have not delivered yet.
 - The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
 
 - Sports texts (P3-08a, `renderSportsNotification`): kickoff = teams as the title, "Výkop: 18:30 · Premier League" as the body; F1 session = "Monaco Grand Prix · Kvalifikácia", "Začiatok: 15:00". The start is the event's current local time (not "in 60 min", which a deferral would make wrong), with the date when the event is not on the local day of sending.
@@ -52,6 +56,6 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 
 ## Acceptance criteria
 - [ ] Changing a match kickoff by 2 h moves the pending kickoff notification by 2 h (integration test).
-- [ ] A notification due at 23:30 with no expiry is sent at 07:00; one expiring at 23:45 is marked expired.
-- [ ] A redelivered dispatch (simulated crash after claim) does not send the same channel twice.
+- [x] A notification due at 23:30 with no expiry is sent at 07:00; one expiring at 23:45 is marked expired.
+- [x] A redelivered dispatch (simulated crash after claim) does not send the same channel twice.
 - [ ] iPhone receives a push while the PWA is closed (manual test, recorded in PLAN).
