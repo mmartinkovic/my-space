@@ -140,8 +140,8 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 | `deadline_id` | uuid NULL | FK `deadline` ON DELETE CASCADE |
 | `category_id` | uuid NULL | FK `budget_category` ON DELETE CASCADE |
 | `params` | `jsonb` | small typed payload (e.g. `{ minutesBefore }`, `{ thresholdPercent, month }`, `{ localDate }`); validated by a zod discriminated union keyed by `type` on read/write (`notificationParamsSchema` in `core-schemas`) — justified: varies per type, never queried; `CHECK (jsonb_typeof(params) = 'object')` |
-| `attempts` | `smallint` | default 0, `CHECK (0..10)` |
-| `last_error` | `text NULL` | |
+| `attempts` | `smallint` | default 0, `CHECK (0..10)`; sending attempts started, at most 4 (P1-02d) |
+| `last_error` | `text NULL` | why the last failed attempt failed; kept when a later one succeeds |
 | `created_at`, `updated_at` | | |
 | `sent_at` | `timestamptz NULL` | `CHECK ((status = 'sent') = (sent_at IS NOT NULL))` |
 
@@ -151,7 +151,7 @@ The three reference columns, their indexes and the checks above are added to `no
 
 ### `notification_delivery`
 `id` uuid PK · `notification_id` FK ON DELETE CASCADE · `channel channel` · `status delivery_status` · `provider_message_id text NULL` (Telegram `message_id`, used to edit on "watched") · `error text NULL` (`CHECK ((status = 'failed') = (error IS NOT NULL))`) · `attempted_at`.
-`UNIQUE (notification_id, channel)` (also serves as the index of the FK).
+`UNIQUE (notification_id, channel)` (also serves as the index of the FK). One row per channel, not per attempt: a retry overwrites a failed row, a sent one is final. The row is written before sending, as `failed` with the error "Interrupted before the result was recorded", and updated with the result.
 
 ### Assumptions (P1-02a, 2026-12-10)
 - `notification` is created before `sport_event`, `deadline` and `budget_category`, so its reference columns arrive with those tables (same rule as enums: created by the migration of the first table that needs them).

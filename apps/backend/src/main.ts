@@ -13,6 +13,9 @@ import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
+import { createPushChannel } from './modules/notifications/channels/push.ts';
+import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
+import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
 import { createLocaleReader } from './modules/settings/locale.ts';
@@ -56,6 +59,10 @@ const webauthn = createWebAuthnService({
 });
 
 const pushSubscriptions = createPushSubscriptionRepository(database.db);
+const sendPush =
+  config.vapid === undefined
+    ? undefined
+    : createPushSender({ subscriptions: pushSubscriptions, vapid: config.vapid, clock });
 
 const app = buildApp({
   logger: createLoggerOptions(config),
@@ -102,15 +109,11 @@ const app = buildApp({
     : undefined,
   // Without VAPID keys Web Push is disabled: no subscriptions, and the public key route answers 404.
   push:
-    isApi && config.vapid !== undefined
+    isApi && config.vapid !== undefined && sendPush !== undefined
       ? {
           subscriptions: pushSubscriptions,
           vapidPublicKey: config.vapid.publicKey,
-          sendPush: createPushSender({
-            subscriptions: pushSubscriptions,
-            vapid: config.vapid,
-            clock,
-          }),
+          sendPush,
           readLocale: createLocaleReader(database.db),
           appOrigin: config.appOrigin,
         }
@@ -132,6 +135,18 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
       connectionString: config.databaseUrl,
       definitions: [
         createCleanupJob({ db: database.db, clock, log: app.log }),
+        createDispatchJob({
+          dispatch: createDispatcher({
+            db: database.db,
+            render: renderNoNotification,
+            channels:
+              sendPush === undefined
+                ? {}
+                : { web_push: createPushChannel({ sendPush, appOrigin: config.appOrigin }) },
+            clock,
+          }),
+          log: app.log,
+        }),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,
