@@ -1106,10 +1106,32 @@ Split on 2026-12-11 (size rule) into a and b: the original scope (DoH zod schema
 - **Done:** encoder round-trip tests incl. UTF-8.
 - **Ctx:** features/network-tools.md. **Deps:** P0-07a
 
-#### [ ] P8-04b Whoami & ports catalogue
-- **Files:** backend `GET /api/tools/whoami`, ports catalogue in `core-nettools`, UI
-- **Done:** whoami integration test (cookie/authorization stripped).
-- **Ctx:** SECURITY.md §2 (I4), features/network-tools.md. **Deps:** P0-06a, P0-07a
+#### P8-04b Whoami & ports catalogue
+Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a library or API part and a web page, plus tests and sk/en texts, were ~20 files. "Deps: P8-04b" elsewhere means all four are merged.
+
+#### [ ] P8-04b1 Whoami route
+- **Files:** `packages/core-schemas/src/tools.ts` (+ `index.ts`), `apps/backend/src/modules/tools/whoami.routes.ts` + test, `apps/backend/src/app.ts` (registration), `docs/SECURITY.md` §2 (I4)
+- **Do:** `GET /api/tools/whoami` for a full session → `{ ip, ipVersion: 4 | 6, headers: [{ name, value }] }`, headers sorted by name. `ip` is `request.ip` (trusted proxy only); an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is returned as IPv4. Left out of the echo: `cookie`, `authorization`, `proxy-authorization` and the proxy headers `x-forwarded-*`, `x-real-ip`, `forwarded`, `via`; the list is named in SECURITY.md I4. The response is not logged.
+- **Done:** tests over `app.inject`: no session → 401 (the route-enumeration test covers it too), `cookie`/`authorization`/proxy headers are missing from the response while ordinary ones (`user-agent`, `accept-language`) are returned, IPv4, IPv6 and IPv4-mapped clients, `X-Forwarded-For` used only from a trusted proxy.
+- **Ctx:** SECURITY.md §2 (I4) and §4, features/network-tools.md. **Deps:** P0-06a
+
+#### [ ] P8-04b2 Whoami UI
+- **Files:** `apps/web/src/features/tools/whoami/**` + tests, `apps/web/src/app/tools/whoami/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
+- **Do:** page with the IP address, its version and a table of the request headers, loaded through the API client; loading and error states with retry like the System page (P0-12b); linked from the tools page of P8-01c.
+- **Done:** component tests: address and headers shown, error state with a working retry.
+- **Ctx:** features/network-tools.md. **Deps:** P8-04b1, P8-01c, P0-07a
+
+#### [ ] P8-04b3 Ports catalogue library
+- **Files:** `packages/core-nettools/src/consts/**`, `packages/core-nettools/src/index.ts`
+- **Do:** `as const` catalogue of ~60 common ports (`id`, `port`, `protocols` TCP/UDP, `service`), checked against the IANA Service Name and Transport Protocol Port Number Registry (an entry whose common use differs from its IANA registration is marked as such); the OSI and TCP/IP layers with their mapping and example protocols; `searchPorts(query)` matching an exact port number, or part of the service name regardless of case. No notes or other sentences here: UI texts live in `core-i18n` under the entry's `id` (P8-04b4).
+- **Done:** table tests for the search (number, name, case, surrounding whitespace, empty query returns all, no match); catalogue tests: unique ids, ports within 1–65535, at least one protocol each; every OSI layer maps to a TCP/IP layer.
+- **Ctx:** features/network-tools.md. **Deps:** P0-01c
+
+#### [ ] P8-04b4 Ports & layers UI
+- **Files:** `apps/web/src/features/tools/ports/**` + tests, `apps/web/src/app/tools/ports/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
+- **Do:** searchable table (port, protocol, service, note) with the search text in the URL params, a message when nothing matches, and the OSI/TCP-IP layer reference below it; sk/en note for every catalogue `id` (a missing note fails the typecheck); linked from the tools page of P8-01c.
+- **Done:** component tests: search filters the table, the search is restored from the URL, empty result shows its message.
+- **Ctx:** features/network-tools.md. **Deps:** P8-04b3, P8-01c, P0-07a
 
 ---
 
