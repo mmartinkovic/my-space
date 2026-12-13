@@ -182,7 +182,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 - Every `catch` either handles (with a log entry including context) or rethrows with `cause`. No empty catch.
 - Integrations return `IntegrationResult<T>` (data or an `IntegrationError`); sync jobs throw (`describeIntegrationError`) to let pg-boss retry.
 - Unhandled rejections / uncaught exceptions → log fatal, exit (Docker restarts the container).
-- UI: each dashboard widget is an independent boundary; failure renders a compact error card, never blanks the page.
+- UI: each dashboard widget is an independent boundary; failure renders a compact error card, never blanks the page. `DashboardLayout` (`apps/web/src/features/dashboard`) gives each widget its boundary; `WidgetQuery` keeps already loaded data on screen, marked as stale, when reloading it fails.
 
 ## 9. Observability
 

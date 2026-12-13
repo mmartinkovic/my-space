@@ -50,6 +50,15 @@ export const sk = {
       retry: 'Skúsiť znova',
     },
   },
+  /** States shared by every dashboard widget. */
+  dashboard: {
+    widget: {
+      loading: 'Načítavam…',
+      broken: 'Túto časť sa nepodarilo zobraziť.',
+      retry: 'Skúsiť znova',
+      stale: ({ date }: OnDate) => `Neaktuálne · aktualizované ${date}`,
+    },
+  },
   auth: {
     login: {
       title: 'Prihlásenie',
