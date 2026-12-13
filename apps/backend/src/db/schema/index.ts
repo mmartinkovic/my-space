@@ -31,3 +31,4 @@ export {
 export { pushSubscription } from './push.ts';
 export { competition, footballMatch, sportEvent, team } from './sports.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
+export { telegramUpdate } from './telegram.ts';
