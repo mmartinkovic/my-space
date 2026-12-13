@@ -18,6 +18,8 @@ type Teams = { home: string; away: string };
 type FootballResult = Teams & { homeScore: number; awayScore: number };
 
 type AtTime = { time: string };
+/** Whole degrees Celsius. */
+type Temperatures = { temperature: number; min: number; max: number };
 
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
@@ -343,6 +345,53 @@ export const sk = {
       f1ResultsAvailable: 'Výsledky sú k dispozícii',
       /** Telegram button that marks a hidden event as watched. */
       watched: '👀 Pozreté',
+    },
+  },
+  /** The morning brief (features/morning-brief.md). */
+  brief: {
+    greeting: 'Dobré ráno',
+    nothingScheduled: 'Dnes nie je nič naplánované.',
+    more: ({ count }: Count) =>
+      `+${withNumber(
+        count,
+        pluralSk(count, { one: 'ďalší', few: 'ďalšie', many: 'ďalšieho', other: 'ďalších' }),
+      )}`,
+    counts: {
+      deadlines: ({ count }: Count) =>
+        withNumber(
+          count,
+          pluralSk(count, { one: 'termín', few: 'termíny', many: 'termínu', other: 'termínov' }),
+        ),
+      matches: ({ count }: Count) =>
+        withNumber(
+          count,
+          pluralSk(count, { one: 'zápas', few: 'zápasy', many: 'zápasu', other: 'zápasov' }),
+        ),
+      f1Sessions: ({ count }: Count) => `${formatNumber({ value: count, locale: 'sk' })}× F1`,
+    },
+    weather: {
+      title: 'Počasie',
+      unavailable: 'Počasie nie je k dispozícii',
+      temperatures: ({ temperature, min, max }: Temperatures) =>
+        `${formatNumber({ value: temperature, locale: 'sk' })} °C (${formatNumber({ value: min, locale: 'sk' })} až ${formatNumber({ value: max, locale: 'sk' })} °C)`,
+      precipitation: ({ percent }: { percent: number }) =>
+        `zrážky ${formatNumber({ value: percent, locale: 'sk' })} %`,
+    },
+    deadlines: {
+      title: 'Termíny',
+      today: ({ time }: { time: string }) => `dnes ${time}`,
+      overdue: ({ date }: OnDate) => `po termíne od ${date}`,
+    },
+    sport: {
+      title: 'Dnešný šport',
+      mayBeOutdated: 'môže byť neaktuálny',
+      /** Marks the Premier League match chosen as the headline of the round. */
+      headline: '⭐ zápas kola',
+    },
+    results: {
+      title: 'Včerajšie výsledky',
+      hidden: 'výsledok skrytý',
+      missing: 'výsledok zatiaľ nie je k dispozícii',
     },
   },
 };
