@@ -8,6 +8,7 @@ import { createJolpicaClient } from './client.ts';
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
 
 const schedule2026 = await readFile(new URL('./__fixtures__/races-2026.json', import.meta.url));
+const winnersMiami = await readFile(new URL('./__fixtures__/winners-miami.json', import.meta.url));
 
 const reply =
   (status: number, body: string | Buffer): Handler =>
@@ -104,4 +105,37 @@ describe('fetchSeasonSchedule', () => {
     await expect(client.fetchSeasonSchedule({ season })).rejects.toThrow(RangeError);
     expect(requests).toEqual([]);
   });
+});
+
+describe('fetchCircuitWinners', () => {
+  it('requests all winners of the circuit and maps them newest first', async () => {
+    handler = reply(200, winnersMiami);
+
+    const result = await client.fetchCircuitWinners({ jolpicaCircuitId: 'miami' });
+
+    expect(requests.map(({ method, url }) => `${String(method)} ${String(url)}`)).toEqual([
+      'GET /ergast/f1/circuits/miami/results/1/?limit=100',
+    ]);
+    expect(recorded).toEqual(['jolpica: ok']);
+    expect(result.ok && result.data.map(({ season }) => season)).toEqual([
+      2026, 2025, 2024, 2023, 2022,
+    ]);
+  });
+
+  it('returns a source failure for an error status', async () => {
+    handler = reply(503, 'unavailable');
+
+    expect(await client.fetchCircuitWinners({ jolpicaCircuitId: 'miami' })).toMatchObject({
+      ok: false,
+      error: { kind: 'http-status', status: 503 },
+    });
+  });
+
+  it.each(['', '..', 'monza/../spa', 'monza?limit=1', 'Monza'])(
+    'refuses the circuit id "%s" without a request',
+    async (jolpicaCircuitId) => {
+      await expect(client.fetchCircuitWinners({ jolpicaCircuitId })).rejects.toThrow(RangeError);
+      expect(requests).toEqual([]);
+    },
+  );
 });

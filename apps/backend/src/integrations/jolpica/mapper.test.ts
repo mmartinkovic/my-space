@@ -1,7 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { mapSeasonSchedule, type ScheduledWeekend } from './mapper.ts';
-import { seasonScheduleSchema } from './schemas.ts';
+import {
+  mapCircuitWinners,
+  mapSeasonSchedule,
+  type ScheduledWeekend,
+  type WonRace,
+} from './mapper.ts';
+import { circuitWinnersSchema, seasonScheduleSchema } from './schemas.ts';
 
 const loadFixture = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8'));
@@ -153,5 +158,69 @@ describe('mapSeasonSchedule edge cases', () => {
         sessions: [session('fp1', '2027-03-19T10:30:00Z', '2027-03-19T11:30:00Z')],
       },
     ]);
+  });
+});
+
+const mapWinnersFixture = async (name: string): Promise<readonly WonRace[]> =>
+  mapCircuitWinners(circuitWinnersSchema.parse(await loadFixture(name)));
+
+describe('mapCircuitWinners', () => {
+  it('maps the recorded Miami winners, newest race first', async () => {
+    const races = await mapWinnersFixture('winners-miami.json');
+
+    expect(races[0]).toEqual({
+      season: 2026,
+      round: 4,
+      raceName: 'Miami Grand Prix',
+      date: '2026-05-03',
+      laps: 57,
+      winners: [
+        {
+          jolpicaDriverId: 'antonelli',
+          givenName: 'Andrea Kimi',
+          familyName: 'Antonelli',
+          jolpicaConstructorId: 'mercedes',
+          constructorName: 'Mercedes',
+        },
+      ],
+    });
+    expect(
+      races.map(({ season, winners }) => [season, ...winners.map(({ familyName }) => familyName)]),
+    ).toEqual([
+      [2026, 'Antonelli'],
+      [2025, 'Piastri'],
+      [2024, 'Norris'],
+      [2023, 'Verstappen'],
+      [2022, 'Verstappen'],
+    ]);
+  });
+
+  it('keeps both drivers of a shared win as one race', async () => {
+    const races = await mapWinnersFixture('winners-aintree.json');
+
+    expect(races.map(({ season }) => season)).toEqual([1962, 1961, 1959, 1957, 1955]);
+    expect(races.find(({ season }) => season === 1957)).toMatchObject({
+      laps: 90,
+      winners: [{ jolpicaDriverId: 'brooks' }, { jolpicaDriverId: 'moss' }],
+    });
+  });
+
+  it('orders two races of one season by round', async () => {
+    const response = circuitWinnersSchema.parse(await loadFixture('winners-miami.json'));
+    const [race] = response.MRData.RaceTable.Races;
+    if (race === undefined) {
+      throw new Error('the fixture has no race');
+    }
+    const Races = [2, 10, 9].map((round) => ({ ...race, round }));
+
+    expect(
+      mapCircuitWinners({ MRData: { total: 3, RaceTable: { Races } } }).map(({ round }) => round),
+    ).toEqual([10, 9, 2]);
+  });
+
+  it('maps a circuit without a finished race to no races', () => {
+    const empty = circuitWinnersSchema.parse({ MRData: { total: '0', RaceTable: { Races: [] } } });
+
+    expect(mapCircuitWinners(empty)).toEqual([]);
   });
 });

@@ -93,9 +93,9 @@ Endpoints:
 | Driver standings | `GET /{season}/driverstandings/`, snapshot `GET /{season}/{round}/driverstandings/` | after race |
 | Constructor standings | `GET /{season}/constructorstandings/`, `/{season}/{round}/constructorstandings/` | after race |
 | Circuits | `GET /{season}/circuits/` → `circuitId, circuitName, url, Location{lat,long,locality,country}` | weekly |
-| Past winners at circuit | `GET /circuits/{circuitId}/results/1/?limit=100` | weekly — **unverified route on Jolpica (Ergast had it); check in P7-04a** |
+| Past winners at circuit | `GET /circuits/{circuitId}/results/1/?limit=100` → per race `season, round, raceName, date, Results[]{position, laps, Driver, Constructor}` | weekly |
 
-Gaps: **no circuit length, no lap count** in the circuit object. Lap count = `laps` of the winner in the last race at the circuit. Circuit length = curated file `apps/backend/src/modules/f1/data/circuit-facts.ts` (facts, no images), reviewed each season.
+Gaps: **no circuit length, no lap count** in the circuit object. Lap count = `laps` of the winner in the last race at the circuit. Circuit length = curated file `apps/backend/src/modules/f1/data/circuit-facts.ts` (facts, no images), reviewed each season. Its values are the "Circuit Length" of the race pages `https://www.formula1.com/en/racing/{season}/{country}`, checked on 2026-12-13 for every 2025 and 2026 circuit; the app itself never calls that site.
 Budget: < 50 req/day (schedule + results), well under 500/h. Limiter (`createJolpicaLimiter`): buckets `{ burst 1, 1 s }` + `{ burst 20, 10 s }` = at most 2 requests in any second and 380 in any hour.
 
 Schedule response, observed on 2026-12-11 (fixtures `apps/backend/src/integrations/jolpica/__fixtures__/`, recorded with `?limit=100`):
@@ -104,6 +104,13 @@ Schedule response, observed on 2026-12-11 (fixtures `apps/backend/src/integratio
 - A season whose calendar is not published yet answers `200` with `total: "0"` and `Races: []` (2027 on 2026-12-11).
 - Mapping: `isSprint` = the race has a `Sprint`; `ends_at` estimated per session type (features/f1.md §1).
 - **Assumption:** a session (or race) without `time` is left out of the mapped weekend instead of failing the schedule, because old seasons have no times and a new calendar may list dates before times; the daily sync picks it up once the time is published. A response with `MRData.total` greater than the races received is invalid (cut off by pagination).
+
+Past winners response, observed on 2026-12-13 (fixtures `winners-miami.json`, `winners-aintree.json`; the winners of all 26 circuits of 2025 and 2026 match the schema):
+- Races come oldest first and fit in one page (Monza has the most: 76). The current season is included once a result is in, so the list contains results: **apply the spoiler rule before showing it**.
+- `Results` has one entry, or two when drivers shared the winning car (Reims 1951, Buenos Aires 1956, Aintree 1957). `MRData.total` counts winners, so a shared win counts twice.
+- An unknown `circuitId` answers `200` with `total: "0"` and `Races: []`.
+- A `circuitId` consists of `a-z`, `0-9`, `_` and `-` (all 78 circuits).
+- A manual run over 30 circuits at about one request per second got some `429` answers near its end; they succeeded a few minutes later. A job that walks many circuits has to expect that.
 
 ---
 

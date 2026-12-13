@@ -69,3 +69,49 @@ export const seasonScheduleSchema = z
   });
 
 export type JolpicaSeasonSchedule = z.output<typeof seasonScheduleSchema>;
+
+/** One winner of a race; `laps` is the distance the winner covered. */
+const winnerSchema = z.object({
+  position: z.literal('1'),
+  laps: integerString,
+  Driver: z.object({
+    driverId: z.string().min(1),
+    givenName: z.string().min(1),
+    familyName: z.string().min(1),
+  }),
+  Constructor: z.object({
+    constructorId: z.string().min(1),
+    name: z.string().min(1),
+  }),
+});
+
+const wonRaceSchema = z.object({
+  season: integerString,
+  round: integerString,
+  raceName: z.string().min(1),
+  date: z.iso.date(),
+  // Two drivers share the win when they shared the car (the last time in 1957).
+  Results: z.tuple([winnerSchema], winnerSchema),
+});
+
+export type JolpicaWonRace = z.output<typeof wonRaceSchema>;
+
+/**
+ * `GET /circuits/{circuitId}/results/1/` (DATA-SOURCES.md §3). `total` counts winners, not races:
+ * a shared win counts twice.
+ */
+export const circuitWinnersSchema = z
+  .object({
+    MRData: z.object({
+      total: integerString,
+      RaceTable: z.object({ Races: z.array(wonRaceSchema) }),
+    }),
+  })
+  .refine(
+    ({ MRData }) =>
+      MRData.total <=
+      MRData.RaceTable.Races.reduce((count, { Results }) => count + Results.length, 0),
+    { error: 'winners are cut off by pagination' },
+  );
+
+export type JolpicaCircuitWinners = z.output<typeof circuitWinnersSchema>;
