@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe('createOpenF1Limiter', () => {
-  it('stays below 3 requests per second and 30 per minute', async () => {
+  it('lets through at most 2 requests per second and 25 per minute', async () => {
     const limiter = createOpenF1Limiter();
     const startedAt = performance.now();
     const times: number[] = [];
@@ -28,6 +28,6 @@ describe('createOpenF1Limiter', () => {
         ...times.map((start) => times.filter((t) => t >= start && t <= start + windowMs).length),
       );
     expect(mostWithin(1_000)).toBe(2);
-    expect(mostWithin(60_000)).toBeLessThan(30);
+    expect(mostWithin(60_000)).toBeLessThanOrEqual(25);
   });
 });

@@ -49,6 +49,69 @@ export type OpenF1RawResultRow = z.output<typeof sessionResultRowSchema>;
 /** `GET /session_result?session_key=K` (DATA-SOURCES.md §4). */
 export const sessionResultSchema = z.array(sessionResultRowSchema);
 
+const lapSchema = z.object({
+  session_key: key,
+  driver_number: key,
+  lap_number: key,
+  date_start: timestamp.nullable(),
+  lap_duration: seconds.nullable(),
+  duration_sector_1: seconds.nullable(),
+  duration_sector_2: seconds.nullable(),
+  duration_sector_3: seconds.nullable(),
+  is_pit_out_lap: z.boolean(),
+});
+
+export type OpenF1RawLap = z.output<typeof lapSchema>;
+
+/** `GET /laps?session_key=K&driver_number=N` (DATA-SOURCES.md §4). */
+export const lapsSchema = z.array(lapSchema);
+
+const stintSchema = z.object({
+  session_key: key,
+  driver_number: key,
+  stint_number: key,
+  lap_start: key,
+  /** One less than `lap_start` (so 0 at the start) when the tyres did no full lap. */
+  lap_end: count,
+  /** `SOFT`, `MEDIUM`, `HARD`, `INTERMEDIATE`, `WET` or `UNKNOWN`. */
+  compound: z.string().nullable(),
+  tyre_age_at_start: count.nullable(),
+});
+
+export type OpenF1RawStint = z.output<typeof stintSchema>;
+
+/** `GET /stints?session_key=K` (DATA-SOURCES.md §4). */
+export const stintsSchema = z.array(stintSchema);
+
+const driverSchema = z.object({
+  session_key: key,
+  driver_number: key,
+  name_acronym: z.string().min(1),
+  first_name: z.string(),
+  last_name: z.string(),
+  team_name: z.string(),
+  /** `RRGGBB` without `#`. */
+  team_colour: z.string().nullable(),
+});
+
+export type OpenF1RawDriver = z.output<typeof driverSchema>;
+
+/** `GET /drivers?session_key=K` (DATA-SOURCES.md §4). */
+export const driversSchema = z.array(driverSchema);
+
+const locationSchema = z.object({
+  session_key: key,
+  driver_number: key,
+  date: timestamp,
+  x: z.number(),
+  y: z.number(),
+});
+
+export type OpenF1RawLocation = z.output<typeof locationSchema>;
+
+/** `GET /location?session_key=K&driver_number=N&date>=T1&date<=T2` (DATA-SOURCES.md §4). */
+export const locationsSchema = z.array(locationSchema);
+
 /** OpenF1 answers a query without matches with `404` and this body. */
 export const noResultsSchema = z
   .object({ detail: z.literal('No results found.') })

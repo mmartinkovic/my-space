@@ -1,5 +1,12 @@
 import type { f1SessionTypeEnum } from '../../db/schema/index.ts';
-import type { OpenF1RawResultRow, OpenF1RawSession } from './schemas.ts';
+import type {
+  OpenF1RawDriver,
+  OpenF1RawLap,
+  OpenF1RawLocation,
+  OpenF1RawResultRow,
+  OpenF1RawSession,
+  OpenF1RawStint,
+} from './schemas.ts';
 
 export type F1SessionType = (typeof f1SessionTypeEnum.enumValues)[number];
 
@@ -156,3 +163,103 @@ export const mapSessionResult = (rows: readonly OpenF1RawResultRow[]): readonly 
     .sort(
       (a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER),
     );
+
+export type OpenF1Lap = {
+  readonly lapNumber: number;
+  /** `null` = unknown. Approximate at OpenF1. */
+  readonly startsAt: Date | null;
+  /** `null` = not timed. A lap during a stopped session can take many minutes. */
+  readonly durationSeconds: number | null;
+  readonly sectorSeconds: readonly [number | null, number | null, number | null];
+  /** OpenF1 does not mark a lap into the pits: it is the last lap of a stint before another one. */
+  readonly isPitOutLap: boolean;
+};
+
+/** Maps the laps of one driver in a session, in lap order. */
+export const mapLaps = (laps: readonly OpenF1RawLap[]): readonly OpenF1Lap[] =>
+  laps
+    .map((lap) => ({
+      lapNumber: lap.lap_number,
+      startsAt: lap.date_start === null ? null : new Date(lap.date_start),
+      durationSeconds: lap.lap_duration,
+      sectorSeconds: [lap.duration_sector_1, lap.duration_sector_2, lap.duration_sector_3] as const,
+      isPitOutLap: lap.is_pit_out_lap,
+    }))
+    .sort((a, b) => a.lapNumber - b.lapNumber);
+
+export type TyreCompound = 'soft' | 'medium' | 'hard' | 'intermediate' | 'wet' | 'unknown';
+
+export type OpenF1Stint = {
+  readonly driverNumber: number;
+  readonly stintNumber: number;
+  /** First and last lap of the stint, both included. */
+  readonly lapStart: number;
+  readonly lapEnd: number;
+  readonly compound: TyreCompound;
+  /** Laps the tyres had done before the stint; `null` = unknown. */
+  readonly tyreAgeAtStart: number | null;
+};
+
+const compoundByName: ReadonlyMap<string | null, TyreCompound> = new Map([
+  ['SOFT', 'soft'],
+  ['MEDIUM', 'medium'],
+  ['HARD', 'hard'],
+  ['INTERMEDIATE', 'intermediate'],
+  ['WET', 'wet'],
+]);
+
+/**
+ * Maps the tyre stints of a session, grouped by driver in the order they were driven. Tyres changed
+ * before they did a lap (e.g. on the grid) are left out; the stint numbers then have a gap.
+ */
+export const mapStints = (stints: readonly OpenF1RawStint[]): readonly OpenF1Stint[] =>
+  stints
+    .filter((stint) => stint.lap_end >= stint.lap_start)
+    .map((stint) => ({
+      driverNumber: stint.driver_number,
+      stintNumber: stint.stint_number,
+      lapStart: stint.lap_start,
+      lapEnd: stint.lap_end,
+      compound: compoundByName.get(stint.compound) ?? 'unknown',
+      tyreAgeAtStart: stint.tyre_age_at_start,
+    }))
+    .sort((a, b) => a.driverNumber - b.driverNumber || a.stintNumber - b.stintNumber);
+
+export type OpenF1Driver = {
+  readonly driverNumber: number;
+  /** Three letters, e.g. `VER`. */
+  readonly code: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly teamName: string;
+  /** CSS hex colour, e.g. `#4781D7`; `null` when OpenF1 sends no valid one. */
+  readonly teamColour: string | null;
+};
+
+const hexColourPattern = /^[\dA-F]{6}$/i;
+
+/** Maps the drivers of a session, sorted by number. */
+export const mapDrivers = (drivers: readonly OpenF1RawDriver[]): readonly OpenF1Driver[] =>
+  drivers
+    .map(({ team_colour: colour, ...driver }) => ({
+      driverNumber: driver.driver_number,
+      code: driver.name_acronym,
+      firstName: driver.first_name,
+      lastName: driver.last_name,
+      teamName: driver.team_name,
+      teamColour: colour !== null && hexColourPattern.test(colour) ? `#${colour}` : null,
+    }))
+    .sort((a, b) => a.driverNumber - b.driverNumber);
+
+/** Position on the track plane; OpenF1's origin and unit are arbitrary. */
+export type OpenF1Location = {
+  readonly at: Date;
+  readonly x: number;
+  readonly y: number;
+};
+
+/** Maps the positions of one car in time order. */
+export const mapLocations = (locations: readonly OpenF1RawLocation[]): readonly OpenF1Location[] =>
+  locations
+    .map(({ date, x, y }) => ({ at: new Date(date), x, y }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
