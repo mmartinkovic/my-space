@@ -1,0 +1,237 @@
+{
+  "a": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": true,
+    "CD": false,
+    "Question": [
+      {
+        "name": "example.com.",
+        "type": 1
+      }
+    ],
+    "Answer": [
+      {
+        "name": "example.com.",
+        "type": 1,
+        "TTL": 203,
+        "data": "172.66.147.243"
+      },
+      {
+        "name": "example.com.",
+        "type": 1,
+        "TTL": 203,
+        "data": "104.20.23.154"
+      }
+    ]
+  },
+  "cname": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": false,
+    "CD": false,
+    "Question": [
+      {
+        "name": "www.github.com.",
+        "type": 1
+      }
+    ],
+    "Answer": [
+      {
+        "name": "www.github.com.",
+        "type": 5,
+        "TTL": 3526,
+        "data": "github.com."
+      },
+      {
+        "name": "github.com.",
+        "type": 1,
+        "TTL": 60,
+        "data": "140.82.121.4"
+      }
+    ],
+    "Comment": "Response from 205.251.197.3."
+  },
+  "mx": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": true,
+    "CD": false,
+    "Question": [
+      {
+        "name": "ietf.org.",
+        "type": 15
+      }
+    ],
+    "Answer": [
+      {
+        "name": "ietf.org.",
+        "type": 15,
+        "TTL": 60,
+        "data": "0 mx.ietf.org."
+      }
+    ],
+    "Comment": "Response from 172.64.32.122."
+  },
+  "txt": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": true,
+    "CD": false,
+    "Question": [
+      {
+        "name": "example.com.",
+        "type": 16
+      }
+    ],
+    "Answer": [
+      {
+        "name": "example.com.",
+        "type": 16,
+        "TTL": 300,
+        "data": "v=spf1 -all"
+      },
+      {
+        "name": "example.com.",
+        "type": 16,
+        "TTL": 300,
+        "data": "_k2n1y4vw3qtb4skdx9e7dxt97qrmmq9"
+      }
+    ],
+    "Comment": "Response from 108.162.195.228."
+  },
+  "soa": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": true,
+    "CD": false,
+    "Question": [
+      {
+        "name": "example.com.",
+        "type": 6
+      }
+    ],
+    "Answer": [
+      {
+        "name": "example.com.",
+        "type": 6,
+        "TTL": 520,
+        "data": "elliott.ns.cloudflare.com. dns.cloudflare.com. 2422151317 10000 2400 604800 1800"
+      }
+    ]
+  },
+  "caa": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": false,
+    "CD": false,
+    "Question": [
+      {
+        "name": "google.com.",
+        "type": 257
+      }
+    ],
+    "Answer": [
+      {
+        "name": "google.com.",
+        "type": 257,
+        "TTL": 13888,
+        "data": "0 issue \"pki.goog\""
+      }
+    ]
+  },
+  "srv": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": false,
+    "CD": false,
+    "Question": [
+      {
+        "name": "_xmpp-client._tcp.jabber.org.",
+        "type": 33
+      }
+    ],
+    "Answer": [
+      {
+        "name": "_xmpp-client._tcp.jabber.org.",
+        "type": 33,
+        "TTL": 60,
+        "data": "30 30 5222 scarlet.jabber.org."
+      }
+    ],
+    "Comment": "Response from ns-2025-b.sotecware.net.(148.251.196.92)."
+  },
+  "ptr": {
+    "Status": 0,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": false,
+    "CD": false,
+    "Question": [
+      {
+        "name": "8.8.8.8.in-addr.arpa.",
+        "type": 12
+      }
+    ],
+    "Answer": [
+      {
+        "name": "8.8.8.8.in-addr.arpa.",
+        "type": 12,
+        "TTL": 15159,
+        "data": "dns.google."
+      }
+    ]
+  },
+  "nxdomain": {
+    "Status": 3,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": true,
+    "CD": false,
+    "Question": [
+      {
+        "name": "nonexistent.invalid.",
+        "type": 1
+      }
+    ],
+    "Authority": [
+      {
+        "name": ".",
+        "type": 6,
+        "TTL": 86328,
+        "data": "a.root-servers.net. nstld.verisign-grs.com. 2026121201 1800 900 604800 86400"
+      }
+    ]
+  },
+  "servfail": {
+    "Status": 2,
+    "TC": false,
+    "RD": true,
+    "RA": true,
+    "AD": false,
+    "CD": false,
+    "Question": [
+      {
+        "name": "dnssec-failed.org.",
+        "type": 1
+      }
+    ],
+    "Comment": "Name server failure []."
+  }
+}

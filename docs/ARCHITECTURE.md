@@ -222,7 +222,7 @@ Assumptions:
 | `@eslint/js`, `typescript-eslint` | core-config | shared flat ESLint config (recommended + `strictTypeChecked`) |
 | `@types/node` | core-config, backend (dev) | Node typings for tooling and the backend only (never in runtime `core-*`) |
 | `@testcontainers/postgresql` | backend (dev) | integration tests against real PostgreSQL (one container per run, one database per test file). Its optional native install scripts (`cpu-features`, `ssh2`, `protobufjs`) are denied in `pnpm-workspace.yaml` |
-| `zod` | core-schemas, core-api-client, backend, web | boundary validation, type derivation |
+| `zod` | core-schemas, core-api-client, core-nettools, backend, web | boundary validation, type derivation |
 | `fastify`, `@fastify/type-provider-zod` | backend | HTTP server, schema-validated routes. The provider declares `@fastify/swagger` and `openapi-types` as required peers (type-only use), so pnpm installs them too; accepted — both are small and from the fastify org |
 | `@fastify/cookie` | backend | session cookie parsing/setting |
 | `@fastify/rate-limit` | backend | rate limits on auth, webhook, iCal (in-memory store; used through `createRateLimit()` in one global hook, SECURITY.md §6) |

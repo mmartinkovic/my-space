@@ -1,4 +1,22 @@
 export {
+  dnsRecordTypeCodes,
+  dnsRecordTypeName,
+  dnsRecordTypes,
+  dnsStatusName,
+} from './doh/codes.ts';
+export type { DnsRecordType } from './doh/codes.ts';
+export { dnsResolvers, lookupDns, lookupDnsOnResolver } from './doh/lookup.ts';
+export type {
+  DnsLookupError,
+  DnsLookupOptions,
+  DnsLookupResult,
+  DnsResolver,
+  DohFetch,
+} from './doh/lookup.ts';
+export { ipv4ReverseName, parseDnsName } from './doh/name.ts';
+export type { DnsNameError, DnsNameResult } from './doh/name.ts';
+export type { DohAnswer, DohResponse } from './doh/response.ts';
+export {
   formatIpv4Address,
   formatIpv4Binary,
   isIpv4Address,

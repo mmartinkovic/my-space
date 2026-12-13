@@ -28,9 +28,11 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 - IPv6 compressed form: IPv4-mapped addresses (`::ffff:0:0/96`) keep the dotted quad (RFC 5952 §5), all others are plain hex. The reverse (PTR) name has no trailing dot.
 - IPv6 first/last address is the whole range of the subnet. A prefix longer than /64 has 0 subnets of size /64.
 - Besides the listed ranges, the IPv6 type also names `unspecified` (`::`), `ipv4Mapped` (`::ffff:0:0/96`) and the second documentation range 3fff::/20 (RFC 9637). Global unicast is 2000::/3, the space IANA allocates from; anything else is `reserved`. The type describes the entered address, not the network.
+- DNS names: letters, digits, `-`, `_` and dots; surrounding whitespace and a trailing dot are ignored, `.` is the root zone. Non-ASCII (IDN) names are rejected with their own error code: the user enters the punycode form (`xn--…`).
+- DNS fallback: Google is asked only when Cloudflare is unreachable or answers with a 5xx; a 4xx (incl. 429), an unexpected body and DNS failures such as NXDOMAIN or SERVFAIL are shown as they are. When both resolvers fail, the error shown is Google's.
 
 ## Acceptance criteria
 - [x] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).
 - [x] VLSM tests with known textbook examples (incl. exact-fit and overflow).
 - [x] IPv6 tests: compression rules (longest zero run, lower-case, no single-group `::`), `::`, `::1`, IPv4-mapped.
-- [ ] DoH response zod schema tested against recorded responses; fallback on simulated failure.
+- [x] DoH response zod schema tested against recorded responses; fallback on simulated failure.
