@@ -290,6 +290,14 @@ Split (2026-11-30) by the size rule into g1–g2: the setup routes only knew the
 - **Notes (done 2026-11-30):** `SetupOptions` is now `{ enabled: false }` (worker-only process and the `buildTestApp` default; routes answer 404) or `{ enabled: true, envSetupToken: string | undefined, repository, webauthn, authEvents, clock }`; `main.ts` enables setup for every `api` process. `SetupRepository.hasCredentials` became `access({ given, envToken, now })` → `open` / `closed` (404) / `invalid-token` (401); `complete` takes the same check as `token`, repeats it under the `app_settings` lock and clears `setup_token_hash` / `setup_token_expires_at` in its transaction (outcome `completed` / `closed` / `invalid-token`). Comparison uses `hashSetupToken` from `reset.ts`. Besides the listed files: `config.ts` (doc comment of `setupToken`). Details and assumptions in SECURITY.md §3.
 - **Ctx:** SECURITY.md §3 (1, 5). **Deps:** P0-06g1
 
+#### [x] P0-06h `Cache-Control: no-store` on API answers
+Added 2026-12-13: SECURITY.md §5 and ARCHITECTURE.md §7 promised the header, but neither the backend nor Caddy set it (found in P8-04b1).
+- **Files:** `apps/backend/src/plugins/cache-control.ts` + test, `apps/backend/src/app.ts`, SECURITY.md, ARCHITECTURE.md
+- **Do:** one root `onRequest` hook, registered before the other guards, sets `no-store`; a route can replace it.
+- **Done:** tests: `no-store` on 200, 401, 403, 404, 429 and 500; a route's own value wins.
+- **Notes (done 2026-12-13):** `registerCacheControl` also covers `/ical/*`, so the iCal route has to set its `private, max-age=900` itself (features/ical-feed.md). ARCHITECTURE.md said `private, no-store`; both docs now say `no-store`, which already forbids every cache.
+- **Ctx:** SECURITY.md §5. **Deps:** P0-06b
+
 ### P0-07 Web shell
 #### [x] P0-07x Visual identity
 - **Files:** `docs/DESIGN.md`, `apps/web/public/icons/{icon.svg,logo.svg}`, `docs/PLAN.md`, `CLAUDE.md` (docs link)

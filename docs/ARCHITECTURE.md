@@ -172,7 +172,7 @@ Visible iff event finished AND (event not followed OR spoiler off for sport OR w
 |---|---|---|
 | Domain tables | normalised events, teams, standings snapshots, results | upserted by sync jobs; the read model |
 | `api_cache` | raw provider responses keyed by `(source, cache_key)` | per source (weather 30 min, fixtures 24 h, OpenF1 historical ∞); used for stale fallback and to avoid re-fetching immutable data |
-| HTTP | API JSON: `Cache-Control: private, no-store`; static assets: immutable hashed; iCal: `Cache-Control: private, max-age=900` | — |
+| HTTP | API JSON: `Cache-Control: no-store`; static assets: immutable hashed; iCal: `Cache-Control: private, max-age=900` | — |
 | Client | TanStack Query (stale 60 s, refetch on focus) | invalidated after mutations |
 | Service worker | app shell (the assets of the offline page) + offline fallback page only; network first; no API caching | versioned per build; older caches are deleted when the new worker activates |
 
