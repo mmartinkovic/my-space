@@ -44,6 +44,8 @@ export type {
   DispatchDecision,
   DispatchDecisionQuery,
 } from './notifications/dispatch-decision.ts';
+export { buildPushPayload, pushTtlSeconds } from './notifications/push-payload.ts';
+export type { PushContent, PushTtlQuery } from './notifications/push-payload.ts';
 export { isInQuietHours, nextQuietHoursEnd } from './quiet-hours/quiet-hours.ts';
 export type { QuietHours, QuietHoursQuery } from './quiet-hours/quiet-hours.ts';
 export { planDeadlineReminders } from './reminders/reminders.ts';
