@@ -1083,15 +1083,32 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Notes (done 2026-12-13):** the Jolpica route exists and works like Ergast's. `JolpicaClient.fetchCircuitWinners({ jolpicaCircuitId, signal? })` → `IntegrationResult<WonRace[]>`, every race at the circuit, newest first: `season, round, raceName, date, laps, winners` (1, or 2 for a shared car: `jolpicaDriverId, givenName, familyName, jolpicaConstructorId, constructorName`). An id that is not a Jolpica slug throws `RangeError` (it becomes part of the URL path). All races are returned, not the last 10, because the list includes the current season: the caller first drops races hidden by the spoiler rule (match by season + round), then takes 10; `laps` of the newest visible race is the lap count. `findCircuitLengthKm(jolpicaCircuitId)` in `circuit-facts.ts` covers the 26 circuits of 2025 and 2026 (lengths from formula1.com, DATA-SOURCES.md §3); its test fails when the recorded schedule has a circuit without a length. Nothing is stored or wired yet: `f1_circuit` does not exist (P3-03a), so P7-04c does that. Files: `jolpica/{client,schemas,mapper}.ts` + tests, fixtures `winners-miami.json` and `winners-aintree.json` (real responses). Also touched: features/f1.md §4 (spoiler rule for laps and winners).
 - **Ctx:** features/f1.md §4, DATA-SOURCES.md §3. **Deps:** P3-03b
 
-#### [ ] P7-04b Track outline generation
-- **Files:** `packages/core-domain/src/f1/outline.ts`, outline storage
-- **Done:** normalisation + RDP simplification unit tests.
+#### P7-04b Track outline generation
+Split on 2026-12-13 (size rule) into b1–b3: the geometry, the storage and the generating job, each with tests, were ~15 files. The storage also needs `f1_circuit`, which P3-03a creates and the original Deps did not list. "Deps: P7-04b" elsewhere means all three are merged.
+
+#### [ ] P7-04b1 Outline geometry
+- **Files:** `packages/core-domain/src/f1/{outline,outline.test}.ts`, `packages/core-domain/src/index.ts`
+- **Do:** two pure functions. (1) Pick the fastest clean lap of one driver's laps: start and duration known, not an out lap; none → `null`. (2) Build the outline from the `{ x, y }` positions of that lap: scale both axes by the same factor so that the longer side spans 0..1000 and centre the shorter one; flip y, because it grows downwards in SVG; simplify with Ramer–Douglas–Peucker on the closed loop (split at the point farthest from the start), raising the tolerance until ≤ 600 points are left. The result is `[x, y]` pairs without a repeated first point (the SVG path ends with `Z`). Positions that form no track (fewer than 3 distinct points, zero width and height) → `null`.
+- **Done:** normalisation tests (aspect ratio kept, range 0..1000, y flipped, one flat axis); RDP tests (collinear points dropped, corners kept, point limit on a large input, closed loop); lap selection tests (out lap, missing start or duration, no clean lap). Check the orientation of the recorded Singapore lap (`apps/backend/src/integrations/openf1/__fixtures__/location-lap.json`) against the real layout and record the result in DATA-SOURCES.md §4.
 - **Ctx:** features/f1.md §4, DATA-SOURCES.md §4. **Deps:** P7-01
+
+#### [ ] P7-04b2 Outline table & repository
+- **Files:** `apps/backend/src/db/schema/{f1,index}.ts`, migration, `apps/backend/src/db/schema/f1.int.test.ts`, `packages/core-schemas/src/{f1,f1.test,index}.ts`, `apps/backend/src/modules/f1/{outline.repository,outline.repository.int.test}.ts`
+- **Do:** `f1_circuit_outline` per DATA-MODEL.md "F1"; zod schema of the points (3–600 pairs, each number 0..1000), which P7-04c reuses in its response. Repository: read the outline of a circuit (points parsed by the schema), store one (an existing outline is kept: it is generated once), list the circuits without one.
+- **Done:** schema unit tests (range, point limit); int tests: second store keeps the first outline, deleting a circuit deletes its outline, circuits with an outline are not listed.
+- **Ctx:** DATA-MODEL.md "F1". **Deps:** P3-03a
+
+#### [ ] P7-04b3 `f1.generate-outlines` job
+- **Files:** `apps/backend/src/modules/f1/{generate-outlines.job,generate-outlines.job.int.test}.ts`, `apps/backend/src/main.ts`, `docs/ARCHITECTURE.md` (jobs table), `docs/DATA-SOURCES.md` §4, `docs/features/f1.md` §4
+- **Do:** daily after `f1.sync-schedule`: for every circuit without an outline, take its most recent session that ended ≥ 3 h ago and has an `openf1_session_key`. If there is none, take the newest race since 2023 from `fetchCircuitWinners` and find it with `fetchSessions` + `findOpenF1Session`. Go through the classified drivers of `fetchSessionResult` (best first, at most 3) until one has a clean lap (P7-04b1), fetch the positions of that lap and store the outline (P7-04b2). No session since 2023 or no usable lap → no outline, the next run tries again; a failed source call is logged and does not stop the other circuits.
+- **Done:** integration tests with local fake providers: outline stored from our session, from an earlier season, next driver used when the first has no clean lap, circuit without a session skipped, second run sends no requests for a stored outline.
+- **Assumption:** a daily job instead of "on demand" (DATA-SOURCES.md §4), because requests must not wait for external APIs (ARCHITECTURE.md §1).
+- **Ctx:** features/f1.md §4, DATA-SOURCES.md §4, ARCHITECTURE.md §4. **Deps:** P7-04b1, P7-04b2, P7-04a, P3-04b
 
 #### [ ] P7-04c Track overview page
 - **Do:** use `findCircuitLengthKm` and `fetchCircuitWinners` from P7-04a (cached in `api_cache`, weekly); drop races hidden by the spoiler rule before taking the last 10 winners and the lap count.
 - **Done:** component test (missing outline → graceful fallback; weekend weather shown).
-- **Ctx:** features/f1.md §4. **Deps:** P7-04a, P7-04b, P4-01a
+- **Ctx:** features/f1.md §4. **Deps:** P7-04a, P7-04b3, P4-01a
 
 ---
 
