@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/db.ts';
 import { createPushReceiver, startFakePushService } from '../../../test/push-service.ts';
 import {
+  deadline,
   notification,
   notificationDelivery,
   notificationPreference,
@@ -48,6 +49,7 @@ const log = { info: record, warn: record, error: record };
 
 beforeEach(async () => {
   await db.delete(notification);
+  await db.delete(deadline);
   await db.delete(pushSubscription);
   await db.update(notificationPreference).set({ enabled: false });
   await setChannels('deadline_reminder', ['web_push']);
@@ -85,13 +87,26 @@ const setChannels = async (
   }
 };
 
+const insertDeadline = async (): Promise<string> => {
+  const [row] = await db
+    .insert(deadline)
+    .values({ title: 'Project handover', dueAt: after(noon, 24 * 60) })
+    .returning({ id: deadline.id });
+  if (row === undefined) throw new Error('Insert returned no deadline');
+  return row.id;
+};
+
+/** A deadline reminder by default; it gets a deadline of its own, which the table requires. */
 const insert = async (
   values: Partial<typeof notification.$inferInsert> & { readonly dedupeKey: string },
 ): Promise<string> => {
+  const type = values.type ?? 'deadline_reminder';
+  const deadlineId = type === 'deadline_reminder' ? await insertDeadline() : null;
   const [row] = await db
     .insert(notification)
     .values({
-      type: 'deadline_reminder',
+      type,
+      deadlineId,
       params: { offsetDays: 1 },
       scheduledFor: noon,
       createdAt: after(noon, -24 * 60),
