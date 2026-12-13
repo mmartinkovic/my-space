@@ -78,6 +78,13 @@
       "when": 1797123633947,
       "tag": "0010_telegram_update",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797157884040,
+      "tag": "0011_school",
+      "breakpoints": true
     }
   ]
 }

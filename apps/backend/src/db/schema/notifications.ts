@@ -20,6 +20,7 @@ import {
   notificationTypeEnum,
   sportEnum,
 } from './enums.ts';
+import { deadline } from './school.ts';
 import { sportEvent } from './sports.ts';
 
 /**
@@ -65,8 +66,8 @@ export const eventReminderRule = pgTable(
 
 /**
  * One planned notification, created idempotently by a planner and sent by the dispatcher
- * (ARCHITECTURE.md §5). At most one reference column is set; the references to `deadline` and
- * `budget_category` are added by the migrations that create those tables.
+ * (ARCHITECTURE.md §5). At most one reference column is set; the reference to `budget_category` is
+ * added by the migration that creates that table.
  */
 export const notification = pgTable(
   'notification',
@@ -78,9 +79,11 @@ export const notification = pgTable(
     scheduledFor: instant().notNull(),
     /** NULL = never expires. */
     expiresAt: instant(),
-    /** Typed per `type` by `notificationParamsSchema` (core-schemas); parse on read and write. */
     /** The sport event of a kickoff/session reminder or result; required for those types. */
     sportEventId: uuid().references(() => sportEvent.id, { onDelete: 'cascade' }),
+    /** The deadline of a reminder; required for `deadline_reminder`. */
+    deadlineId: uuid().references(() => deadline.id, { onDelete: 'cascade' }),
+    /** Typed per `type` by `notificationParamsSchema` (core-schemas); parse on read and write. */
     params: jsonb().notNull(),
     attempts: smallint().notNull().default(0),
     /** NULL = no failed attempt. */
@@ -104,13 +107,21 @@ export const notification = pgTable(
     index('notification_pending_scheduled_for_idx')
       .on(table.scheduledFor)
       .where(sql`${table.status} = 'pending'`),
-    check('notification_reference_check', sql`num_nonnulls(${table.sportEventId}) <= 1`),
+    check(
+      'notification_reference_check',
+      sql`num_nonnulls(${table.sportEventId}, ${table.deadlineId}) <= 1`,
+    ),
     check(
       'notification_sport_event_check',
       sql`${table.type} NOT IN ('football_kickoff', 'football_result', 'f1_session_start', 'f1_result') OR ${table.sportEventId} IS NOT NULL`,
     ),
+    check(
+      'notification_deadline_check',
+      sql`${table.type} <> 'deadline_reminder' OR ${table.deadlineId} IS NOT NULL`,
+    ),
     index('notification_created_at_idx').on(table.createdAt.desc()),
     index('notification_sport_event_id_idx').on(table.sportEventId),
+    index('notification_deadline_id_idx').on(table.deadlineId),
   ],
 );
 

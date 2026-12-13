@@ -718,10 +718,11 @@ Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router wit
 ### P2-01 Subjects & deadlines
 P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by autopilot 2026-12-11): the original scope (tables, notification reference, API contract, repository, routes and wiring) touches about 16 files. a4 is new: subject management in Settings (P2-01c) and the subject filter (P2-01b) need a subjects API that no subtask owned.
 
-#### [ ] P2-01a1 School tables & `notification.deadline_id`
+#### [x] P2-01a1 School tables & `notification.deadline_id`
 - **Files:** `apps/backend/src/db/schema/{school,notifications,enums,index}.ts`, migration, `packages/core-schemas/src/{deadlines,index}.ts` (enums only), `apps/backend/src/db/schema/{school,notifications}.int.test.ts`, `docs/DATA-MODEL.md`
 - **Do:** `subject` and `deadline` per DATA-MODEL.md "School" (enums `subject_status`, `deadline_priority`, `deadline_status`; the last two derive from `core-schemas`). Add `notification.deadline_id` (FK ON DELETE CASCADE, index, `deadline_reminder` ⇒ NOT NULL, `num_nonnulls` check over the reference columns that exist) per DATA-MODEL.md `notification`.
 - **Done:** constraint tests: `done` ⇔ `completed_at`, title length, subject `code` unique and colour format, subject FK RESTRICT, deleting a deadline cascades to its notifications, `deadline_reminder` without `deadline_id` rejected.
+- **Notes (done 2026-12-13):** migration `0011_school`. `subject.status` defaults to `active` (DATA-MODEL.md assumptions). `core-schemas/deadlines.ts` holds `deadlinePriorities` / `deadlineStatuses` with their zod enums; `subject_status` stays a plain `pgEnum` until P2-01a4 moves it to the API contract. The checks on `notification` are `notification_deadline_check` and the extended `notification_reference_check` (at most one of `sport_event_id`, `deadline_id`). The planner does not pass `deadlineId` yet, so a `deadline_reminder` planned through `upsertDesired` would fail the check: P2-02b, its first user, adds it (its Files/Do updated). In `notifications.ts` the doc comment of `params` was moved back to its column.
 - **Ctx:** DATA-MODEL.md "School", `notification`. **Deps:** P1-02a
 
 #### [ ] P2-01a2 Deadlines API contract & repository
@@ -759,7 +760,8 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/deadlines.md "Rules", "Edge cases". **Deps:** P0-05b
 
 #### [ ] P2-02b Reminder planner wiring
-- **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, tests
+- **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, `apps/backend/src/modules/notifications/{planner,repository}.ts` (`deadlineId`), tests
+- **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired`; add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`).
 - **Done:** integration: update reschedules, done cancels, reopen re-plans.
 - **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P1-02c
 

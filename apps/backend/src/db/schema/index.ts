@@ -10,6 +10,8 @@ export {
   channelEnum,
   clientKindEnum,
   dataSourceEnum,
+  deadlinePriorityEnum,
+  deadlineStatusEnum,
   deliveryStatusEnum,
   eventKindEnum,
   eventStatusEnum,
@@ -19,6 +21,7 @@ export {
   notificationTypeEnum,
   sessionScopeEnum,
   sportEnum,
+  subjectStatusEnum,
 } from './enums.ts';
 export { appSettings } from './settings.ts';
 export { authEvent, recoveryCode, session, webauthnChallenge, webauthnCredential } from './auth.ts';
@@ -29,6 +32,7 @@ export {
   notificationPreference,
 } from './notifications.ts';
 export { pushSubscription } from './push.ts';
+export { deadline, subject } from './school.ts';
 export { competition, footballMatch, sportEvent, team } from './sports.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
 export { telegramUpdate } from './telegram.ts';

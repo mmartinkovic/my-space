@@ -62,6 +62,13 @@ export type {
 } from './auth.ts';
 export { idSchema } from './common.ts';
 export type { Id } from './common.ts';
+export {
+  deadlinePriorities,
+  deadlinePrioritySchema,
+  deadlineStatusSchema,
+  deadlineStatuses,
+} from './deadlines.ts';
+export type { DeadlinePriority, DeadlineStatus } from './deadlines.ts';
 export { errorResponseSchema, validationIssueSchema } from './errors.ts';
 export type { ErrorResponse, ValidationIssue } from './errors.ts';
 export { livenessResponseSchema, readinessResponseSchema } from './health.ts';

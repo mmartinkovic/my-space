@@ -145,9 +145,9 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 | `created_at`, `updated_at` | | |
 | `sent_at` | `timestamptz NULL` | `CHECK ((status = 'sent') = (sent_at IS NOT NULL))` |
 
-`CHECK (num_nonnulls(sport_event_id, deadline_id, category_id) <= 1)` and per-type reference check (e.g. `type IN ('football_kickoff','football_result','f1_session_start','f1_result')` ⇒ `sport_event_id IS NOT NULL`).
+`CHECK (num_nonnulls(sport_event_id, deadline_id, category_id) <= 1)` and per-type reference checks: `type IN ('football_kickoff','football_result','f1_session_start','f1_result')` ⇒ `sport_event_id IS NOT NULL`; `type = 'deadline_reminder'` ⇒ `deadline_id IS NOT NULL`.
 Indexes: partial `(scheduled_for) WHERE status = 'pending'`; `(sport_event_id)`, `(deadline_id)`, `(category_id)`; `(created_at DESC)` for the System page.
-The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`deadline` P2-01a1, `sport_event` P3-01a, `budget_category` P5-01b); the table itself exists since P1-02a.
+The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`sport_event` P3-01a and `deadline` P2-01a1 done, `budget_category` P5-01b to come); the table itself exists since P1-02a.
 
 ### `notification_delivery`
 `id` uuid PK · `notification_id` FK ON DELETE CASCADE · `channel channel` · `status delivery_status` · `provider_message_id text NULL` (Telegram `message_id`, used to edit on "watched") · `error text NULL` (`CHECK ((status = 'failed') = (error IS NOT NULL))`) · `attempted_at`.
@@ -197,7 +197,7 @@ Indexes: `(home_team_id)`, `(away_team_id)`; partial unique `(season, matchday) 
 - `provider` holds the `data_source` value of the source (`football_data`, `jolpica`), `external_id` the source's id as text.
 - `competition` is seeded with PL, PD and CL (`football_data` ids 2021, 2014, 2001 from the provider's lookup tables, DATA-SOURCES.md §2), all `followed`. The F1 competition row arrives with the F1 sync.
 - `football_match.score_duration` is checked against the three values listed above (`CHECK (score_duration IN ('REGULAR','EXTRA_TIME','PENALTY_SHOOTOUT'))`, NULL allowed).
-- `notification` gets `sport_event_id` with `CHECK (num_nonnulls(sport_event_id) <= 1)` (extended by P2-01a and P5-01b as their columns arrive) and `CHECK (type NOT IN ('football_kickoff','football_result','f1_session_start','f1_result') OR sport_event_id IS NOT NULL)`.
+- `notification` gets `sport_event_id` with `CHECK (num_nonnulls(sport_event_id) <= 1)` (extended with `deadline_id` by P2-01a1; P5-01b adds `category_id`) and `CHECK (type NOT IN ('football_kickoff','football_result','f1_session_start','f1_result') OR sport_event_id IS NOT NULL)`.
 
 ### `football_standing` (snapshots)
 PK `(competition_id, season smallint, matchday smallint, team_id)` · `position smallint` · `played, won, draw, lost, goals_for, goals_against, points smallint` (all `>= 0`) · `fetched_at`. Latest = max matchday.
@@ -224,7 +224,7 @@ PK `(competition_id, season smallint, matchday smallint, team_id)` · `position 
 ## School
 
 ### `subject`
-`id` uuid PK · `code text UNIQUE` (e.g. `PRPR`) · `name text` · `color char(7) CHECK (~ '^#[0-9a-f]{6}$')` · `status` (`active`/`archived` enum `subject_status`).
+`id` uuid PK · `code text UNIQUE` (e.g. `PRPR`) · `name text` · `color char(7) CHECK (~ '^#[0-9a-f]{6}$')` · `status` (`active`/`archived` enum `subject_status`) default `active`.
 
 ### `deadline`
 | Column | Type | Notes |
@@ -241,6 +241,10 @@ PK `(competition_id, season smallint, matchday smallint, team_id)` · `position 
 | `created_at`, `updated_at` | | |
 
 Indexes: `(status, due_at)`, `(subject_id)`.
+
+### Assumptions (P2-01a1, 2026-12-13)
+- `subject.status` defaults to `active`: a new subject is in use until it is archived.
+- The database does not restrict the characters of `subject.code` (only uniqueness) or the values of `reminder_offsets_days`; zod validates them at the API (P2-01a2, P2-01a4), like the offsets in `app_settings`.
 
 ---
 
