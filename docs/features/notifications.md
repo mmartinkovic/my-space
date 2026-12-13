@@ -25,7 +25,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Quiet hours window may wrap midnight (22:00–07:00). A notification due inside the window is moved to the window end; if that is after `expires_at`, it is marked `expired` (shown on the System page, not sent).
 - Rendering happens at send time in the user's locale; spoiler rule applied (see spoiler-mode.md).
 - Web Push payload: Declarative Web Push JSON (`web_push: 8030`, `notification.title`, `.body`, `.lang`, `.navigate` absolute deep link, repeated in `.data.navigate` for the service worker; top-level `app_badge` = number of open deadlines due within 3 days), below 2 KB: a longer body is cut with "…", a title at 100 characters. `TTL` = seconds until `expires_at` (default 12 h).
-- Telegram messages use HTML parse mode with escaped dynamic text; result messages include an inline button "👀 Watched" (`callback_data = watch:<eventId>`).
+- Telegram messages use HTML parse mode with escaped dynamic text; messages with a hidden result include an inline button "👀 Watched" (`callback_data = watch:<eventId>`).
 - Push subscription UI: shown only when `display-mode: standalone` on iOS; permission requested only on button tap.
 - Test button per channel ("Send test notification"). Web Push: `POST /api/push/test` sends to every subscribed device and returns how many deliveries succeeded, failed, or removed a dead subscription.
 
@@ -38,6 +38,11 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Planning: a cancelled notification that becomes desired again (a match un-postponed, a reminder offset added back) is revived as pending with a clean retry count; a notification whose expiry has already passed when it is planned is not created, and a pending one is cancelled; sent, failed, expired and sending notifications are never changed by a planner.
 - Web Push is always sent with `Urgency: high` (P1-01b): every push is something to show now, and Apple may hold back lower urgencies to save battery.
 - The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
+
+- Sports texts (P3-08a, `renderSportsNotification`): kickoff = teams as the title, "Výkop: 18:30 · Premier League" as the body; F1 session = "Monaco Grand Prix · Kvalifikácia", "Začiatok: 15:00". The start is the event's current local time (not "in 60 min", which a deferral would make wrong), with the date when the event is not on the local day of sending.
+- Football results have the competition as the title and "Liverpool – Arsenal 2:1" (extra time "po predĺžení", penalties "p. pk.") or, when hidden or without a score yet, "Liverpool – Arsenal skončil" as the body.
+- F1 results list the top 3 in a push and the top 10 in Telegram; when hidden or without a classification they say "Výsledky sú k dispozícii".
+- The "👀 Watched" button (sk "👀 Pozreté") is added only while the result is hidden; a message that already shows the result has no button.
 
 ## Edge cases
 - Event time changes after planning → pending notification rescheduled; already-sent kickoff notification is not resent.

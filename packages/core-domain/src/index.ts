@@ -1,3 +1,4 @@
+export { assertNever } from './assert-never.ts';
 export {
   budgetAlertDedupeKey,
   budgetAlertThreshold,
@@ -46,6 +47,19 @@ export type {
 } from './notifications/dispatch-decision.ts';
 export { buildPushPayload, pushTtlSeconds } from './notifications/push-payload.ts';
 export type { PushContent, PushTtlQuery } from './notifications/push-payload.ts';
+export { renderSportsNotification } from './notifications/render/sports.ts';
+export type {
+  F1ResultRow,
+  F1Session,
+  F1SessionType,
+  FinishedResultVisibility,
+  FootballFixture,
+  FootballScore,
+  RenderedNotification,
+  RenderSportsNotificationQuery,
+  ScoreDuration,
+  SportsNotification,
+} from './notifications/render/sports.ts';
 export { isInQuietHours, nextQuietHoursEnd } from './quiet-hours/quiet-hours.ts';
 export type { QuietHours, QuietHoursQuery } from './quiet-hours/quiet-hours.ts';
 export { planDeadlineReminders } from './reminders/reminders.ts';
@@ -54,11 +68,3 @@ export { DEFAULT_AUTO_REVEAL_HOURS, resolveResultVisibility } from './spoiler/sp
 export type { ResultVisibility, ResultVisibilityQuery, SpoilerEvent } from './spoiler/spoiler.ts';
 export { startOfLocalDay, startOfLocalMonth, toUtcInstant } from './time/zone.ts';
 export type { LocalDateTime, ZonedInstant } from './time/zone.ts';
-
-/**
- * Exhaustiveness guard for `switch` over unions (CLAUDE.md): passing anything but `never`
- * is a type error, and reaching it at runtime throws.
- */
-export const assertNever = (value: never): never => {
-  throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
-};

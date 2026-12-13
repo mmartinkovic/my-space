@@ -192,6 +192,9 @@ importers:
       '@date-fns/tz':
         specifier: 1.5.0
         version: 1.5.0
+      '@projectu/core-i18n':
+        specifier: workspace:*
+        version: link:../core-i18n
       '@projectu/core-schemas':
         specifier: workspace:*
         version: link:../core-schemas

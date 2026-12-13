@@ -256,4 +256,27 @@ export const en = {
       body: 'Notifications work on this device.',
     },
   },
+  sports: {
+    f1Sessions: {
+      fp1: 'Practice 1',
+      fp2: 'Practice 2',
+      fp3: 'Practice 3',
+      sprint_qualifying: 'Sprint Qualifying',
+      sprint: 'Sprint',
+      qualifying: 'Qualifying',
+      race: 'Race',
+    },
+    notifications: {
+      teams: ({ home, away }) => `${home} – ${away}`,
+      kickoff: ({ time }) => `Kick-off: ${time}`,
+      sessionStart: ({ time }) => `Start: ${time}`,
+      footballFinished: ({ home, away }) => `${home} – ${away} has finished`,
+      footballResult: ({ home, away, homeScore, awayScore }) =>
+        `${home} ${String(homeScore)}–${String(awayScore)} ${away}`,
+      afterExtraTime: 'after extra time',
+      afterPenalties: 'after penalties',
+      f1ResultsAvailable: 'Results are available',
+      watched: '👀 Watched',
+    },
+  },
 } satisfies Dictionary;

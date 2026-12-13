@@ -13,6 +13,12 @@ type IpAddress = { ip: string };
 
 type ShownOfTotal = { shown: number; total: number };
 
+type Teams = { home: string; away: string };
+
+type FootballResult = Teams & { homeScore: number; awayScore: number };
+
+type AtTime = { time: string };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -309,6 +315,34 @@ export const sk = {
     test: {
       title: 'Testovacie upozornenie',
       body: 'Upozornenia na tomto zariadení fungujú.',
+    },
+  },
+  /** Sport events in notifications (features/notifications.md, features/spoiler-mode.md). */
+  sports: {
+    /** One name per `f1_session_type` value. */
+    f1Sessions: {
+      fp1: '1. tréning',
+      fp2: '2. tréning',
+      fp3: '3. tréning',
+      sprint_qualifying: 'Kvalifikácia na šprint',
+      sprint: 'Šprint',
+      qualifying: 'Kvalifikácia',
+      race: 'Preteky',
+    },
+    notifications: {
+      teams: ({ home, away }: Teams) => `${home} – ${away}`,
+      /** `time` is a local time, or a local date and time when the event is not today. */
+      kickoff: ({ time }: AtTime) => `Výkop: ${time}`,
+      sessionStart: ({ time }: AtTime) => `Začiatok: ${time}`,
+      footballFinished: ({ home, away }: Teams) => `${home} – ${away} skončil`,
+      footballResult: ({ home, away, homeScore, awayScore }: FootballResult) =>
+        `${home} – ${away} ${String(homeScore)}:${String(awayScore)}`,
+      /** Shown after a result that was not decided in regular time. */
+      afterExtraTime: 'po predĺžení',
+      afterPenalties: 'p. pk.',
+      f1ResultsAvailable: 'Výsledky sú k dispozícii',
+      /** Telegram button that marks a hidden event as watched. */
+      watched: '👀 Pozreté',
     },
   },
 };
