@@ -17,8 +17,25 @@ export type DatabaseOptions = {
 export const createDatabase = ({ url, maxConnections, onPoolError }: DatabaseOptions) => {
   const pool = new pg.Pool({ connectionString: url, max: maxConnections });
   pool.on('error', onPoolError);
+  const connected = new Set<pg.PoolClient>();
+  pool.on('connect', (client) => {
+    connected.add(client);
+    client.once('end', () => connected.delete(client));
+  });
   const db = drizzle({ client: pool, schema, casing: 'snake_case' });
-  return { db, pool, close: () => pool.end() };
+  /**
+   * `pool.end()` resolves while its clients are still disconnecting; waiting for each client's
+   * `end` keeps a server-side termination right after `close()` (e.g. `DROP DATABASE … WITH
+   * (FORCE)`) from reaching `onPoolError`.
+   */
+  const close = async (): Promise<void> => {
+    const disconnected = [...connected].map(
+      (client) => new Promise<void>((resolve) => client.once('end', resolve)),
+    );
+    await pool.end();
+    await Promise.all(disconnected);
+  };
+  return { db, pool, close };
 };
 
 export type DatabaseHandle = ReturnType<typeof createDatabase>;
