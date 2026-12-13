@@ -1,4 +1,5 @@
 import { runInNewContext } from 'node:vm';
+import { buildPushPayload } from '@projectu/core-domain';
 import { describe, expect, it, vi } from 'vitest';
 import { buildServiceWorkerScript } from './service-worker-script.ts';
 
@@ -14,10 +15,19 @@ const offlineHtml = [
 
 type FakeRequest = { readonly url: string; readonly method: string; readonly mode: string };
 
+type FakeNotification = { readonly data: unknown; readonly close: () => void };
+
 type FakeEvent = {
   readonly request?: FakeRequest;
+  readonly data?: { readonly json: () => unknown } | null;
+  readonly notification?: FakeNotification;
   readonly waitUntil: (work: Promise<unknown>) => void;
   readonly respondWith: (response: Promise<Response>) => void;
+};
+
+type FakeWindow = {
+  readonly focus: () => Promise<FakeWindow>;
+  readonly navigate: (url: string) => Promise<void>;
 };
 
 type CacheStorageContent = Map<string, Map<string, Response>>;
@@ -66,16 +76,28 @@ const createCaches = (
 const startWorker = async ({
   version = 'v1',
   cacheContent = new Map(),
-}: { version?: string; cacheContent?: CacheStorageContent } = {}) => {
+  windows = [],
+}: {
+  version?: string;
+  cacheContent?: CacheStorageContent;
+  windows?: readonly FakeWindow[];
+} = {}) => {
   const network = createNetwork();
   const listeners = new Map<string, (event: FakeEvent) => void>();
   const skipWaiting = vi.fn(() => Promise.resolve());
   const claim = vi.fn(() => Promise.resolve());
+  const showNotification = vi.fn<(title: string, options: NotificationOptions) => Promise<void>>(
+    () => Promise.resolve(),
+  );
+  const setAppBadge = vi.fn<(count: number) => Promise<void>>(() => Promise.resolve());
+  const openWindow = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve());
   runInNewContext(await buildServiceWorkerScript(version), {
     self: {
       location: { origin },
       skipWaiting,
-      clients: { claim },
+      clients: { claim, openWindow, matchAll: () => Promise.resolve(windows) },
+      registration: { showNotification },
+      navigator: { setAppBadge },
       addEventListener: (type: string, listener: (event: FakeEvent) => void) => {
         listeners.set(type, listener);
       },
@@ -85,11 +107,14 @@ const startWorker = async ({
     URL,
   });
 
-  const dispatch = (type: string, request?: FakeRequest) => {
+  const dispatch = (
+    type: string,
+    detail: Pick<FakeEvent, 'request' | 'data' | 'notification'> = {},
+  ) => {
     const work: Promise<unknown>[] = [];
     const responses: Promise<Response>[] = [];
     listeners.get(type)?.({
-      ...(request === undefined ? {} : { request }),
+      ...detail,
       waitUntil: (promise) => work.push(promise),
       respondWith: (promise) => responses.push(promise),
     });
@@ -105,8 +130,19 @@ const startWorker = async ({
     activate: () => dispatch('activate').done,
     /** The worker's answer, or `undefined` when it leaves the request to the browser. */
     request: (path: string, { method = 'GET', mode = 'cors' } = {}) =>
-      dispatch('fetch', { url: path.startsWith('/') ? `${origin}${path}` : path, method, mode })
-        .response,
+      dispatch('fetch', {
+        request: { url: path.startsWith('/') ? `${origin}${path}` : path, method, mode },
+      }).response,
+    showNotification,
+    setAppBadge,
+    openWindow,
+    /** Delivers a push with this text; `null` is a push the browser has read itself. */
+    push: (text: string | null) =>
+      dispatch('push', {
+        data: text === null ? null : { json: (): unknown => JSON.parse(text) },
+      }).done,
+    tapNotification: (notification: FakeNotification) =>
+      dispatch('notificationclick', { notification }).done,
   };
 };
 
@@ -187,5 +223,89 @@ describe('service worker requests', () => {
     await worker.install();
 
     expect(worker.request(path, method === undefined ? {} : { method })).toBeUndefined();
+  });
+});
+
+describe('service worker push', () => {
+  const content = {
+    title: 'Termín zajtra',
+    body: 'Zadanie 3',
+    navigate: `${origin}/school`,
+    lang: 'sk',
+  };
+
+  it('shows the notification of a push message', async () => {
+    const worker = await startWorker();
+    await worker.push(buildPushPayload(content));
+
+    expect(worker.showNotification).toHaveBeenCalledExactlyOnceWith('Termín zajtra', {
+      body: 'Zadanie 3',
+      lang: 'sk',
+      data: { navigate: `${origin}/school` },
+    });
+    expect(worker.setAppBadge).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 3])('puts the number %i on the app icon', async (appBadge) => {
+    const worker = await startWorker();
+    await worker.push(buildPushPayload({ ...content, appBadge }));
+
+    expect(worker.setAppBadge).toHaveBeenCalledExactlyOnceWith(appBadge);
+  });
+
+  it.each(['not json', 'null', '{}', '{"notification":{"title":""}}', '{"notification":7}'])(
+    'never stays silent: %s',
+    async (text) => {
+      const worker = await startWorker();
+      await worker.push(text);
+
+      expect(worker.showNotification).toHaveBeenCalledExactlyOnceWith('My Space', {
+        body: '',
+        lang: '',
+        data: undefined,
+      });
+    },
+  );
+
+  it('leaves a push without data to the browser, which shows it itself', async () => {
+    const worker = await startWorker();
+    await worker.push(null);
+
+    expect(worker.showNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe('service worker notification tap', () => {
+  const school = { navigate: `${origin}/school` };
+
+  it('opens the page of the notification', async () => {
+    const worker = await startWorker();
+    const close = vi.fn();
+    await worker.tapNotification({ data: school, close });
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(worker.openWindow).toHaveBeenCalledExactlyOnceWith(`${origin}/school`);
+  });
+
+  it('reuses a window of the app that is already open', async () => {
+    const navigate = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve());
+    const openWindow: FakeWindow = { navigate, focus: () => Promise.resolve(openWindow) };
+    const worker = await startWorker({ windows: [openWindow] });
+    await worker.tapNotification({ data: school, close: vi.fn() });
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`${origin}/school`);
+    expect(worker.openWindow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { data: undefined },
+    { data: { navigate: 'https://evil.test/' } },
+    { data: { navigate: 'javascript:alert(1)' } },
+    { data: { navigate: 'not a url' } },
+  ])('opens the start page for $data', async ({ data }) => {
+    const worker = await startWorker();
+    await worker.tapNotification({ data, close: vi.fn() });
+
+    expect(worker.openWindow).toHaveBeenCalledExactlyOnceWith(`${origin}/`);
   });
 });

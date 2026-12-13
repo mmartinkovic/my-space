@@ -312,6 +312,53 @@ export const sk = {
       databaseSize: 'Veľkosť databázy',
     },
   },
+  /** The Settings pages (features/settings-and-system.md "Settings"); Security is in `auth`. */
+  settings: {
+    notifications: {
+      title: 'Upozornenia',
+      push: {
+        title: 'Upozornenia na tomto zariadení',
+        intro: 'Prídu, aj keď je aplikácia zatvorená.',
+        loading: 'Zisťujem stav upozornení…',
+        enable: 'Zapnúť na tomto zariadení',
+        enabling: 'Zapínam…',
+        enabled: 'Na tomto zariadení sú zapnuté.',
+        blocked:
+          'Upozornenia sú pre túto aplikáciu zakázané. Povoľ ich v nastaveniach zariadenia alebo prehliadača.',
+        /** iOS gives Web Push only to apps opened from the Home Screen. */
+        needsInstalledApp:
+          'Na iPhone a iPade sa dajú zapnúť len v aplikácii otvorenej z plochy, nie v prehliadači.',
+        unsupported: 'Tento prehliadač upozornenia nepodporuje.',
+        notAllowed: 'Upozornenia neboli povolené.',
+        notConfigured: 'Na serveri chýbajú kľúče VAPID, preto sa upozornenia nedajú použiť.',
+        failed: 'Upozornenia sa nepodarilo zapnúť. Skús to znova.',
+        testIntro: 'Testovacie upozornenie príde na každé zariadenie, kde sú zapnuté.',
+        test: 'Poslať testovacie upozornenie',
+        testing: 'Posielam…',
+        delivered: ({ count }: Count) =>
+          `Odoslané na ${withNumber(
+            count,
+            pluralSk(count, {
+              one: 'zariadenie',
+              few: 'zariadenia',
+              many: 'zariadenia',
+              other: 'zariadení',
+            }),
+          )}.`,
+        undelivered: ({ count }: Count) =>
+          `Zlyhalo na ${withNumber(
+            count,
+            pluralSk(count, {
+              one: 'zariadení',
+              few: 'zariadeniach',
+              many: 'zariadenia',
+              other: 'zariadeniach',
+            }),
+          )}.`,
+        noDevices: 'Upozornenia zatiaľ nie sú zapnuté na žiadnom zariadení.',
+      },
+    },
+  },
   /** Texts of the notifications themselves, rendered by the backend when it sends them. */
   notifications: {
     test: {

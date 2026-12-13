@@ -227,10 +227,12 @@ Assumptions (P1-03a): one limiter bucket of 1 request per 1.1 s is shared by all
 | `userVisibleOnly: true`; **every push must display a notification** — violations revoke the subscription | [WebKit 12945](https://webkit.org/blog/12945/meet-web-push/), [16535](https://webkit.org/blog/16535/meet-declarative-web-push/) |
 | Uses APNs; no Apple Developer account needed; allow `*.push.apple.com` outbound | WebKit 13878 |
 | Badging API (`setAppBadge`) supported | WebKit 13878 |
-| **Declarative Web Push** (iOS/iPadOS 18.4+): JSON payload `{"web_push":8030,"notification":{"title","navigate","body"},"app_badge"}` shown without a service worker; SW `push` handler still works and may replace it | WebKit 16535 |
+| **Declarative Web Push** (iOS/iPadOS 18.4+): JSON payload `{"web_push":8030,"notification":{"title","navigate","body"},"app_badge"}` shown without a service worker; SW `push` handler still works and may replace it. For such a message the `push` event has `data === null` and the proposed `notification`; if the handler shows nothing, the browser shows the original, without a penalty | WebKit 16535; WebKit `ServiceWorkerThread.cpp` (`queueTaskToFireDeclarativePushEvent`) |
 | ITP may delete service-worker registrations of sites not visited for a while → classic push breaks; declarative push still shows notifications | WebKit 16535 |
 | Focus modes apply; multiple installs allowed | WebKit 13878 |
-| HTTPS required (secure context for Service Worker/Push API) | general W3C requirement; Apple doc page not machine-readable — verify manually in P1-01c |
+| HTTPS required: without it the Push API does not exist on the page. Apple's [Sending web push notifications](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) does not state it; it only refers to the cross-browser standards | verified 2026-12-13: [Push API](https://www.w3.org/TR/push-api/) (`PushManager` is `[SecureContext]`, `subscribe()` refuses a scope that is not `https`) and WebKit's `PushManager.idl` (`SecureContext`). Browsers also accept `http://localhost` for development |
+| "When the user completes the gesture, call the push subscription method immediately from the gesture's event handler code"; once the permission is granted, `subscribe()` needs no gesture | the same Apple page; WebKit `PushManager.cpp` |
+| `subscribe()` with another VAPID key than the existing subscription → `InvalidStateError`; unsubscribe first | Push API (`subscribe()` steps); WebKit `PushService.mm` |
 | VAPID (RFC 8292) + payload encryption (RFC 8291) | handled by `web-push` library; Next.js PWA guide also uses `web-push` ([guide](https://nextjs.org/docs/app/guides/progressive-web-apps)) |
 
 **Allowed push-service hosts** (SSRF guard, SECURITY.md §4 "Push endpoints"; `pushServiceHosts` in `core-schemas`), verified 2026-12-10. A subscription endpoint whose host matches none of these is refused:
