@@ -295,6 +295,13 @@ export const sk = {
       databaseSize: 'Veľkosť databázy',
     },
   },
+  /** Texts of the notifications themselves, rendered by the backend when it sends them. */
+  notifications: {
+    test: {
+      title: 'Testovacie upozornenie',
+      body: 'Upozornenia na tomto zariadení fungujú.',
+    },
+  },
 };
 
 export type Dictionary = typeof sk;

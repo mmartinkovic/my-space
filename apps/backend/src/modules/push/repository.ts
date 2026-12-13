@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import { pushSubscription } from '../../db/schema/index.ts';
 
@@ -17,6 +17,9 @@ export type PushSubscriptionInput = {
 /** Like the security audit log, user agents are kept to their first 300 characters. */
 const userAgentMaxLength = 300;
 
+/** Failed deliveries in a row after which a subscription is deleted (DATA-MODEL.md). */
+const maxConsecutiveFailures = 10;
+
 /** Web Push subscriptions (`push_subscription`), one per browser install. */
 export type PushSubscriptionRepository = {
   /**
@@ -33,6 +36,10 @@ export type PushSubscriptionRepository = {
   }) => Promise<PushSubscriptionRow | undefined>;
   /** Deletes a subscription; `false` when no subscription has this id. */
   readonly remove: (id: string) => Promise<boolean>;
+  /** Notes a delivery: the failure count starts over. */
+  readonly recordSuccess: (input: { readonly id: string; readonly at: Date }) => Promise<void>;
+  /** Counts a failed delivery; the 10th in a row deletes the subscription. `true` = deleted. */
+  readonly recordFailure: (id: string) => Promise<boolean>;
 };
 
 export const createPushSubscriptionRepository = (db: Database): PushSubscriptionRepository => ({
@@ -76,6 +83,32 @@ export const createPushSubscriptionRepository = (db: Database): PushSubscription
     const deleted = await db
       .delete(pushSubscription)
       .where(eq(pushSubscription.id, id))
+      .returning({ id: pushSubscription.id });
+    return deleted.length > 0;
+  },
+
+  recordSuccess: async ({ id, at }) => {
+    await db
+      .update(pushSubscription)
+      .set({ lastSuccessAt: at, consecutiveFailures: 0 })
+      .where(eq(pushSubscription.id, id));
+  },
+
+  recordFailure: async (id) => {
+    await db
+      .update(pushSubscription)
+      .set({ consecutiveFailures: sql`${pushSubscription.consecutiveFailures} + 1` })
+      .where(eq(pushSubscription.id, id));
+    // The DELETE checks the count again, so a device that re-subscribed (or received another
+    // push) in the meantime keeps its subscription.
+    const deleted = await db
+      .delete(pushSubscription)
+      .where(
+        and(
+          eq(pushSubscription.id, id),
+          gte(pushSubscription.consecutiveFailures, maxConsecutiveFailures),
+        ),
+      )
       .returning({ id: pushSubscription.id });
     return deleted.length > 0;
   },

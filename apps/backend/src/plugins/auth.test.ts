@@ -60,8 +60,18 @@ const unreachableSystemSummary: SystemSummaryRoutesOptions = { summary: notReach
 
 /** Push subscription dependencies that are never called, for the same reason. */
 const unreachablePush: PushRoutesOptions = {
-  subscriptions: { upsert: notReached, list: notReached, rename: notReached, remove: notReached },
+  subscriptions: {
+    upsert: notReached,
+    list: notReached,
+    rename: notReached,
+    remove: notReached,
+    recordSuccess: notReached,
+    recordFailure: notReached,
+  },
   vapidPublicKey: `BA${'a'.repeat(85)}`,
+  sendPush: notReached,
+  readLocale: notReached,
+  appOrigin: testAppOrigin,
 };
 
 /**
@@ -133,6 +143,7 @@ describe('route enumeration', () => {
         'GET /api/push/subscriptions',
         'PATCH /api/push/subscriptions/:id',
         'DELETE /api/push/subscriptions/:id',
+        'POST /api/push/test',
       ]),
     );
     for (const route of protectedRoutes) {

@@ -95,6 +95,7 @@ export {
   pushSubscriptionLabelSchema,
   pushSubscriptionListResponseSchema,
   pushSubscriptionRenameRequestSchema,
+  pushTestResponseSchema,
   vapidPublicKeyResponseSchema,
 } from './push.ts';
 export type {
@@ -103,6 +104,7 @@ export type {
   PushSubscriptionInfo,
   PushSubscriptionListResponse,
   PushSubscriptionRenameRequest,
+  PushTestResponse,
   VapidPublicKeyResponse,
 } from './push.ts';
 export {

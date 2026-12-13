@@ -3,6 +3,7 @@ import {
   errorResponseSchema,
   pushSubscriptionInfoSchema,
   pushSubscriptionListResponseSchema,
+  pushTestResponseSchema,
   vapidPublicKeyResponseSchema,
   type PushSubscribeRequest,
 } from '@projectu/core-schemas';
@@ -11,14 +12,21 @@ import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, testAppOrigin } from '../../../test/app.ts';
 import { createTestDatabase } from '../../../test/db.ts';
+import { createPushReceiver, startFakePushService } from '../../../test/push-service.ts';
 import { createTestSessions } from '../../../test/sessions.ts';
-import { pushSubscription } from '../../db/schema/index.ts';
+import { appSettings, pushSubscription } from '../../db/schema/index.ts';
+import { createLocaleReader } from '../settings/locale.ts';
 import { createPushSubscriptionRepository } from './repository.ts';
+import { createPushSender } from './sender.ts';
+import { generateVapidKeys } from './vapid.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
 
-const vapidPublicKey = `BC${'x'.repeat(85)}`;
+const pushService = await startFakePushService();
+const vapidKeys = await generateVapidKeys();
+const vapidPublicKey = vapidKeys.publicKey;
+const subscriptions = createPushSubscriptionRepository(db);
 const appleEndpoint = 'https://web.push.apple.com/QGuQyavXutnMH8jYfMpM';
 const fcmEndpoint = 'https://fcm.googleapis.com/fcm/send/dpH5lCsTSSM:APA91bHq';
 const p256dh = `BA${'a'.repeat(85)}`;
@@ -30,10 +38,23 @@ let cookie = '';
 
 beforeEach(async () => {
   await db.delete(pushSubscription);
+  await db.update(appSettings).set({ locale: 'sk' });
+  pushService.reset();
   testSessions = createTestSessions();
   app = buildTestApp({
     sessions: testSessions.sessions,
-    push: { subscriptions: createPushSubscriptionRepository(db), vapidPublicKey },
+    push: {
+      subscriptions,
+      vapidPublicKey,
+      sendPush: createPushSender({
+        subscriptions,
+        vapid: { ...vapidKeys, subject: 'mailto:owner@example.test' },
+        clock: () => new Date(),
+        transport: pushService.transport,
+      }),
+      readLocale: createLocaleReader(db),
+      appOrigin: testAppOrigin,
+    },
   });
   cookie = await testSessions.signIn();
 });
@@ -43,6 +64,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await pushService.stop();
   await database.drop();
 });
 
@@ -240,6 +262,62 @@ describe('DELETE /api/push/subscriptions/:id', () => {
     const malformed = await remove('not-a-uuid');
     expect(malformed.statusCode).toBe(400);
     expect(errorCodeOf(malformed)).toBe('validation');
+  });
+});
+
+describe('POST /api/push/test', () => {
+  const sendTest = (headers: Record<string, string> = { cookie, origin: testAppOrigin }) =>
+    app.inject({ method: 'POST', url: '/api/push/test', headers });
+
+  it.each([
+    ['sk', 'Testovacie upozornenie'],
+    ['en', 'Test notification'],
+  ] as const)('sends a notification in the saved language (%s)', async (locale, title) => {
+    await db.update(appSettings).set({ locale });
+    const receiver = createPushReceiver();
+    await subscribed(subscribeBody({ keys: { p256dh: receiver.p256dh, auth: receiver.auth } }));
+
+    const response = await sendTest();
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ delivered: 1, failed: 0, removed: 0 });
+    const [push] = pushService.received;
+    expect(JSON.parse(receiver.decrypt(push?.body ?? Buffer.alloc(0)))).toMatchObject({
+      notification: { title, lang: locale, navigate: `${testAppOrigin}/` },
+    });
+  });
+
+  it('counts the outcome over all subscriptions', async () => {
+    const replies = { accepted: 201, failing: 500, gone: 410 };
+    for (const [name, status] of Object.entries(replies)) {
+      const endpoint = `${appleEndpoint}-${name}`;
+      const { p256dh: key, auth } = createPushReceiver();
+      await subscribed(subscribeBody({ endpoint, label: name, keys: { p256dh: key, auth } }));
+      pushService.replyTo(endpoint, { status });
+    }
+
+    const response = await sendTest();
+
+    expect(pushTestResponseSchema.parse(response.json())).toEqual({
+      delivered: 1,
+      failed: 1,
+      removed: 1,
+    });
+    expect((await listSubscriptions()).map(({ label }) => label)).toEqual(['accepted', 'failing']);
+  });
+
+  it('answers with zeros when no device is subscribed', async () => {
+    const response = await sendTest();
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ delivered: 0, failed: 0, removed: 0 });
+  });
+
+  it('refuses a request of another origin', async () => {
+    const response = await sendTest({ cookie, origin: 'https://evil.example.test' });
+
+    expect(response.statusCode).toBe(403);
+    expect(pushService.received).toEqual([]);
   });
 });
 

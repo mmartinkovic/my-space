@@ -242,4 +242,10 @@ export const en = {
       databaseSize: 'Database size',
     },
   },
+  notifications: {
+    test: {
+      title: 'Test notification',
+      body: 'Notifications work on this device.',
+    },
+  },
 } satisfies Dictionary;
