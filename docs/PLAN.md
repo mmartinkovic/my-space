@@ -1260,3 +1260,8 @@ Production VPS checked before P0-10d; facts recorded in DEPLOYMENT.md §2. Summa
 - `ops/restore-test.sh` fetched from the branch `feat/p0-11c2-restore-drill`; run with `sudo` from an SSH terminal on the image with P0-11c1; identity pasted from the password manager.
 - Newest dump in B2: `db-20261210-1957.dump.age` (79 180 B, the P0-11b timer test). It restored into the throwaway `postgres:18`: 23 tables, 391 rows, among them 4 applied migrations (the dump predates migration `0004` of P0-11c1), `app_settings` 1, `webauthn_credential` 1, `recovery_code` 10, `backup_run` 3 and the `pgboss` schema (180 jobs, 2 schedules).
 - Recorded as `restore_drill`, success, 79 180 bytes.
+
+### 2026-12-14 Web Push on the iPhone (P1-01c)
+- After the merge and deploy of P1-01c, Settings → Notifications still said that the server has no VAPID keys. Cause: `/opt/projectu/compose.yaml` was older than P1-01a2 and did not pass `VAPID_*` to the backend; `ops/deploy.sh` does not update the stack files. Fixed by fetching the current `compose.yaml` from `main` (DEPLOYMENT.md §3).
+- iPhone, iOS 27.2.1, production: the test notification arrived while the app was open, and a tap on it opened the app.
+- Still open: a push received with the app closed, which the *Done* of P1-01c asks for, was not tested.
