@@ -12,6 +12,7 @@ import {
   sessionRenewalIntervalMs,
 } from '../modules/auth/session.service.ts';
 import type { SubjectsRoutesOptions } from '../modules/deadlines/subjects.routes.ts';
+import type { NotificationListRoutesOptions } from '../modules/notifications/list.routes.ts';
 import type { NotificationSettingsRoutesOptions } from '../modules/notifications/settings.routes.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
@@ -72,6 +73,9 @@ const unreachableNotificationSettings: NotificationSettingsRoutesOptions = {
   clock: () => new Date(),
 };
 
+/** Notification list dependencies that are never called, for the same reason. */
+const unreachableNotificationList: NotificationListRoutesOptions = { notifications: notReached };
+
 /** Push subscription dependencies that are never called, for the same reason. */
 const unreachablePush: PushRoutesOptions = {
   subscriptions: {
@@ -98,7 +102,8 @@ const unreachableTelegramWebhook: TelegramWebhookRoutesOptions = {
 
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary, subjects, notification settings, Web Push and the Telegram webhook)
+ * log, the system summary, subjects, notification settings, the notification list, Web Push and
+ * the Telegram webhook)
  * plus two protected probe routes. `onRoute` is attached before any route exists, so it sees every
  * route — the plugins of `buildApp` load only at `ready()`.
  */
@@ -112,6 +117,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     systemSummary: unreachableSystemSummary,
     subjects: unreachableSubjects,
     notificationSettings: unreachableNotificationSettings,
+    notificationList: unreachableNotificationList,
     push: unreachablePush,
     telegramWebhook: unreachableTelegramWebhook,
   });
@@ -170,6 +176,7 @@ describe('route enumeration', () => {
         'PATCH /api/subjects/:id',
         'GET /api/notifications/settings',
         'PATCH /api/notifications/settings',
+        'GET /api/notifications',
         'POST /api/push/subscriptions',
         'GET /api/push/subscriptions',
         'PATCH /api/push/subscriptions/:id',

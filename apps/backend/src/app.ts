@@ -19,6 +19,10 @@ import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { subjectsRoutes, type SubjectsRoutesOptions } from './modules/deadlines/subjects.routes.ts';
 import {
+  notificationListRoutes,
+  type NotificationListRoutesOptions,
+} from './modules/notifications/list.routes.ts';
+import {
   notificationSettingsRoutes,
   type NotificationSettingsRoutesOptions,
 } from './modules/notifications/settings.routes.ts';
@@ -72,6 +76,8 @@ export type BuildAppOptions = {
   readonly subjects: SubjectsRoutesOptions | undefined;
   /** Channel matrix and quiet hours; `undefined` leaves them unregistered (no `api` role). */
   readonly notificationSettings: NotificationSettingsRoutesOptions | undefined;
+  /** Upcoming and recent notifications; `undefined` leaves the route unregistered (no `api` role). */
+  readonly notificationList: NotificationListRoutesOptions | undefined;
   /**
    * Web Push subscriptions and the VAPID public key; `undefined` leaves them unregistered (no `api`
    * role, or no VAPID keys configured).
@@ -101,6 +107,7 @@ export const buildApp = ({
   systemSummary,
   subjects,
   notificationSettings,
+  notificationList,
   push,
   telegramWebhook,
 }: BuildAppOptions) => {
@@ -145,6 +152,9 @@ export const buildApp = ({
   }
   if (notificationSettings !== undefined) {
     app.register(notificationSettingsRoutes, notificationSettings);
+  }
+  if (notificationList !== undefined) {
+    app.register(notificationListRoutes, notificationList);
   }
   if (push !== undefined) {
     app.register(pushRoutes, push);
