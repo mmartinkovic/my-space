@@ -806,10 +806,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Notes (done 2026-12-14):** `dueAt` in requests accepts UTC or an offset and is parsed to a `Date`; responses carry ISO 8601 UTC strings. The update request lists its members itself instead of `.partial()`, whose defaults would reset members left out of a PATCH. The list query defaults to `status=open`; notes are limited to 4000 characters (assumptions in features/deadlines.md). Also in `core-schemas/deadlines.ts`: `deadlineListResponseSchema`, `deadlineIdSchema` and `subjectIdSchema` (P2-01a4 reuses it). `create` / `update` return outcome unions (`created` / `updated`, `not-found`, `unknown-subject`) that P2-01a3 maps to status codes; `unknown-subject` comes from the FK violation, so it is race-free. The repository also accepts a transaction (P2-02b, P2-03a2); there the caller must roll back after `unknown-subject`. Also touched: `core-schemas/src/index.ts`, features/deadlines.md.
 - **Ctx:** features/deadlines.md "Rules", DATA-MODEL.md "School". **Deps:** P2-01a1
 
-#### [ ] P2-01a3 Deadlines routes & wiring
+#### [x] P2-01a3 Deadlines routes & wiring
 - **Files:** `apps/backend/src/modules/deadlines/{routes.ts,routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
 - **Do:** `GET /api/deadlines`, `POST /api/deadlines` (201), `GET /api/deadlines/:id`, `PATCH /api/deadlines/:id`, `DELETE /api/deadlines/:id` (204); registered only with the `api` role.
 - **Done:** integration CRUD + validation (400 on bad input, 404 on a missing id, 401 without a session); route-enumeration test lists the deadline routes and stays green.
+- **Notes (done 2026-12-14):** errors: 404 `deadline-not-found`; a `subjectId` that does not exist → 400 `unknown-subject` (assumption in features/deadlines.md). `DELETE` removes the deadline together with its notifications (FK cascade). Nothing plans reminders yet: P2-02b hooks into create, update and the status change. Also touched: features/deadlines.md.
 - **Ctx:** features/deadlines.md. **Deps:** P2-01a2, P0-06a
 
 #### [x] P2-01a4 Subjects API

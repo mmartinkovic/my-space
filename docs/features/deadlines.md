@@ -24,6 +24,7 @@
 - `GET /api/deadlines` without a `status` returns the "Open" list.
 - Marking a deadline done that is already done keeps its original completion time.
 - The API accepts an archived subject on a deadline; only the form hides archived subjects (P2-01c).
+- A `subjectId` that does not exist is answered with 400 `unknown-subject`, because the mistake is in the request body; 404 `deadline-not-found` is only for the deadline itself (P2-01a3).
 
 ## Acceptance criteria
 - [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
