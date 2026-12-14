@@ -343,4 +343,61 @@ export const en = {
       missing: 'result not available yet',
     },
   },
+  tools: {
+    subnet: {
+      title: 'IPv4 subnet calculator',
+      inputLabel: 'Address with prefix or mask',
+      inputHint: 'For example 192.168.1.10/24 or 192.168.1.10 255.255.255.0.',
+      errors: {
+        missingMask: 'Add a prefix or a mask, for example /24.',
+        invalidFormat: 'Enter one address followed by one prefix or one mask.',
+        invalidAddress:
+          'The address is not valid. It has four numbers from 0 to 255 separated by dots, without leading zeros.',
+        invalidMask:
+          'The prefix or mask is not valid. A prefix is a number from 0 to 32, a mask looks like 255.255.255.0.',
+      },
+      results: {
+        title: 'Result',
+        network: 'Network',
+        broadcast: 'Broadcast',
+        noBroadcast: 'None',
+        firstHost: 'First host',
+        lastHost: 'Last host',
+        hostCount: 'Hosts',
+        addressCount: 'Addresses',
+        mask: 'Mask',
+        wildcard: 'Wildcard mask',
+        addressClass: 'Class',
+        addressType: 'Address type',
+      },
+      addressClasses: {
+        A: 'A',
+        B: 'B',
+        C: 'C',
+        D: 'D (multicast)',
+        E: 'E (reserved)',
+      },
+      addressTypes: {
+        thisNetwork: 'This network (0.0.0.0/8)',
+        loopback: 'Loopback (127.0.0.0/8)',
+        private: 'Private (RFC 1918)',
+        cgnat: 'CGNAT (100.64.0.0/10)',
+        linkLocal: 'Link-local (169.254.0.0/16)',
+        documentation: 'Documentation (RFC 5737)',
+        multicast: 'Multicast (224.0.0.0/4)',
+        broadcast: 'Broadcast (255.255.255.255)',
+        reserved: 'Reserved (240.0.0.0/4)',
+        public: 'Public',
+      },
+      binary: {
+        title: 'Binary view',
+        address: 'Address',
+        mask: 'Mask',
+        networkBits: ({ count }) =>
+          `Network: ${withNumber(count, pluralEn(count, { one: 'bit', other: 'bits' }))}`,
+        hostBits: ({ count }) =>
+          `Host: ${withNumber(count, pluralEn(count, { one: 'bit', other: 'bits' }))}`,
+      },
+    },
+  },
 } satisfies Dictionary;

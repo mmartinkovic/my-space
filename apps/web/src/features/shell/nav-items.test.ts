@@ -16,7 +16,10 @@ describe('isActivePath', () => {
 
 describe('navItems', () => {
   it('enables only the items whose feature has shipped', () => {
-    expect(navItems.filter((item) => item.enabled).map((item) => item.key)).toEqual(['settings']);
+    expect(navItems.filter((item) => item.enabled).map((item) => item.key)).toEqual([
+      'tools',
+      'settings',
+    ]);
   });
 
   it('has unique keys and hrefs', () => {

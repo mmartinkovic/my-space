@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     '@projectu/core-api-client',
     '@projectu/core-domain',
     '@projectu/core-i18n',
+    '@projectu/core-nettools',
     '@projectu/core-schemas',
   ],
   // In production Caddy routes /api to the backend on the same origin (ADR 0010); in
