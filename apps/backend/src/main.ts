@@ -13,6 +13,7 @@ import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
+import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
 import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
@@ -107,6 +108,7 @@ const app = buildApp({
         }),
       }
     : undefined,
+  subjects: isApi ? { subjects: createSubjectRepository(database.db) } : undefined,
   // Without VAPID keys Web Push is disabled: no subscriptions, and the public key route answers 404.
   push:
     isApi && config.vapid !== undefined && sendPush !== undefined

@@ -804,10 +804,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Done:** integration CRUD + validation (400 on bad input, 404 on a missing id, 401 without a session); route-enumeration test lists the deadline routes and stays green.
 - **Ctx:** features/deadlines.md. **Deps:** P2-01a2, P0-06a
 
-#### [ ] P2-01a4 Subjects API
+#### [x] P2-01a4 Subjects API
 - **Files:** `packages/core-schemas/src/{subjects,subjects.test,index}.ts`, `apps/backend/src/modules/deadlines/{subjects.repository.ts,subjects.routes.ts,subjects.routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
 - **Do:** `GET /api/subjects` (active first, then archived), `POST /api/subjects` (201; `code` uppercase letters/digits, unique → 409), `PATCH /api/subjects/:id` (name, colour, code, `status` active/archived). `subjectIdSchema` already exists in `core-schemas/deadlines.ts`. No delete: deadlines reference subjects with RESTRICT, archiving hides them.
 - **Done:** schema unit tests (code and colour format); integration: create, duplicate code → 409, archive, 401 without a session; route-enumeration test stays green.
+- **Notes (done 2026-12-14):** `code` is 1–16 characters `A-Z0-9` and is not upper-cased by the server; `name` is trimmed, 1–100 characters; `color` is lower-case `#rrggbb` (assumptions in features/settings-and-system.md). Each group of the list is sorted by code. Errors: 409 `subject-code-taken` (the code of an archived subject counts too), 404 `subject-not-found`. An empty PATCH answers 200 with the unchanged subject. `subjectStatuses` lives in `core-schemas/subjects.ts` and `subject_status` derives from it (`db/schema/enums.ts`, no migration). `subjectIdSchema` is reused from `core-schemas/deadlines.ts` (P2-01a2). Also touched: features/settings-and-system.md.
 - **Ctx:** features/settings-and-system.md "Settings" (School row), DATA-MODEL.md `subject`. **Deps:** P2-01a1, P0-06a
 
 #### [ ] P2-01b School UI: list, filters, form

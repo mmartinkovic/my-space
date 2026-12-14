@@ -12,6 +12,11 @@
 | Calendar feeds | Sports & school feed: masked URL, rotate (step-up), last accessed |
 | Security | Passkeys (list, add, rename, remove), recovery codes (remaining count, regenerate), active sessions (revoke), sign out (here / everywhere), recent `auth_event`s |
 
+## Assumptions (P2-01a4, 2026-12-14)
+- A subject code has 1–16 characters, uppercase letters `A-Z` and digits only (no diacritics, spaces or hyphens). The API rejects lower case instead of converting it.
+- A subject name has 1–100 characters.
+- A code stays taken while its subject is archived: reusing it means activating or renaming the archived subject.
+
 ## System page
 - Data sources: last success/failure, consecutive failures, last error.
 - Jobs: failed jobs in the last 7 days (name, error, time), next scheduled runs.
