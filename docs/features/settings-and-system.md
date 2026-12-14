@@ -20,7 +20,7 @@
 ## System page
 - Data sources: last success/failure, consecutive failures, last error.
 - Jobs: failed jobs in the last 7 days (name, error, time), next scheduled runs.
-- Notifications: last 50 with status and per-channel delivery result; pending upcoming.
+- Notifications: last 50 with status and per-channel delivery result; pending upcoming. `GET /api/notifications` → `{ upcoming, recent }`: `upcoming` holds the `pending` and `sending` ones, soonest first; `recent` the `sent`, `failed`, `expired` and `cancelled` ones, latest change first; at most 50 each. An item has its type, status, times, last error and the result of each channel tried. It never names the event or deadline it is about, so the list needs no spoiler rule.
 - Backups: last `backup_run`.
 - App version (git SHA from image label), DB size.
 

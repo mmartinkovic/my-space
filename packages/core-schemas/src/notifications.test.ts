@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  notificationListResponseSchema,
   notificationParamsSchema,
   notificationTypes,
   reminderMinutesBeforeSchema,
@@ -63,5 +64,48 @@ describe('reminderMinutesBeforeSchema', () => {
 
   it.each([4, 1441, 0, -60, 12.5])('rejects %d', (value) => {
     expect(reminderMinutesBeforeSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('notificationListResponseSchema', () => {
+  const item = {
+    id: '0192f3a4-5b6c-7d8e-9f01-23456789abcd',
+    type: 'football_result',
+    status: 'sent',
+    scheduledFor: '2026-12-14T18:00:00.000Z',
+    expiresAt: null,
+    sentAt: '2026-12-14T18:00:02.000Z',
+    lastError: null,
+    deliveries: [
+      { channel: 'telegram', status: 'sent', error: null, attemptedAt: '2026-12-14T18:00:01.000Z' },
+    ],
+  };
+
+  it('accepts both lists, empty or not', () => {
+    const response = { upcoming: [], recent: [item] };
+    expect(notificationListResponseSchema.parse(response)).toEqual(response);
+  });
+
+  it('drops everything that could say what the notification is about', () => {
+    const detailed = {
+      ...item,
+      dedupeKey: 'football:result:m1',
+      sportEventId: '0192f3a4-5b6c-7d8e-9f01-23456789abce',
+      params: { score: '2:1' },
+    };
+    expect(notificationListResponseSchema.parse({ upcoming: [], recent: [detailed] })).toEqual({
+      upcoming: [],
+      recent: [item],
+    });
+  });
+
+  it.each<[string, object]>([
+    ['an unknown status', { status: 'read' }],
+    ['an id that is not a UUID', { id: '1' }],
+    ['a time without a zone', { scheduledFor: '2026-12-14T18:00:00' }],
+    ['missing deliveries', { deliveries: undefined }],
+  ])('rejects %s', (_case, change) => {
+    const response = { upcoming: [{ ...item, ...change }], recent: [] };
+    expect(notificationListResponseSchema.safeParse(response).success).toBe(false);
   });
 });

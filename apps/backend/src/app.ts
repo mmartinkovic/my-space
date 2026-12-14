@@ -18,6 +18,10 @@ import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { subjectsRoutes, type SubjectsRoutesOptions } from './modules/deadlines/subjects.routes.ts';
+import {
+  notificationListRoutes,
+  type NotificationListRoutesOptions,
+} from './modules/notifications/list.routes.ts';
 import { pushRoutes, type PushRoutesOptions } from './modules/push/routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import {
@@ -66,6 +70,8 @@ export type BuildAppOptions = {
   readonly systemSummary: SystemSummaryRoutesOptions | undefined;
   /** School subjects; `undefined` leaves the routes unregistered (no `api` role). */
   readonly subjects: SubjectsRoutesOptions | undefined;
+  /** Upcoming and recent notifications; `undefined` leaves the route unregistered (no `api` role). */
+  readonly notificationList: NotificationListRoutesOptions | undefined;
   /**
    * Web Push subscriptions and the VAPID public key; `undefined` leaves them unregistered (no `api`
    * role, or no VAPID keys configured).
@@ -94,6 +100,7 @@ export const buildApp = ({
   securityLog,
   systemSummary,
   subjects,
+  notificationList,
   push,
   telegramWebhook,
 }: BuildAppOptions) => {
@@ -135,6 +142,9 @@ export const buildApp = ({
   }
   if (subjects !== undefined) {
     app.register(subjectsRoutes, subjects);
+  }
+  if (notificationList !== undefined) {
+    app.register(notificationListRoutes, notificationList);
   }
   if (push !== undefined) {
     app.register(pushRoutes, push);

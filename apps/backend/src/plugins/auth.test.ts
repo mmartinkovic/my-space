@@ -12,6 +12,7 @@ import {
   sessionRenewalIntervalMs,
 } from '../modules/auth/session.service.ts';
 import type { SubjectsRoutesOptions } from '../modules/deadlines/subjects.routes.ts';
+import type { NotificationListRoutesOptions } from '../modules/notifications/list.routes.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
 import type { TelegramWebhookRoutesOptions } from '../modules/telegram/webhook.routes.ts';
@@ -65,6 +66,9 @@ const unreachableSubjects: SubjectsRoutesOptions = {
   subjects: { list: notReached, create: notReached, update: notReached },
 };
 
+/** Notification list dependencies that are never called, for the same reason. */
+const unreachableNotificationList: NotificationListRoutesOptions = { notifications: notReached };
+
 /** Push subscription dependencies that are never called, for the same reason. */
 const unreachablePush: PushRoutesOptions = {
   subscriptions: {
@@ -91,9 +95,9 @@ const unreachableTelegramWebhook: TelegramWebhookRoutesOptions = {
 
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary, subjects, Web Push and the Telegram webhook) plus two protected probe
- * routes. `onRoute` is attached before any route exists, so it sees every route — the plugins of
- * `buildApp` load only at `ready()`.
+ * log, the system summary, subjects, the notification list, Web Push and the Telegram webhook)
+ * plus two protected probe routes. `onRoute` is attached before any route exists, so it sees every
+ * route — the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
   const app = buildTestApp({
@@ -104,6 +108,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     securityLog: unreachableSecurityLog,
     systemSummary: unreachableSystemSummary,
     subjects: unreachableSubjects,
+    notificationList: unreachableNotificationList,
     push: unreachablePush,
     telegramWebhook: unreachableTelegramWebhook,
   });
@@ -160,6 +165,7 @@ describe('route enumeration', () => {
         'GET /api/subjects',
         'POST /api/subjects',
         'PATCH /api/subjects/:id',
+        'GET /api/notifications',
         'POST /api/push/subscriptions',
         'GET /api/push/subscriptions',
         'PATCH /api/push/subscriptions/:id',
