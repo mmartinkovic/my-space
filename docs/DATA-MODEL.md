@@ -195,7 +195,7 @@ Indexes: `(home_team_id)`, `(away_team_id)`; partial unique `(season, matchday) 
 
 ### Assumptions (P3-01a, 2026-12-11)
 - `provider` holds the `data_source` value of the source (`football_data`, `jolpica`), `external_id` the source's id as text.
-- `competition` is seeded with PL, PD and CL (`football_data` ids 2021, 2014, 2001 from the provider's lookup tables, DATA-SOURCES.md §2), all `followed`. The F1 competition row arrives with the F1 sync.
+- `competition` is seeded with PL, PD and CL (`football_data` ids 2021, 2014, 2001 from the provider's lookup tables, DATA-SOURCES.md §2), all `followed`. The F1 competition row (`jolpica`, external id `f1`, code `F1`, `followed`) is created by the first F1 schedule sync. F1 sessions have no id at the source: their `external_id` is `{season}/{round}/{session_type}`, e.g. `2026/1/race` (P3-03c).
 - `football_match.score_duration` is checked against the three values listed above (`CHECK (score_duration IN ('REGULAR','EXTRA_TIME','PENALTY_SHOOTOUT'))`, NULL allowed).
 - `notification` gets `sport_event_id` with `CHECK (num_nonnulls(sport_event_id) <= 1)` (extended with `deadline_id` by P2-01a1; P5-01b adds `category_id`) and `CHECK (type NOT IN ('football_kickoff','football_result','f1_session_start','f1_result') OR sport_event_id IS NOT NULL)`.
 
