@@ -149,6 +149,7 @@ Observed in live responses (P7-01, 2026-12-13; races, qualifying, practice and s
 - `stints`: `compound` is `SOFT`, `MEDIUM`, `HARD`, `INTERMEDIATE`, `WET` or (rarely) `UNKNOWN`. Tyres changed before they did a lap, e.g. on the grid, are a stint with `lap_end` = `lap_start` − 1 (so `lap_end: 0` at the start); the mapper leaves them out, the other stints of a driver follow each other without gaps. `tyre_age_at_start` > 0 = used tyres.
 - `drivers`: `team_colour` is `RRGGBB` without `#`; colours and teams differ between seasons.
 - `location`: integers, sorted by `date`, 334–347 points for one fast lap (≈ 44 KB). The operator filters work percent-encoded (`date%3E=…`). **Without the date filter one session is ≈ 49 MB**, so the client requires a window of at most 10 minutes.
+- `location` orientation (P7-04b1, 2026-12-14): `y` points up and the plane is not mirrored, so an SVG drawing needs `y` flipped. The recorded Singapore lap was fitted to the public map of Marina Bay (longitude/latitude, `bacinger/f1-circuits` on GitHub): it matches to 8 m (RMS) with north up (1° rotation) and a unit of 0.1 m, while a mirrored lap does not fit (≥ 196 m). Only Singapore was checked; whether north is up at every circuit is **unverified**, and the outline does not rely on it.
 - Sessions can run past `date_end` (2026 Singapore qualifying: fastest lap 19 minutes after it).
 - Stints and drivers of all 2026 sessions and of a sample of 2024 were checked against the schemas; laps of 28 sessions of 2023–2026 were checked for types and `null`s.
 

@@ -35,6 +35,8 @@ export type {
   LimitUsage,
   MonthlyOverview,
 } from './budget/budget.ts';
+export { buildTrackOutline, pickFastestCleanLap } from './f1/outline.ts';
+export type { CleanLap, OutlineLapCandidate, OutlinePoint, TrackPosition } from './f1/outline.ts';
 export { selectMainMatches } from './football/main-matches.ts';
 export type {
   BigMatchReason,
