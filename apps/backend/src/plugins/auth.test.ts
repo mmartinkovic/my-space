@@ -11,6 +11,7 @@ import {
   fullSessionLifetimeMs,
   sessionRenewalIntervalMs,
 } from '../modules/auth/session.service.ts';
+import type { DeadlinesRoutesOptions } from '../modules/deadlines/routes.ts';
 import type { SubjectsRoutesOptions } from '../modules/deadlines/subjects.routes.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
@@ -60,6 +61,18 @@ const unreachableSecurityLog: AuthEventsRoutesOptions = { authEvents: notReached
 /** System summary dependencies that are never called, for the same reason. */
 const unreachableSystemSummary: SystemSummaryRoutesOptions = { summary: notReached };
 
+/** Deadline dependencies that are never called, for the same reason. */
+const unreachableDeadlines: DeadlinesRoutesOptions = {
+  deadlines: {
+    list: notReached,
+    get: notReached,
+    create: notReached,
+    update: notReached,
+    remove: notReached,
+  },
+  clock: () => new Date(),
+};
+
 /** Subject dependencies that are never called, for the same reason. */
 const unreachableSubjects: SubjectsRoutesOptions = {
   subjects: { list: notReached, create: notReached, update: notReached },
@@ -91,9 +104,9 @@ const unreachableTelegramWebhook: TelegramWebhookRoutesOptions = {
 
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary, subjects, Web Push and the Telegram webhook) plus two protected probe
- * routes. `onRoute` is attached before any route exists, so it sees every route — the plugins of
- * `buildApp` load only at `ready()`.
+ * log, the system summary, deadlines, subjects, Web Push and the Telegram webhook) plus two
+ * protected probe routes. `onRoute` is attached before any route exists, so it sees every route —
+ * the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
   const app = buildTestApp({
@@ -103,6 +116,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     recovery: unreachableRecovery,
     securityLog: unreachableSecurityLog,
     systemSummary: unreachableSystemSummary,
+    deadlines: unreachableDeadlines,
     subjects: unreachableSubjects,
     push: unreachablePush,
     telegramWebhook: unreachableTelegramWebhook,
@@ -157,6 +171,11 @@ describe('route enumeration', () => {
         'POST /api/auth/recovery-codes',
         'GET /api/auth/events',
         'GET /api/system/summary',
+        'GET /api/deadlines',
+        'POST /api/deadlines',
+        'GET /api/deadlines/:id',
+        'PATCH /api/deadlines/:id',
+        'DELETE /api/deadlines/:id',
         'GET /api/subjects',
         'POST /api/subjects',
         'PATCH /api/subjects/:id',
