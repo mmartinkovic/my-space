@@ -99,6 +99,9 @@ importers:
       '@projectu/core-i18n':
         specifier: workspace:*
         version: link:../../packages/core-i18n
+      '@projectu/core-nettools':
+        specifier: workspace:*
+        version: link:../../packages/core-nettools
       '@projectu/core-schemas':
         specifier: workspace:*
         version: link:../../packages/core-schemas

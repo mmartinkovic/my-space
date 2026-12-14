@@ -16,6 +16,7 @@
     "@projectu/core-api-client": "workspace:*",
     "@projectu/core-domain": "workspace:*",
     "@projectu/core-i18n": "workspace:*",
+    "@projectu/core-nettools": "workspace:*",
     "@projectu/core-schemas": "workspace:*",
     "@simplewebauthn/browser": "14.2.0",
     "@tanstack/react-query": "5.108.7",

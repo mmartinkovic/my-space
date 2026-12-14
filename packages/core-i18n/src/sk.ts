@@ -478,6 +478,65 @@ export const sk = {
       missing: 'výsledok zatiaľ nie je k dispozícii',
     },
   },
+  /** Networking tools (features/network-tools.md). */
+  tools: {
+    subnet: {
+      title: 'Kalkulačka IPv4 podsietí',
+      inputLabel: 'Adresa s prefixom alebo maskou',
+      inputHint: 'Napríklad 192.168.1.10/24 alebo 192.168.1.10 255.255.255.0.',
+      /** One message per `Ipv4ParseError` of core-nettools; an empty field shows the hint. */
+      errors: {
+        missingMask: 'Doplň prefix alebo masku, napríklad /24.',
+        invalidFormat: 'Zadaj jednu adresu a za ňu jeden prefix alebo jednu masku.',
+        invalidAddress:
+          'Adresa nie je platná. Má štyri čísla od 0 do 255 oddelené bodkami, bez núl na začiatku.',
+        invalidMask:
+          'Prefix alebo maska nie je platná. Prefix je číslo od 0 do 32, maska napríklad 255.255.255.0.',
+      },
+      results: {
+        title: 'Výsledok',
+        network: 'Sieť',
+        broadcast: 'Broadcast',
+        noBroadcast: 'Žiadny',
+        firstHost: 'Prvý hostiteľ',
+        lastHost: 'Posledný hostiteľ',
+        hostCount: 'Počet hostiteľov',
+        addressCount: 'Počet adries',
+        mask: 'Maska',
+        wildcard: 'Wildcard maska',
+        addressClass: 'Trieda',
+        addressType: 'Typ adresy',
+      },
+      addressClasses: {
+        A: 'A',
+        B: 'B',
+        C: 'C',
+        D: 'D (multicast)',
+        E: 'E (rezervovaná)',
+      },
+      addressTypes: {
+        thisNetwork: 'Táto sieť (0.0.0.0/8)',
+        loopback: 'Loopback (127.0.0.0/8)',
+        private: 'Súkromná (RFC 1918)',
+        cgnat: 'CGNAT (100.64.0.0/10)',
+        linkLocal: 'Link-local (169.254.0.0/16)',
+        documentation: 'Na dokumentáciu (RFC 5737)',
+        multicast: 'Multicast (224.0.0.0/4)',
+        broadcast: 'Broadcast (255.255.255.255)',
+        reserved: 'Rezervovaná (240.0.0.0/4)',
+        public: 'Verejná',
+      },
+      binary: {
+        title: 'Binárny zápis',
+        address: 'Adresa',
+        mask: 'Maska',
+        networkBits: ({ count }: Count) =>
+          `Sieť: ${withNumber(count, pluralSk(count, { one: 'bit', few: 'bity', many: 'bitu', other: 'bitov' }))}`,
+        hostBits: ({ count }: Count) =>
+          `Hostiteľ: ${withNumber(count, pluralSk(count, { one: 'bit', few: 'bity', many: 'bitu', other: 'bitov' }))}`,
+      },
+    },
+  },
 };
 
 export type Dictionary = typeof sk;

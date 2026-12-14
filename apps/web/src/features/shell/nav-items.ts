@@ -19,7 +19,7 @@ export const navItems: readonly NavItem[] = [
   { key: 'inbox', href: '/inbox', enabled: false },
   { key: 'budget', href: '/budget', enabled: false },
   { key: 'f1', href: '/f1', enabled: false },
-  { key: 'tools', href: '/tools', enabled: false },
+  { key: 'tools', href: '/tools', enabled: true },
   { key: 'settings', href: '/settings', enabled: true },
 ];
 
