@@ -725,10 +725,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Notes (done 2026-12-13):** migration `0011_school`. `subject.status` defaults to `active` (DATA-MODEL.md assumptions). `core-schemas/deadlines.ts` holds `deadlinePriorities` / `deadlineStatuses` with their zod enums; `subject_status` stays a plain `pgEnum` until P2-01a4 moves it to the API contract. The checks on `notification` are `notification_deadline_check` and the extended `notification_reference_check` (at most one of `sport_event_id`, `deadline_id`). The planner does not pass `deadlineId` yet, so a `deadline_reminder` planned through `upsertDesired` would fail the check: P2-02b, its first user, adds it (its Files/Do updated). In `notifications.ts` the doc comment of `params` was moved back to its column.
 - **Ctx:** DATA-MODEL.md "School", `notification`. **Deps:** P1-02a
 
-#### [ ] P2-01a2 Deadlines API contract & repository
+#### [x] P2-01a2 Deadlines API contract & repository
 - **Files:** `packages/core-schemas/src/{deadlines,deadlines.test}.ts`, `apps/backend/src/modules/deadlines/{repository.ts,repository.int.test.ts}`
 - **Do:** zod schemas: create request (title 1–200 trimmed, `subjectId` nullable, `dueAt` ISO instant, priority default `medium`, notes, `reminderOffsetsDays` nullable array of 1–30 without duplicates), update request (partial, plus `status`), list query (`status`, `subjectId`), deadline response. Repository: list ("Open" sorted by `due_at`; "Done" = completed in the last 60 days, newest first; optional subject filter), get, create, update (status `done` sets `completed_at`, `open` clears it; `updated_at` set), delete; unknown `subjectId` → typed error, not a raw FK violation.
 - **Done:** schema unit tests (title bounds, offsets); repository int tests (list order and 60-day window, done/reopen sets/clears `completed_at`, unknown subject, missing id).
+- **Notes (done 2026-12-14):** `dueAt` in requests accepts UTC or an offset and is parsed to a `Date`; responses carry ISO 8601 UTC strings. The update request lists its members itself instead of `.partial()`, whose defaults would reset members left out of a PATCH. The list query defaults to `status=open`; notes are limited to 4000 characters (assumptions in features/deadlines.md). Also in `core-schemas/deadlines.ts`: `deadlineListResponseSchema`, `deadlineIdSchema` and `subjectIdSchema` (P2-01a4 reuses it). `create` / `update` return outcome unions (`created` / `updated`, `not-found`, `unknown-subject`) that P2-01a3 maps to status codes; `unknown-subject` comes from the FK violation, so it is race-free. The repository also accepts a transaction (P2-02b, P2-03a); there the caller must roll back after `unknown-subject`. Also touched: `core-schemas/src/index.ts`, features/deadlines.md.
 - **Ctx:** features/deadlines.md "Rules", DATA-MODEL.md "School". **Deps:** P2-01a1
 
 #### [ ] P2-01a3 Deadlines routes & wiring
@@ -739,7 +740,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 
 #### [ ] P2-01a4 Subjects API
 - **Files:** `packages/core-schemas/src/{subjects,subjects.test,index}.ts`, `apps/backend/src/modules/deadlines/{subjects.repository.ts,subjects.routes.ts,subjects.routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
-- **Do:** `GET /api/subjects` (active first, then archived), `POST /api/subjects` (201; `code` uppercase letters/digits, unique → 409), `PATCH /api/subjects/:id` (name, colour, code, `status` active/archived). No delete: deadlines reference subjects with RESTRICT, archiving hides them.
+- **Do:** `GET /api/subjects` (active first, then archived), `POST /api/subjects` (201; `code` uppercase letters/digits, unique → 409), `PATCH /api/subjects/:id` (name, colour, code, `status` active/archived). `subjectIdSchema` already exists in `core-schemas/deadlines.ts`. No delete: deadlines reference subjects with RESTRICT, archiving hides them.
 - **Done:** schema unit tests (code and colour format); integration: create, duplicate code → 409, archive, 401 without a session; route-enumeration test stays green.
 - **Ctx:** features/settings-and-system.md "Settings" (School row), DATA-MODEL.md `subject`. **Deps:** P2-01a1, P0-06a
 
