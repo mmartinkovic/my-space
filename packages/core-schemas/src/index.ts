@@ -147,6 +147,19 @@ export type {
   VapidPublicKeyResponse,
 } from './push.ts';
 export {
+  spoilerSettingsSchema,
+  spoilerSettingsUpdateRequestSchema,
+  sportEventIdSchema,
+  sportSchema,
+  sports,
+} from './sports.ts';
+export type {
+  SpoilerSettings,
+  SpoilerSettingsUpdateRequest,
+  Sport,
+  SportEventId,
+} from './sports.ts';
+export {
   subjectCreateRequestSchema,
   subjectListResponseSchema,
   subjectSchema,

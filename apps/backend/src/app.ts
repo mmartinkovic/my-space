@@ -27,6 +27,7 @@ import {
   type NotificationSettingsRoutesOptions,
 } from './modules/notifications/settings.routes.ts';
 import { pushRoutes, type PushRoutesOptions } from './modules/push/routes.ts';
+import { spoilerRoutes, type SpoilerRoutesOptions } from './modules/sports/spoiler.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import {
   systemSummaryRoutes,
@@ -78,6 +79,8 @@ export type BuildAppOptions = {
   readonly notificationSettings: NotificationSettingsRoutesOptions | undefined;
   /** Upcoming and recent notifications; `undefined` leaves the route unregistered (no `api` role). */
   readonly notificationList: NotificationListRoutesOptions | undefined;
+  /** Spoiler settings and watched marks; `undefined` leaves the routes unregistered (no `api` role). */
+  readonly spoilers: SpoilerRoutesOptions | undefined;
   /**
    * Web Push subscriptions and the VAPID public key; `undefined` leaves them unregistered (no `api`
    * role, or no VAPID keys configured).
@@ -108,6 +111,7 @@ export const buildApp = ({
   subjects,
   notificationSettings,
   notificationList,
+  spoilers,
   push,
   telegramWebhook,
 }: BuildAppOptions) => {
@@ -155,6 +159,9 @@ export const buildApp = ({
   }
   if (notificationList !== undefined) {
     app.register(notificationListRoutes, notificationList);
+  }
+  if (spoilers !== undefined) {
+    app.register(spoilerRoutes, spoilers);
   }
   if (push !== undefined) {
     app.register(pushRoutes, push);
