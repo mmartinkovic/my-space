@@ -747,11 +747,12 @@ Split on 2026-12-14 (size rule) into b1–b7: the bot token with the dispatcher 
 #### P1-04b Command router, `/start`, `/help`, CLIs
 Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router with the bot wiring, two CLIs with three new Bot API methods, and the webhook status (API and Settings UI), with tests and sk/en texts, were ~25 files. "Deps: P1-04b" elsewhere means all five are merged.
 
-#### [ ] P1-04b1 Command parser
+#### [x] P1-04b1 Command parser
 - **Files:** `packages/core-domain/src/telegram-commands/**`, `packages/core-domain/src/index.ts`
 - **Do:** `as const` catalogue of the commands that work (here `start` and `help`; P2-04, P4-02c and P5-05 add theirs), each with its aliases; `parseTelegramMessage(text)` → discriminated union: a known command with its argument text, `unknown-command` with the name, `text` for a message without a command, `empty`. Command names ignore case, `/help@SomeBot` is accepted, surrounding whitespace is dropped, line breaks inside the arguments are kept. Arguments of a command are parsed by the subtask that adds it.
 - **Done:** table-driven tests: names, aliases, case, `@bot` suffix, whitespace and line breaks, `/` alone, unknown command, plain text containing a `/`; catalogue test: names and aliases are unique.
 - **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04a
+- **Notes (done 2026-12-14):** one file, `telegram-commands/parse.ts`: `TELEGRAM_COMMANDS` (`{ name, aliases }`, lowercase, without the `/`) and `parseTelegramMessage` → `{ kind: 'command', command, argumentText }`, `{ kind: 'unknown-command', name }` (as typed, not escaped), `{ kind: 'text', text }` or `{ kind: 'empty' }`. `/pomoc` is the alias of `/help`. Every message starting with `/` and a name is a command, also `/help/start` and `/poznámka`; a `/` without a name is `text`. Also touched: features/telegram-bot.md (command table, new "Assumptions").
 
 #### [ ] P1-04b2 Router, `/start`, `/help`
 - **Files:** `apps/backend/src/modules/telegram/{router.ts,router.int.test.ts}`, `apps/backend/src/main.ts`, `packages/core-i18n/src/{sk,en}.ts`

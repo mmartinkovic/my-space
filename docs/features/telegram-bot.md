@@ -21,7 +21,8 @@ Source facts: [DATA-SOURCES.md §6](../DATA-SOURCES.md#6-telegram-bot-api).
 | `/today` (`/dnes`) | | Today's brief (re-rendered now) |
 | `/deadlines` (`/terminy`) | | Open deadlines next 14 days |
 | `/budget` (`/rozpocet`) | | This month: spent vs limit per category |
-| `/help` | | Command list |
+| `/start` | | Command list (the "Start" button of a new chat sends it) |
+| `/help` (`/pomoc`) | | Command list |
 
 Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount accepts `4.50`, `4,50`, `4`, `€4.50`, `4.50€`; rejects ≤ 0, > 100 000, more than 2 decimals. Category matched by slug or alias, case- and diacritics-insensitive (`skola` = `škola`). Unknown category → reply with the list of categories.
 
@@ -35,6 +36,10 @@ Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount acc
 7. Otherwise always return 200 quickly (< 2 s); heavy work (e.g. `/today` rendering) is fine inline because it reads DB only.
 - Expense idempotency: `budget_transaction.idempotency_key` = UUIDv5(update_id).
 - Callback data: `watch:<eventUuid>`, `undo-tx:<txUuid>` (undo allowed within 10 min).
+
+## Assumptions
+- `/pomoc` is the Slovak alias of `/help`; `/start` has none (P1-04b1).
+- A message that starts with `/` and a name is always a command, so a typo such as `/ntoe` gets the unknown-command hint and is not saved as a note. A `/` alone or followed by a space is plain text (P1-04b1).
 
 ## Edge cases
 - Message edited → `edited_message` not subscribed; ignored.
