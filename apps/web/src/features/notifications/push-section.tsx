@@ -15,16 +15,25 @@ import {
   type PushDeviceState,
 } from './push-device.ts';
 
-const pushDeviceQueryKey = ['push', 'device'] as const;
+/**
+ * Prefix of every push query. The state of this device and the list of subscribed devices come
+ * from the same server data, so a change of either invalidates both through this key.
+ */
+export const pushQueryKey = ['push'] as const;
+
+const pushDeviceQueryKey = [...pushQueryKey, 'device'] as const;
+
+/** Why a call of the push API failed. */
+export const pushApiErrorMessage = (error: Error, locale: Locale): string =>
+  // Without VAPID keys the backend does not register the push routes.
+  error instanceof ApiRequestError && error.error.kind === 'api' && error.error.code === 'not-found'
+    ? getDictionary(locale).settings.notifications.push.notConfigured
+    : loadErrorMessage(error, locale);
 
 const pushErrorMessage = (error: Error, locale: Locale): string => {
   const texts = getDictionary(locale).settings.notifications.push;
   if (error instanceof PushPermissionError) return texts.notAllowed;
-  if (!(error instanceof ApiRequestError)) return texts.failed;
-  // Without VAPID keys the backend does not register the push routes.
-  return error.error.kind === 'api' && error.error.code === 'not-found'
-    ? texts.notConfigured
-    : loadErrorMessage(error, locale);
+  return error instanceof ApiRequestError ? pushApiErrorMessage(error, locale) : texts.failed;
 };
 
 type ErrorTextProps = { readonly locale: Locale; readonly error: Error | null };
@@ -43,7 +52,7 @@ const EnableButton = ({ locale, device }: PartProps) => {
   const queryClient = useQueryClient();
   const enable = useMutation({
     mutationFn: device.enable,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: pushDeviceQueryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pushQueryKey }),
   });
   return (
     <>
@@ -114,8 +123,8 @@ const TestNotification = ({ locale, device }: PartProps) => {
   const queryClient = useQueryClient();
   const test = useMutation({
     mutationFn: device.sendTest,
-    // A failed delivery can delete the subscription of this device.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: pushDeviceQueryKey }),
+    // Deliveries change the devices' health, and a failed one can delete a subscription.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pushQueryKey }),
   });
   return (
     <div className="flex flex-col gap-3">

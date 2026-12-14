@@ -43,6 +43,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - After a crash while sending, the notification is resumed 10 minutes later, for the channels that have not delivered yet.
 - The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
 - Web Push is "on" for a device when the browser has a subscription and the server still lists it; after the server deleted a dead one, the button to enable it is offered again. The server's id of the device's subscription is kept in `localStorage`, because the API never returns the endpoint.
+- Removing a device from the list (P1-01d) deletes only the server's subscription, so nothing is sent to it any more. The browser's own subscription and the notification permission stay: the server cannot reach another device's browser, and on the device in use "Enable on this device" saves the same subscription again without a prompt. An enabled device gets its automatic label back, not an earlier rename.
 - Where push cannot be enabled (iPhone browser tab, unsupported browser, blocked permission), one line says why instead of the button. The test button is always there, because it sends to every subscribed device.
 - A tap on a notification shown by the service worker reuses an open window of the app; a URL outside the app opens the start page.
 

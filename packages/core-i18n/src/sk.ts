@@ -9,6 +9,10 @@ type OnDate = { date: string };
 
 type Nickname = { nickname: string };
 
+type DeviceLabel = { label: string };
+
+type Host = { host: string };
+
 type IpAddress = { ip: string };
 
 type ShownOfTotal = { shown: number; total: number };
@@ -356,6 +360,39 @@ export const sk = {
             }),
           )}.`,
         noDevices: 'Upozornenia zatiaľ nie sú zapnuté na žiadnom zariadení.',
+      },
+      devices: {
+        title: 'Zariadenia s upozorneniami',
+        intro: 'Zariadenia, na ktoré server posiela upozornenia.',
+        loading: 'Načítavam zariadenia…',
+        empty: 'Žiadne zariadenie zatiaľ nemá zapnuté upozornenia.',
+        current: 'Toto zariadenie',
+        pushService: ({ host }: Host) => `Push služba ${host}`,
+        added: ({ date }: OnDate) => `Pridané ${date}`,
+        lastDelivered: ({ date }: OnDate) => `Posledné doručené upozornenie ${date}`,
+        neverDelivered: 'Zatiaľ nebolo doručené žiadne upozornenie',
+        failing: ({ count }: Count) =>
+          `Upozornenia sa nedarí doručiť · ${withNumber(
+            count,
+            pluralSk(count, {
+              one: 'zlyhanie',
+              few: 'zlyhania',
+              many: 'zlyhania',
+              other: 'zlyhaní',
+            }),
+          )} za sebou`,
+        labelLabel: 'Názov zariadenia',
+        labelHint: 'Napríklad iPhone alebo Notebook.',
+        labelRequired: 'Zadaj názov zariadenia.',
+        rename: 'Premenovať',
+        save: 'Uložiť',
+        saving: 'Ukladám…',
+        cancel: 'Zrušiť',
+        remove: 'Odstrániť',
+        removeConfirm: ({ label }: DeviceLabel) =>
+          `Odstrániť zariadenie „${label}“? Upozornenia naň prestanú chodiť.`,
+        removeSubmit: 'Odstrániť zariadenie',
+        removing: 'Odstraňujem…',
       },
     },
   },
