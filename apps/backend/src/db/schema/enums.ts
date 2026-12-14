@@ -7,6 +7,7 @@ import {
   localeSchema,
   notificationStatuses,
   notificationTypes,
+  subjectStatuses,
 } from '@projectu/core-schemas';
 import { pgEnum } from 'drizzle-orm/pg-core';
 
@@ -74,7 +75,7 @@ export const eventStatusEnum = pgEnum('event_status', [
 export const bigMatchReasonEnum = pgEnum('big_match_reason', ['favourite_team', 'round_headline']);
 
 /** Archived subjects stay on their deadlines but are no longer offered for new ones. */
-export const subjectStatusEnum = pgEnum('subject_status', ['active', 'archived']);
+export const subjectStatusEnum = pgEnum('subject_status', subjectStatuses);
 
 export const deadlinePriorityEnum = pgEnum('deadline_priority', deadlinePriorities);
 

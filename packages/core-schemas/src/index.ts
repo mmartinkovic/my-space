@@ -132,6 +132,21 @@ export type {
   VapidPublicKeyResponse,
 } from './push.ts';
 export {
+  subjectCreateRequestSchema,
+  subjectListResponseSchema,
+  subjectSchema,
+  subjectStatusSchema,
+  subjectStatuses,
+  subjectUpdateRequestSchema,
+} from './subjects.ts';
+export type {
+  Subject,
+  SubjectCreateRequest,
+  SubjectListResponse,
+  SubjectStatus,
+  SubjectUpdateRequest,
+} from './subjects.ts';
+export {
   backupRunSchema,
   dataSourceHealthSchema,
   dataSourceSchema,
