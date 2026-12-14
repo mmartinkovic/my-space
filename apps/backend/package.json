@@ -20,7 +20,7 @@
     "@projectu/core-domain": "workspace:*",
     "@projectu/core-i18n": "workspace:*",
     "@projectu/core-schemas": "workspace:*",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/server": "14.2.0",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "pg": "8.23.1",
@@ -31,7 +31,7 @@
   "devDependencies": {
     "@projectu/core-config": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "@types/web-push": "3.6.4",
     "drizzle-kit": "0.31.11"
