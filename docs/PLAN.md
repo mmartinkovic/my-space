@@ -24,7 +24,7 @@ Test instructions always name the exact branch: before the PR is merged they sta
 | P0-01d | `pnpm dev` → empty page on :3000, backend answers on :4000 (technical smoke test) | dev PC |
 | P0-07c | First real flow: setup + passkey login (Windows Hello) | dev PC, localhost |
 | P0-10d | First version on the iPhone: HTTPS on the own domain, Add to Home Screen, Face ID login | iPhone + server |
-| P1-01c, P1-03b | Test push notification; test message from the Telegram bot | iPhone |
+| P1-01c, P1-03b6 | Test push notification; test message from the Telegram bot | iPhone |
 | P2-03b | First useful features: deadlines and inbox | iPhone |
 | P3-07c | Sports calendar, spoiler mode, iCal subscription | iPhone |
 | P4-04 | **MVP** — morning brief, daily use | iPhone |
@@ -54,7 +54,7 @@ Test instructions always name the exact branch: before the PR is merged they sta
 | Server: `age` + `rclone` installed (DEPLOYMENT.md §3) | P0-11b | done 2026-12-09; `rclone` replaced by v1.76.0 from rclone.org 2026-12-10 |
 | Backblaze B2 bucket + bucket-scoped key without delete permission | P0-11b | done 2026-12-10 |
 | `age` key pair generated on the PC (private key in password manager) | P0-11b | done 2026-12-10 (X25519, `-pq=false`) |
-| Telegram bot via @BotFather | P1-03a | — |
+| Telegram bot via @BotFather | P1-03b6 | — |
 | football-data.org API token (free registration) | P3-01b | — |
 
 ---
@@ -691,11 +691,50 @@ Split on 2026-12-14 (size rule) into e1–e5: a settings API, the effect of new 
 - **Notes (done 2026-12-11):** HTML rules, response envelope, `ResponseParameters` and the used method parameters recorded in DATA-SOURCES.md §6. `fetchJson` gained `body` (JSON POST with `content-type: application/json`) and `readRetryAfterSeconds(json)`: on a 429 a readable `Retry-After` header wins, then the body value, then 60 s. Messages are built with the `tgHtml` template tag, which escapes `& < > "` in every interpolated value and returns an opaque `TelegramHtml` (module-private symbol, so it cannot be forged); `renderHtml` gives the string. The tag is deliberately not named `html`: Prettier formats `html`-tagged templates as HTML and rewrote a `\n`. `truncateText(text, max = 4096)` cuts plain text before escaping, counts UTF-16 code units and never splits a surrogate pair. `createTelegramClient({ fetchJson, token, apiUrl?, limiter? })` → `sendMessage` / `editMessageText` (`{ chatId, text: TelegramHtml, keyboard? }` → `{ messageId, chatId }`) and `answerCallbackQuery` (→ `null`), always `parse_mode: "HTML"`, source `telegram`; it throws at creation for a token that is not `<digits>:<[A-Za-z0-9_-]>`. Default limiter: 1 request per 1.1 s for all calls. Nothing is wired in `main.ts` and `TELEGRAM_BOT_TOKEN` is not read by `config.ts` yet: P1-03b does that. The client does not truncate (cutting HTML could break tags); callers truncate their plain parts.
 - **Ctx:** DATA-SOURCES.md §6. **Deps:** P0-09c
 
-#### [ ] P1-03b Telegram channel & system alerts
-- **Files:** `apps/backend/src/modules/notifications/channels/telegram.ts`, wiring of the P0-06f / P0-09c hooks, test-message route + settings button
-- **Do:** dispatcher channel; ≥ 3 consecutive source failures → `system` notification; auth alerts (new passkey, recovery-code use, setup, iCal rotation).
-- **Done:** integration: system notification created once per source per day; Telegram delivery recorded.
-- **Ctx:** ARCHITECTURE.md §5, SECURITY.md §2 (R1). **Deps:** P1-03a, P1-02d
+#### P1-03b Telegram channel & system alerts
+Split on 2026-12-14 (size rule) into b1–b7: the bot token with the dispatcher channel, the first notification renderer, the source and security hooks, and the test message (API and Settings UI), with tests and sk/en texts, were about 30 files. "P1-03b" in notes elsewhere means all of them. Two tracks: b1 → b2 → b3 → b4 and b7 (alerts), b1 → b5 → b6 (test message). b7 is new: features/notifications.md routes "backup failed" to `system`, but no subtask planned it. The iCal rotation alert moved to P3-07b, which builds the rotation.
+
+#### [ ] P1-03b1 Bot token & Telegram channel
+- **Files:** `apps/backend/src/modules/notifications/channels/{telegram,telegram.test,push.test}.ts`, `apps/backend/src/modules/notifications/{dispatcher,dispatcher.int.test}.ts`, `apps/backend/src/{main,config,config.test}.ts`, `compose.yaml`, `.env.example`
+- **Do:** `TELEGRAM_BOT_TOKEN` in `config.ts` (secret; optional, format checked, value never in the message) and in `backend.environment` of `compose.yaml`. `main.ts` creates the first `fetchJson` with its source status (`discardSourceOutage` until b3) and one `TelegramClient` per process, reused by b5 and P1-04b2. `NotificationContent` gains `telegram: { title, body, keyboard? }` in plain text; the channel builds the message with `tgHtml` (bold title, body below), shortens the plain parts to the 4096 limit before escaping and sends it to `TELEGRAM_ALLOWED_CHAT_ID`. It exists when the token and the chat id are set; the webhook secret is not needed for sending. Success records the message id as `providerMessageId`, a failure the line from `describeIntegrationError`.
+- **Done:** channel unit tests (escaping, long body, keyboard, every error kind); integration with a local fake Bot API: the delivery is recorded as sent with the message id, a 429 or 5xx as failed and retried, a channel that has delivered is not used again; config tests for the token; the token is not in the logs.
+- **Ctx:** ARCHITECTURE.md §5, DATA-SOURCES.md §6, P1-03a and P1-02d notes. **Deps:** P1-03a, P1-02d
+
+#### [ ] P1-03b2 Texts of `system` notifications
+- **Files:** `packages/core-domain/src/notifications/render/{system,system.test}.ts`, `packages/core-domain/src/index.ts`, `packages/core-i18n/src/{sk,en}.ts`, `apps/backend/src/modules/notifications/{render,render.test,dispatcher,dispatcher.int.test}.ts`, `apps/backend/src/main.ts`
+- **Do:** pure `renderSystemNotification` for every `reason`: failing source (source names of the System page), failed backup, security event (event names of the security log, with a line on what to do if it was not the owner). Push texts open `/system`, or `/settings/security` for security events. `render.ts` dispatches on the notification type and replaces `renderNoNotification`; a type without a renderer still answers `undefined`. P2-02b, P3-08b, P3-08c, P4-02b and P5-04 add their types there.
+- **Done:** table-driven tests: every reason, source and security event in sk and en; integration: a due `system` notification is sent through both channels, a security event inside quiet hours at once and a failing source after they end.
+- **Ctx:** features/notifications.md "Default routing" and "Rules", DATA-MODEL.md `notification`. **Deps:** P1-03b1
+
+#### [ ] P1-03b3 Alert on a failing source
+- **Files:** `apps/backend/src/modules/notifications/{system,system.int.test,repository}.ts`, `apps/backend/src/integrations/http/source-status.ts`, `apps/backend/src/main.ts`
+- **Do:** `SourceOutageNotifier` that stores a `system` notification `system:{source}:{date}` (local date in `app_settings.timezone`), due at once and expiring after 24 h. The hook fires for the 3rd failure in a row and for every further one, so the key is inserted only if it is missing: `upsertDesired` would move a notification that waits for a retry or for the end of quiet hours. `main.ts` uses it instead of `discardSourceOutage`, which is removed.
+- **Done:** integration through `recordFailure`: nothing for 2 failures, one notification for 3 and more on one day, a new one on the next local day, two sources independent, a deferred one keeps its time; a failing Telegram call does not lead to a loop of notifications.
+- **Ctx:** ARCHITECTURE.md §5, DATA-SOURCES.md "Common rules", P0-09c notes. **Deps:** P1-03b2
+
+#### [ ] P1-03b4 Security alerts
+- **Files:** `apps/backend/src/modules/auth/{security-alert,setup.routes,credentials.routes,recovery.routes}.ts` and their tests, `apps/backend/src/modules/notifications/{system,system.int.test}.ts`, `apps/backend/src/{main.ts,plugins/auth.test.ts}`, `docs/SECURITY.md` §3 (two assumptions)
+- **Do:** `SecurityAlertSender` that stores one `system` notification with reason `security_event` per event (key `system:security:{uuid}`, due at once, no expiry), sent by the next dispatcher run even in quiet hours. `SecurityAlert` gets the kinds `setup_completed` and `passkey_added`, for a passkey added in Settings and for one added after a recovery; `recovery_code_used` and `recovery_codes_regenerated` exist. A failed insert is logged and never fails the request. The message carries neither the IP address nor the passkey name: both are in Settings → Security. `discardSecurityAlert` is removed.
+- **Done:** integration: each of the four events creates exactly one notification, a rejected attempt creates none, and a failing sender leaves the answer unchanged.
+- **Ctx:** SECURITY.md §2 (R1) and §3, features/auth.md. **Deps:** P1-03b3
+
+#### [ ] P1-03b5 Telegram test message API
+- **Files:** `packages/core-schemas/src/{telegram,index}.ts`, `packages/core-i18n/src/{sk,en}.ts`, `apps/backend/src/modules/telegram/{test-message.routes,test-message.routes.int.test}.ts`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
+- **Do:** `POST /api/telegram/test` (full session, no step-up, no body) sends a short message in `app_settings.locale` to the allowed chat, past quiet hours and the matrix like `POST /api/push/test`. It answers 200 with `delivered`, or `failed` and a reason: `rejected` (Telegram refused the token or the chat), `rate-limited`, `unreachable`. Registered only with the `api` role, the token and the chat id; otherwise 404.
+- **Done:** integration with a local fake Bot API: the message in sk and en, every reason, 401 without a session, 403 from a foreign origin, 404 without a bot; the answer and the logs carry no token; the route-enumeration test stays green.
+- **Ctx:** features/notifications.md "Rules", SECURITY.md §4. **Deps:** P1-03b1, P0-06a
+
+#### [ ] P1-03b6 Test message in Settings (owner test)
+- **Files:** `apps/web/src/features/telegram/{telegram-section,telegram-section.test}.tsx`, `apps/web/src/features/telegram/test-message.ts`, `apps/web/src/app/settings/notifications/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** "Telegram" section on `/settings/notifications` with the button "Send test message" and its outcome in words, including each failure reason and a server without a bot. P1-04b5 adds the webhook status to the same section.
+- **Done:** component tests: sending, delivered, every failure reason, no bot, network error; Slovak texts; owner: the message arrives in Telegram on the iPhone (recorded in "Deployment records").
+- **Ctx:** features/settings-and-system.md "Settings", DESIGN.md, P1-01c notes. **Deps:** P1-03b5, P1-01c
+
+#### [ ] P1-03b7 Alert on a failed backup
+- **Files:** `apps/backend/src/modules/system/{backup-record,backup-record.int.test}.ts`, `apps/backend/src/modules/notifications/{system,system.int.test}.ts`, `docs/ARCHITECTURE.md` §5 (dedupe key)
+- **Do:** recording a failed run of kind `backup` also stores a `system` notification with reason `backup_failed`, in the same transaction, at most one per local day (`system:backup:{date}`), due at once and expiring after 24 h. It waits for the end of quiet hours like every notification that is not a security event. A failed `restore_drill` creates none: the owner runs it by hand and sees the result.
+- **Done:** integration: a failed backup creates one notification, a second failure on the same day none, a success and a failed drill none.
+- **Ctx:** features/notifications.md "Default routing", DEPLOYMENT.md §7. **Deps:** P1-03b3
 
 ### P1-04 Telegram webhook & commands skeleton
 #### [x] P1-04a Webhook route
@@ -715,10 +754,10 @@ Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router wit
 - **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04a
 
 #### [ ] P1-04b2 Router, `/start`, `/help`
-- **Files:** `apps/backend/src/modules/telegram/{router.ts,router.int.test.ts}`, `apps/backend/src/{main,config,config.test}.ts`, `compose.yaml`, `.env.example`, `packages/core-i18n/src/{sk,en}.ts`
-- **Do:** `TELEGRAM_BOT_TOKEN` in `config.ts` (secret; format checked, value never in the message) and in `backend.environment` of `compose.yaml`; one `TelegramClient` per process in `main.ts`, reused by P1-03b. Without a token the webhook route is not registered, because the bot could not answer. `createTelegramRouter` implements `TelegramUpdateHandler` and replaces `ignoreTelegramUpdate`: it dispatches on the parser result and returns the reply as `AfterCommit`, in the language of `app_settings.locale`. `/start` and `/help` answer with the command list generated from the catalogue; an unknown command and, until P2-04, plain text get a short hint to send `/help`. Messages without text and button presses get no reply yet (P3-08d and P5-05 add the callbacks). A failed send is logged, the update stays processed.
-- **Done:** integration through the webhook route with a local fake Bot API: `/help` and `/start` replies sent once to the allowed chat, in sk and en; unknown command gets the hint with its name escaped; a redelivered update sends nothing; a Bot API error leaves the update recorded and the token out of the logs; config tests for the token.
-- **Ctx:** features/telegram-bot.md "Commands", "Webhook handling", SECURITY.md §4 (webhook row and note). **Deps:** P1-04b1, P1-03a
+- **Files:** `apps/backend/src/modules/telegram/{router.ts,router.int.test.ts}`, `apps/backend/src/main.ts`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** uses the bot token and the `TelegramClient` that P1-03b1 puts into `main.ts`. Without a token the webhook route is not registered, because the bot could not answer. `createTelegramRouter` implements `TelegramUpdateHandler` and replaces `ignoreTelegramUpdate`: it dispatches on the parser result and returns the reply as `AfterCommit`, in the language of `app_settings.locale`. `/start` and `/help` answer with the command list generated from the catalogue; an unknown command and, until P2-04, plain text get a short hint to send `/help`. Messages without text and button presses get no reply yet (P3-08d and P5-05 add the callbacks). A failed send is logged, the update stays processed.
+- **Done:** integration through the webhook route with a local fake Bot API: `/help` and `/start` replies sent once to the allowed chat, in sk and en; unknown command gets the hint with its name escaped; a redelivered update sends nothing; a Bot API error leaves the update recorded and the token out of the logs.
+- **Ctx:** features/telegram-bot.md "Commands", "Webhook handling", SECURITY.md §4 (webhook row and note). **Deps:** P1-04b1, P1-03b1
 
 #### [ ] P1-04b3 CLIs `telegram:whoami`, `telegram:set-webhook`
 - **Files:** `apps/backend/src/integrations/telegram/{client,client.test,schemas}.ts`, `apps/backend/src/modules/telegram/{setup.ts,setup.test.ts}`, `apps/backend/src/cli.ts`, `packages/core-i18n/src/{sk,en}.ts`, `docs/DATA-SOURCES.md` §6, `docs/DEPLOYMENT.md` §6
@@ -734,7 +773,7 @@ Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router wit
 
 #### [ ] P1-04b5 Telegram status in Settings
 - **Files:** `apps/web/src/features/telegram/**` + tests, `apps/web/src/app/settings/notifications/page.tsx` (section), `packages/core-i18n/src/{sk,en}.ts`
-- **Do:** "Telegram" section on the notification settings page of P1-01c: the state in words, waiting updates and the last delivery error with its time; when the bot is not set up, which CLI command to run; loading and error states with retry like the System page (P0-12b). The test-message button belongs to P1-03b and goes into the same section.
+- **Do:** "Telegram" section on the notification settings page of P1-01c: the state in words, waiting updates and the last delivery error with its time; when the bot is not set up, which CLI command to run; loading and error states with retry like the System page (P0-12b). The test-message button belongs to P1-03b6 and goes into the same section.
 - **Done:** component tests: every state shown, error state with a working retry.
 - **Ctx:** features/settings-and-system.md "Settings". **Deps:** P1-04b4, P1-01c
 
@@ -790,7 +829,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, `apps/backend/src/modules/notifications/{planner,repository}.ts` (`deadlineId`), tests
 - **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired`; add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`).
 - **Done:** integration: update reschedules, done cancels, reopen re-plans.
-- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P1-02c
+- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P1-02c, P1-03b2
 
 #### [ ] P2-02c Reminder settings UI
 - **Files:** settings defaults + per-deadline override in `apps/web/src/features/school/**`
@@ -921,9 +960,9 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 
 #### [ ] P3-07b Feed endpoints & token rotation
 - **Files:** schema `ical_feed_token`, migration, `apps/backend/src/modules/ical/{routes.ts,service.ts}`, Caddyfile log filter, tests
-- **Do:** sports + school feeds, hashed tokens, rotation with step-up, `last_accessed_at`.
+- **Do:** sports + school feeds, hashed tokens, rotation with step-up, `last_accessed_at`. A rotation sends the security alert `ical_token_rotated` (new `SecurityAlert` kind, P1-03b4).
 - **Done:** integration: no score in the feed; rotation → old token 404; public allowlist unchanged except the feed route.
-- **Ctx:** features/ical-feed.md, SECURITY.md §2 (I1). **Deps:** P3-07a, P3-06a, P2-01a2, P0-06e
+- **Ctx:** features/ical-feed.md, SECURITY.md §2 (I1). **Deps:** P3-07a, P3-06a, P2-01a2, P0-06e, P1-03b4
 
 #### [ ] P3-07c Calendar feeds settings UI (owner test)
 - **Files:** `apps/web/src/features/settings/calendar-feeds/**`
@@ -940,12 +979,12 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P3-08b Football notification planner
 - **Files:** `apps/backend/src/modules/football/notifications.planner.ts`, tests
 - **Done:** integration: kickoff moved → rescheduled; postponed/cancelled → notifications cancelled; result notification once.
-- **Ctx:** features/notifications.md "Default routing". **Deps:** P3-08a, P3-02b, P1-02c
+- **Ctx:** features/notifications.md "Default routing". **Deps:** P3-08a, P3-02b, P1-02c, P1-03b2
 
 #### [ ] P3-08c F1 notification planner
 - **Files:** `apps/backend/src/modules/f1/notifications.planner.ts`, tests
 - **Done:** integration: session time change reschedules; result notification once.
-- **Ctx:** features/notifications.md. **Deps:** P3-08a, P3-04b, P1-02c
+- **Ctx:** features/notifications.md. **Deps:** P3-08a, P3-04b, P1-02c, P1-03b2
 
 #### [ ] P3-08d Telegram "Watched" callback
 - **Files:** `apps/backend/src/modules/telegram/callbacks/watched.ts`, tests
@@ -1047,7 +1086,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P5-04 Budget alerts
 - **Files:** `apps/backend/src/modules/budget/alerts.planner.ts`, tests
 - **Done:** integration: 80 % / 100 % alert once per category per month.
-- **Ctx:** features/budget.md "Acceptance criteria". **Deps:** P5-01b, P1-02c
+- **Ctx:** features/budget.md "Acceptance criteria". **Deps:** P5-01b, P1-02c, P1-03b2
 
 #### [ ] P5-05 Telegram budget commands
 - **Files:** `packages/core-domain/src/telegram-commands/**` (`/expense`, `/income`, `/budget`), undo callback
