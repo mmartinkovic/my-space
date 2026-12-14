@@ -797,7 +797,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Files:** `packages/core-schemas/src/{deadlines,deadlines.test}.ts`, `apps/backend/src/modules/deadlines/{repository.ts,repository.int.test.ts}`
 - **Do:** zod schemas: create request (title 1–200 trimmed, `subjectId` nullable, `dueAt` ISO instant, priority default `medium`, notes, `reminderOffsetsDays` nullable array of 1–30 without duplicates), update request (partial, plus `status`), list query (`status`, `subjectId`), deadline response. Repository: list ("Open" sorted by `due_at`; "Done" = completed in the last 60 days, newest first; optional subject filter), get, create, update (status `done` sets `completed_at`, `open` clears it; `updated_at` set), delete; unknown `subjectId` → typed error, not a raw FK violation.
 - **Done:** schema unit tests (title bounds, offsets); repository int tests (list order and 60-day window, done/reopen sets/clears `completed_at`, unknown subject, missing id).
-- **Notes (done 2026-12-14):** `dueAt` in requests accepts UTC or an offset and is parsed to a `Date`; responses carry ISO 8601 UTC strings. The update request lists its members itself instead of `.partial()`, whose defaults would reset members left out of a PATCH. The list query defaults to `status=open`; notes are limited to 4000 characters (assumptions in features/deadlines.md). Also in `core-schemas/deadlines.ts`: `deadlineListResponseSchema`, `deadlineIdSchema` and `subjectIdSchema` (P2-01a4 reuses it). `create` / `update` return outcome unions (`created` / `updated`, `not-found`, `unknown-subject`) that P2-01a3 maps to status codes; `unknown-subject` comes from the FK violation, so it is race-free. The repository also accepts a transaction (P2-02b, P2-03a); there the caller must roll back after `unknown-subject`. Also touched: `core-schemas/src/index.ts`, features/deadlines.md.
+- **Notes (done 2026-12-14):** `dueAt` in requests accepts UTC or an offset and is parsed to a `Date`; responses carry ISO 8601 UTC strings. The update request lists its members itself instead of `.partial()`, whose defaults would reset members left out of a PATCH. The list query defaults to `status=open`; notes are limited to 4000 characters (assumptions in features/deadlines.md). Also in `core-schemas/deadlines.ts`: `deadlineListResponseSchema`, `deadlineIdSchema` and `subjectIdSchema` (P2-01a4 reuses it). `create` / `update` return outcome unions (`created` / `updated`, `not-found`, `unknown-subject`) that P2-01a3 maps to status codes; `unknown-subject` comes from the FK violation, so it is race-free. The repository also accepts a transaction (P2-02b, P2-03a2); there the caller must roll back after `unknown-subject`. Also touched: `core-schemas/src/index.ts`, features/deadlines.md.
 - **Ctx:** features/deadlines.md "Rules", DATA-MODEL.md "School". **Deps:** P2-01a1
 
 #### [ ] P2-01a3 Deadlines routes & wiring
@@ -830,10 +830,10 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/deadlines.md "Rules", "Edge cases". **Deps:** P0-05b
 
 #### [ ] P2-02b Reminder planner wiring
-- **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, `apps/backend/src/modules/notifications/{planner,repository}.ts` (`deadlineId`), tests
-- **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired`; add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`).
+- **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, `apps/backend/src/modules/notifications/{planner,repository}.ts` (`deadlineId`), `apps/backend/src/modules/inbox/repository.ts` (conversion), tests
+- **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired`; add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`). A deadline created by converting an inbox item (P2-03a2) gets its reminders too, in the same transaction.
 - **Done:** integration: update reschedules, done cancels, reopen re-plans.
-- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P1-02c, P1-03b2
+- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P2-03a2, P1-02c, P1-03b2
 
 #### [ ] P2-02c Reminder settings UI
 - **Files:** settings defaults + per-deadline override in `apps/web/src/features/school/**`
@@ -841,21 +841,36 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/deadlines.md. **Deps:** P2-02b, P2-01b
 
 ### P2-03 Inbox
-#### [ ] P2-03a Inbox backend
-- **Files:** `apps/backend/src/db/schema/inbox.ts`, migration, `apps/backend/src/modules/inbox/**`, URL extraction in `core-domain`, tests
-- **Done:** URL extraction unit tests; atomic convert-to-deadline integration test.
-- **Ctx:** features/inbox.md, DATA-MODEL.md "Inbox". **Deps:** P2-01a2
+P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the table with its migration, the link detection, the API contract, the repository and the routes with their wiring, each with tests, were ~20 files.
+
+#### [ ] P2-03a1 Inbox table
+- **Files:** `apps/backend/src/db/schema/{inbox,enums,index}.ts`, migration, `packages/core-schemas/src/{inbox,index}.ts` (enums only), `apps/backend/src/db/schema/inbox.int.test.ts`, `docs/DATA-MODEL.md`
+- **Do:** `inbox_item` per DATA-MODEL.md "Inbox"; enums `capture_source` and `inbox_status` derive from `core-schemas`. Without `converted_transaction_id`: `budget_transaction` does not exist yet, so P5-01b adds the column, its FK and the `num_nonnulls` check.
+- **Done:** constraint tests: body length bounds, `url` without `http(s)://` rejected, `open` ⇔ `triaged_at` NULL, deleting the target deadline keeps the item `converted` with a NULL reference.
+- **Ctx:** DATA-MODEL.md "Inbox". **Deps:** P2-01a1
+
+#### [ ] P2-03a2 Link detection, API contract & repository
+- **Files:** `packages/core-domain/src/inbox/**`, `packages/core-domain/src/index.ts`, `packages/core-schemas/src/{inbox,inbox.test,index}.ts`, `apps/backend/src/modules/inbox/{repository.ts,repository.int.test.ts}`
+- **Do:** pure `extractFirstUrl(body)` → the first `http(s)` URL or `null`; the result always satisfies the `url` check of the table (lower-case scheme). Schemas: create request (`body` trimmed, 1–4000), list query (`open` by default, or `history`), item response, conversion response. Repository: list (open: newest first; history: archived and converted in the last 90 days by `triaged_at`, newest first), create (`source` comes from the caller, `url` is extracted from the body), archive, delete, convert to a deadline. Conversion locks the item, creates the deadline with `createDeadlineRepository(tx)` and marks the item `converted` in one transaction; `unknown-subject` rolls back. Outcome unions for a missing item and an item that is no longer open, as in the deadline repository. `create` also runs on a caller's transaction (P2-04 stores a note together with its Telegram update).
+- **Done:** table-driven URL tests (no URL, one, several → first, other schemes ignored, upper-case scheme, trailing punctuation); repository int tests: list order and 90-day window, archive, delete, a failing deadline insert leaves the item open and no deadline behind, two parallel conversions create one deadline.
+- **Ctx:** features/inbox.md "Rules", "Edge cases", DATA-MODEL.md "Inbox". **Deps:** P2-03a1, P2-01a2
+
+#### [ ] P2-03a3 Inbox routes & wiring
+- **Files:** `apps/backend/src/modules/inbox/{routes.ts,routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
+- **Do:** `GET /api/inbox`, `POST /api/inbox` (201, `source` is always `app`), `POST /api/inbox/:id/archive`, `POST /api/inbox/:id/convert-to-deadline` (body = the deadline create request; answers with the item and the deadline), `DELETE /api/inbox/:id` (204); registered only with the `api` role. Errors: 404 for a missing item, 409 for archiving or converting an item that is no longer open, 400 `unknown-subject` as in the deadlines API.
+- **Done:** integration: capture, list, archive, convert, delete; 400 / 404 / 409 cases; 401 without a session; route-enumeration test lists the inbox routes and stays green.
+- **Ctx:** features/inbox.md. **Deps:** P2-03a2, P2-01a3, P0-06a
 
 #### [ ] P2-03b Inbox UI
 - **Files:** `apps/web/src/features/inbox/**` (global "+" capture, list, triage → deadline / archive / delete, history)
 - **Done:** component tests: capture appears in the list; triage actions.
-- **Ctx:** features/inbox.md. **Deps:** P2-03a, P0-07a
+- **Ctx:** features/inbox.md. **Deps:** P2-03a3, P0-07a
 
 ### P2-04 Telegram capture & school commands
 #### [ ] P2-04 `/note`, plain text, `/deadlines`
 - **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/commands/**`
 - **Done:** parser tests (sk/en aliases); integration: note created once per update; replies localised.
-- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04b2, P2-03a
+- **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04b2, P2-03a2
 
 ---
 
@@ -1067,9 +1082,9 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/budget.md "Rules". **Deps:** P0-01c
 
 #### [ ] P5-01b Budget backend
-- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), `notification.category_id` in `apps/backend/src/db/schema/notifications.ts` (FK ON DELETE CASCADE, index, `budget_limit` ⇒ NOT NULL, `num_nonnulls` check), migration, `apps/backend/src/modules/budget/**`, tests
+- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), `notification.category_id` in `apps/backend/src/db/schema/notifications.ts` (FK ON DELETE CASCADE, index, `budget_limit` ⇒ NOT NULL, `num_nonnulls` check), `inbox_item.converted_transaction_id` in `apps/backend/src/db/schema/inbox.ts` (FK ON DELETE SET NULL, `num_nonnulls` check, see P2-03a1), migration, `apps/backend/src/modules/budget/**`, tests
 - **Done:** integration CRUD, idempotent create, alias uniqueness, monthly overview endpoint.
-- **Ctx:** features/budget.md, DATA-MODEL.md "Budget", `notification`. **Deps:** P5-01a, P0-06a, P1-02a
+- **Ctx:** features/budget.md, DATA-MODEL.md "Budget", "Inbox", `notification`. **Deps:** P5-01a, P0-06a, P1-02a, P2-03a1
 
 ### P5-02 Budget UI
 #### [ ] P5-02a Quick add & transaction list
