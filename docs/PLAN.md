@@ -825,10 +825,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Ctx:** features/football.md "Sync & polling". **Deps:** P3-02a, P3-01c
 
 ### P3-03 F1 schedule sync (Jolpica)
-#### [ ] P3-03a F1 tables
+#### [x] P3-03a F1 tables
 - **Files:** `apps/backend/src/db/schema/f1.ts`, migration
 - **Do:** `f1_circuit`, `f1_weekend`, `f1_session`, `f1_driver`, `f1_constructor`, `f1_session_result`.
 - **Done:** constraint tests.
+- **Notes (done 2026-12-14):** migration `0012_f1` creates the six tables; `f1_circuit_outline` stays with P7-04b2 and the standings tables with Phase 7. Numeric columns are read as numbers (`mode: 'number'`). The F1 `competition` row is not seeded: it arrives with the F1 sync (P3-03c, DATA-MODEL.md "Sports" assumptions). For P3-04b: replace the results of a session by delete + insert in one transaction, because swapped positions break a row-by-row upsert (DATA-MODEL.md "F1" assumptions). Also touched: `db/schema/index.ts`, `db/schema/f1.int.test.ts`, DATA-MODEL.md.
 - **Ctx:** DATA-MODEL.md "F1". **Deps:** P3-01a
 
 #### [x] P3-03b Jolpica client & mapper

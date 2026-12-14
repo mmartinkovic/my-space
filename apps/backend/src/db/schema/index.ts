@@ -25,6 +25,7 @@ export {
 } from './enums.ts';
 export { appSettings } from './settings.ts';
 export { authEvent, recoveryCode, session, webauthnChallenge, webauthnCredential } from './auth.ts';
+export { f1Circuit, f1Constructor, f1Driver, f1Session, f1SessionResult, f1Weekend } from './f1.ts';
 export {
   eventReminderRule,
   notification,
