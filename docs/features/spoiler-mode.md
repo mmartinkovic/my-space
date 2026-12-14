@@ -37,6 +37,16 @@ Returns a discriminated union: `visible` | `hidden { revealsAt }` | `not-finishe
 - Telegram "Watched" callback validates the event id and chat id; it is idempotent.
 - Non-followed events (e.g. other PL matches) are never hidden and don't affect the standings snapshot.
 
+## API
+Full session, no step-up; registered only with the `api` role. Contract: `core-schemas/sports.ts`.
+
+| Route | Behaviour |
+|---|---|
+| `GET /api/sports/spoiler-settings` | `{ enabled: { football, f1 }, autoRevealHours }` |
+| `PATCH /api/sports/spoiler-settings` | Changes only the sports and the hours that are present, in one transaction; answers the full settings. 400 for a body that changes nothing, an unknown sport or hours outside 1–720 |
+| `PUT /api/sports/events/{id}/watch` | Marks the event watched, 204. Repeating it keeps the time of the first mark. 404 `sport-event-not-found` |
+| `DELETE /api/sports/events/{id}/watch` | Removes the mark, 204, also when there is none |
+
 ## Edge cases
 - Event without `finished_at` (provider never marked finished) → stays `not-finished`; sync job reconciles; after 24 h past `ends_at` the event is shown as "result unavailable".
 - Clock skew: rule uses server time only.
@@ -44,7 +54,9 @@ Returns a discriminated union: `visible` | `hidden { revealsAt }` | `not-finishe
 ## Assumptions
 - A watch counts whenever it was recorded, also before the event finished (marking a match watched while it runs is allowed); it never makes an unfinished event visible.
 - The reveal is exactly `finishedAt + autoRevealHours` in absolute hours (a DST change does not move it), and the result is visible from that instant on.
-- `spoiler_auto_reveal_hours` is a whole number ≥ 1; anything else is a programming error (`RangeError`). Settings validation (P3-05b) has to enforce the same range.
+- `spoiler_auto_reveal_hours` is a whole number ≥ 1; anything else is a programming error (`RangeError`). The settings API accepts 1–720 hours (30 days), the range of the database check.
+- A sport without a `spoiler_setting` row counts as protected: hiding is the safe side.
+- `DELETE …/watch` of an event that does not exist answers 204 like one that is not watched; only `PUT` needs the event to exist.
 
 ## Acceptance criteria
 - [ ] Table-driven unit tests for the rule (followed/not followed × spoiler on/off × watched × before/after 24 h × not finished).

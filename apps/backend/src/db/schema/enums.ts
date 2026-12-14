@@ -7,6 +7,7 @@ import {
   localeSchema,
   notificationStatuses,
   notificationTypes,
+  sports,
   subjectStatuses,
 } from '@projectu/core-schemas';
 import { pgEnum } from 'drizzle-orm/pg-core';
@@ -41,7 +42,7 @@ export const dataSourceEnum = pgEnum('data_source', dataSources);
 /** What a `backup_run` row reports: the nightly backup or a restore drill (`ops/restore-test.sh`). */
 export const backupRunKindEnum = pgEnum('backup_run_kind', ['backup', 'restore_drill']);
 
-export const sportEnum = pgEnum('sport', ['football', 'f1']);
+export const sportEnum = pgEnum('sport', sports);
 
 export const f1SessionTypeEnum = pgEnum('f1_session_type', [
   'fp1',

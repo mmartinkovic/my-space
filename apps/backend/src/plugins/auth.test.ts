@@ -13,6 +13,7 @@ import {
 } from '../modules/auth/session.service.ts';
 import type { SubjectsRoutesOptions } from '../modules/deadlines/subjects.routes.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
+import type { SpoilerRoutesOptions } from '../modules/sports/spoiler.routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
 import type { TelegramWebhookRoutesOptions } from '../modules/telegram/webhook.routes.ts';
 import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
@@ -65,6 +66,16 @@ const unreachableSubjects: SubjectsRoutesOptions = {
   subjects: { list: notReached, create: notReached, update: notReached },
 };
 
+/** Spoiler dependencies that are never called, for the same reason. */
+const unreachableSpoilers: SpoilerRoutesOptions = {
+  spoilers: {
+    readSettings: notReached,
+    updateSettings: notReached,
+    markWatched: notReached,
+    unmarkWatched: notReached,
+  },
+};
+
 /** Push subscription dependencies that are never called, for the same reason. */
 const unreachablePush: PushRoutesOptions = {
   subscriptions: {
@@ -91,7 +102,7 @@ const unreachableTelegramWebhook: TelegramWebhookRoutesOptions = {
 
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary, subjects, Web Push and the Telegram webhook) plus two protected probe
+ * log, the system summary, subjects, spoilers, Web Push and the Telegram webhook) plus two protected probe
  * routes. `onRoute` is attached before any route exists, so it sees every route — the plugins of
  * `buildApp` load only at `ready()`.
  */
@@ -104,6 +115,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     securityLog: unreachableSecurityLog,
     systemSummary: unreachableSystemSummary,
     subjects: unreachableSubjects,
+    spoilers: unreachableSpoilers,
     push: unreachablePush,
     telegramWebhook: unreachableTelegramWebhook,
   });
@@ -160,6 +172,10 @@ describe('route enumeration', () => {
         'GET /api/subjects',
         'POST /api/subjects',
         'PATCH /api/subjects/:id',
+        'GET /api/sports/spoiler-settings',
+        'PATCH /api/sports/spoiler-settings',
+        'PUT /api/sports/events/:id/watch',
+        'DELETE /api/sports/events/:id/watch',
         'POST /api/push/subscriptions',
         'GET /api/push/subscriptions',
         'PATCH /api/push/subscriptions/:id',

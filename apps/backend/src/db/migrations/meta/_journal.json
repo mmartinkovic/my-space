@@ -92,6 +92,20 @@
       "when": 1797208815785,
       "tag": "0012_f1",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797268533830,
+      "tag": "0013_spoilers",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797268535658,
+      "tag": "0014_seed_spoiler_settings",
+      "breakpoints": true
     }
   ]
 }
