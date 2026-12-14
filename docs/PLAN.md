@@ -1229,11 +1229,12 @@ Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a l
 - **Done:** component tests: address and headers shown, error state with a working retry.
 - **Ctx:** features/network-tools.md. **Deps:** P8-04b1, P8-01c, P0-07a
 
-#### [ ] P8-04b3 Ports catalogue library
+#### [x] P8-04b3 Ports catalogue library
 - **Files:** `packages/core-nettools/src/consts/**`, `packages/core-nettools/src/index.ts`
 - **Do:** `as const` catalogue of ~60 common ports (`id`, `port`, `protocols` TCP/UDP, `service`), checked against the IANA Service Name and Transport Protocol Port Number Registry (an entry whose common use differs from its IANA registration is marked as such); the OSI and TCP/IP layers with their mapping and example protocols; `searchPorts(query)` matching an exact port number, or part of the service name regardless of case. No notes or other sentences here: UI texts live in `core-i18n` under the entry's `id` (P8-04b4).
 - **Done:** table tests for the search (number, name, case, surrounding whitespace, empty query returns all, no match); catalogue tests: unique ids, ports within 1–65535, at least one protocol each; every OSI layer maps to a TCP/IP layer.
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
+- **Notes (done 2026-12-14):** `consts/ports.ts` has `commonPorts` (64 entries in port order, typed `CommonPort`), `CommonPortId` for the notes of P8-04b4 and `searchPorts`; `consts/layers.ts` has `osiLayers` (7 to 1, each with its `tcpIpLayer` and examples) and `tcpIpLayers`. Every entry was compared with the IANA registry CSV of 2026-12-14. The mark is the optional `ianaMismatch`: `otherService` (Oracle 1521, Kubernetes 6443, HTTPS alternate 8443) or `unassigned` (WireGuard 51820). `protocols` lists what the service really uses, not every protocol IANA registers. Also touched: features/network-tools.md.
 
 #### [ ] P8-04b4 Ports & layers UI
 - **Files:** `apps/web/src/features/tools/ports/**` + tests, `apps/web/src/app/tools/ports/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)

@@ -1,3 +1,7 @@
+export { osiLayers, tcpIpLayers } from './consts/layers.ts';
+export type { OsiLayer, OsiLayerId, TcpIpLayer } from './consts/layers.ts';
+export { commonPorts, searchPorts } from './consts/ports.ts';
+export type { CommonPort, CommonPortId, PortProtocol } from './consts/ports.ts';
 export {
   dnsRecordTypeCodes,
   dnsRecordTypeName,
