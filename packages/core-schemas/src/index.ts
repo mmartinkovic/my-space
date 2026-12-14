@@ -63,12 +63,29 @@ export type {
 export { idSchema } from './common.ts';
 export type { Id } from './common.ts';
 export {
+  deadlineCreateRequestSchema,
+  deadlineIdSchema,
+  deadlineListQuerySchema,
+  deadlineListResponseSchema,
   deadlinePriorities,
   deadlinePrioritySchema,
+  deadlineSchema,
   deadlineStatusSchema,
   deadlineStatuses,
+  deadlineUpdateRequestSchema,
+  subjectIdSchema,
 } from './deadlines.ts';
-export type { DeadlinePriority, DeadlineStatus } from './deadlines.ts';
+export type {
+  Deadline,
+  DeadlineCreateRequest,
+  DeadlineId,
+  DeadlineListQuery,
+  DeadlineListResponse,
+  DeadlinePriority,
+  DeadlineStatus,
+  DeadlineUpdateRequest,
+  SubjectId,
+} from './deadlines.ts';
 export { errorResponseSchema, validationIssueSchema } from './errors.ts';
 export type { ErrorResponse, ValidationIssue } from './errors.ts';
 export { livenessResponseSchema, readinessResponseSchema } from './health.ts';

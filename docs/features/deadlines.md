@@ -19,6 +19,12 @@
 - DST weekend between reminder and due date — local times preserved (tests).
 - Quiet hours don't affect 08:00 default; if the user sets reminder time to 23:00 → deferred to 07:00 next day, expired if past due.
 
+## Assumptions (P2-01a2, 2026-12-14)
+- Notes are limited to 4000 characters at the API, like the body of an inbox item.
+- `GET /api/deadlines` without a `status` returns the "Open" list.
+- Marking a deadline done that is already done keeps its original completion time.
+- The API accepts an archived subject on a deadline; only the form hides archived subjects (P2-01c).
+
 ## Acceptance criteria
 - [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
 - [ ] Integration test: updating `due_at` reschedules pending reminders; marking done cancels them.
