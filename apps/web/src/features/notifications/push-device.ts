@@ -6,8 +6,12 @@ import {
   pushTestResponseSchema,
   vapidPublicKeyResponseSchema,
   type PushSubscribeRequest,
+  type PushSubscriptionId,
+  type PushSubscriptionInfo,
+  type PushSubscriptionRenameRequest,
   type PushTestResponse,
 } from '@projectu/core-schemas';
+import { z } from 'zod';
 import { apiClient } from '../../lib/api-client.ts';
 import { unwrap } from '../../lib/unwrap.ts';
 import { deviceName } from '../auth/device-name.ts';
@@ -31,6 +35,21 @@ export type PushDevice = {
   readonly enable: () => Promise<void>;
   /** Sends the test notification to every subscribed device. */
   readonly sendTest: () => Promise<PushTestResponse>;
+};
+
+/** A subscribed device; `current` marks the one this browser is. */
+export type SubscribedDevice = PushSubscriptionInfo & { readonly current: boolean };
+
+/** Every call rejects with an `ApiRequestError` when the API refuses or cannot be reached. */
+export type SubscribedDevices = {
+  /** Oldest first. */
+  readonly list: () => Promise<readonly SubscribedDevice[]>;
+  readonly rename: (input: {
+    readonly id: PushSubscriptionId;
+    readonly label: string;
+  }) => Promise<PushSubscriptionInfo>;
+  /** The server stops sending to the device; removing the current one turns its state to `off`. */
+  readonly remove: (id: PushSubscriptionId) => Promise<void>;
 };
 
 export class PushPermissionError extends Error {
@@ -85,14 +104,35 @@ const toSubscribeRequest = (subscription: PushSubscription): PushSubscribeReques
     label: deviceName(navigator.userAgent).slice(0, labelMaxLength),
   });
 
-export const createPushDevice = ({ api }: { readonly api: ApiClient }): PushDevice => {
-  const isKnownToServer = async (): Promise<boolean> => {
-    const id = localStorage.getItem(subscriptionIdKey);
+export const createSubscribedDevices = ({
+  api,
+}: {
+  readonly api: ApiClient;
+}): SubscribedDevices => ({
+  list: async () => {
     const { subscriptions } = await unwrap(
       api.get('/api/push/subscriptions', { schema: pushSubscriptionListResponseSchema }),
     );
-    return subscriptions.some((subscription) => subscription.id === id);
-  };
+    const currentId = localStorage.getItem(subscriptionIdKey);
+    return subscriptions.map((subscription) => ({
+      ...subscription,
+      current: subscription.id === currentId,
+    }));
+  },
+
+  rename: ({ id, label }) =>
+    unwrap(
+      api.patch(`/api/push/subscriptions/${id}`, {
+        schema: pushSubscriptionInfoSchema,
+        body: { label } satisfies PushSubscriptionRenameRequest,
+      }),
+    ),
+
+  remove: (id) => unwrap(api.delete(`/api/push/subscriptions/${id}`, { schema: z.undefined() })),
+});
+
+export const createPushDevice = ({ api }: { readonly api: ApiClient }): PushDevice => {
+  const { list } = createSubscribedDevices({ api });
 
   return {
     state: async () => {
@@ -103,7 +143,7 @@ export const createPushDevice = ({ api }: { readonly api: ApiClient }): PushDevi
       const subscription = await registration?.pushManager.getSubscription();
       if (Notification.permission !== 'granted' || !subscription) return 'off';
       // The server deletes a subscription that keeps failing; the browser does not learn about it.
-      return (await isKnownToServer()) ? 'on' : 'off';
+      return (await list()).some((device) => device.current) ? 'on' : 'off';
     },
 
     enable: async () => {
@@ -129,3 +169,6 @@ export const createPushDevice = ({ api }: { readonly api: ApiClient }): PushDevi
 
 /** This browser's Web Push over the web API client. */
 export const pushDevice = createPushDevice({ api: apiClient });
+
+/** Every subscribed device over the web API client. */
+export const subscribedDevices = createSubscribedDevices({ api: apiClient });

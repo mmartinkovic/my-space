@@ -1,6 +1,7 @@
 import { getDictionary } from '@projectu/core-i18n';
 import type { Metadata } from 'next';
 import { PushSection } from '../../../features/notifications/push-section.tsx';
+import { PushSubscriptionsSection } from '../../../features/notifications/push-subscriptions-section.tsx';
 import { getRequestLocale } from '../../../i18n/request-locale.ts';
 import { appName } from '../../../lib/app-name.ts';
 
@@ -15,6 +16,7 @@ const NotificationsPage = async () => {
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">
       <h1 className="text-xl font-bold">{getDictionary(locale).settings.notifications.title}</h1>
       <PushSection locale={locale} />
+      <PushSubscriptionsSection locale={locale} />
     </main>
   );
 };
