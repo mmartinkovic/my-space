@@ -424,5 +424,38 @@ export const en = {
           `Host: ${withNumber(count, pluralEn(count, { one: 'bit', other: 'bits' }))}`,
       },
     },
+    vlsm: {
+      title: 'VLSM planner',
+      baseLabel: 'Base network with prefix or mask',
+      baseHint: 'The network to split, for example 192.168.1.0/24.',
+      networks: {
+        title: 'Needed networks',
+        rowTitle: ({ number }) => `Network ${String(number)}`,
+        name: 'Name',
+        hosts: 'Needed hosts',
+        add: 'Add network',
+        remove: 'Remove',
+        removeLabel: ({ number }) => `Remove network ${String(number)}`,
+      },
+      problems: {
+        noRequirements: 'Enter at least one network and the number of its hosts.',
+        invalidHostsNeeded: 'The number of hosts must be a whole number, at least 1.',
+        doesNotFit: ({ required, available }) => {
+          const addresses = (count: number): string =>
+            withNumber(count, pluralEn(count, { one: 'address', other: 'addresses' }));
+          return `The plan does not fit: it needs ${addresses(required)}, but the base network has ${addresses(available)}.`;
+        },
+      },
+      results: {
+        title: 'Plan',
+        name: 'Name',
+        hostsNeeded: 'Needed',
+        size: 'Size',
+        network: 'Network',
+        range: 'Host range',
+        broadcast: 'Broadcast',
+        waste: 'Unused',
+      },
+    },
   },
 } satisfies Dictionary;

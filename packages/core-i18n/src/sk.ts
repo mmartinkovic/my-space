@@ -15,6 +15,12 @@ type Host = { host: string };
 
 type IpAddress = { ip: string };
 
+/** Place in a list, counted from 1. */
+type Position = { number: number };
+
+/** Numbers of IP addresses. */
+type AddressDemand = { required: number; available: number };
+
 type ShownOfTotal = { shown: number; total: number };
 
 type Teams = { home: string; away: string };
@@ -534,6 +540,43 @@ export const sk = {
           `Sieť: ${withNumber(count, pluralSk(count, { one: 'bit', few: 'bity', many: 'bitu', other: 'bitov' }))}`,
         hostBits: ({ count }: Count) =>
           `Hostiteľ: ${withNumber(count, pluralSk(count, { one: 'bit', few: 'bity', many: 'bitu', other: 'bitov' }))}`,
+      },
+    },
+    vlsm: {
+      title: 'Plánovač VLSM',
+      baseLabel: 'Základná sieť s prefixom alebo maskou',
+      baseHint: 'Sieť, ktorú chceš rozdeliť, napríklad 192.168.1.0/24.',
+      networks: {
+        title: 'Potrebné siete',
+        rowTitle: ({ number }: Position) => `Sieť ${String(number)}`,
+        name: 'Názov',
+        hosts: 'Počet hostiteľov',
+        add: 'Pridať sieť',
+        remove: 'Odstrániť',
+        removeLabel: ({ number }: Position) => `Odstrániť sieť ${String(number)}`,
+      },
+      /** One message per `VlsmError` of core-nettools. */
+      problems: {
+        noRequirements: 'Zadaj aspoň jednu sieť a počet jej hostiteľov.',
+        invalidHostsNeeded: 'Počet hostiteľov musí byť celé číslo, najmenej 1.',
+        doesNotFit: ({ required, available }: AddressDemand) => {
+          const addresses = (count: number): string =>
+            withNumber(
+              count,
+              pluralSk(count, { one: 'adresu', few: 'adresy', many: 'adresy', other: 'adries' }),
+            );
+          return `Plán sa nezmestí: potrebuje ${addresses(required)}, ale základná sieť má ${addresses(available)}.`;
+        },
+      },
+      results: {
+        title: 'Plán',
+        name: 'Názov',
+        hostsNeeded: 'Potrebných',
+        size: 'Veľkosť',
+        network: 'Sieť',
+        range: 'Rozsah hostiteľov',
+        broadcast: 'Broadcast',
+        waste: 'Nevyužitých',
       },
     },
   },
