@@ -86,8 +86,58 @@ export const notificationParamsSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('system'), params: systemParamsSchema }),
 ]);
 
+/** Wall-clock time in the zone of the settings, `HH:mm`. */
+const localTimeSchema = z.iso.time({ precision: -1, error: 'Must be a time as HH:mm' });
+
+/**
+ * The daily window in which notifications wait (features/notifications.md "Rules"). It includes
+ * its start, excludes its end and may wrap midnight; the same time twice means no quiet hours.
+ */
+export const quietHoursSchema = z.object({ start: localTimeSchema, end: localTimeSchema });
+
+/** Whether one notification type goes to one channel. */
+export const notificationPreferenceSchema = z.object({
+  type: notificationTypeSchema,
+  channel: channelSchema,
+  enabled: z.boolean(),
+});
+
+/**
+ * `GET /api/notifications/settings`, and the answer of `PATCH`: every type × channel pair, in
+ * the order of `notificationTypes`, then of `channels`.
+ */
+export const notificationSettingsSchema = z.object({
+  quietHours: quietHoursSchema,
+  preferences: z.array(notificationPreferenceSchema),
+});
+
+const changedPreferencesSchema = z
+  .array(notificationPreferenceSchema)
+  .min(1)
+  .refine(
+    (preferences) =>
+      new Set(preferences.map(({ type, channel }) => `${type}:${channel}`)).size ===
+      preferences.length,
+    { error: 'Duplicate type and channel' },
+  );
+
+/** `PATCH /api/notifications/settings` — changes only the members and pairs that are present. */
+export const notificationSettingsUpdateRequestSchema = z
+  .object({
+    quietHours: quietHoursSchema.exactOptional(),
+    preferences: changedPreferencesSchema.exactOptional(),
+  })
+  .refine(({ quietHours, preferences }) => quietHours !== undefined || preferences !== undefined, {
+    error: 'Must change quietHours or preferences',
+  });
+
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
 export type Channel = z.infer<typeof channelSchema>;
 export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
 export type NotificationParams = z.infer<typeof notificationParamsSchema>;
+export type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
+export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
+export type NotificationSettingsUpdateRequest = z.input<
+  typeof notificationSettingsUpdateRequestSchema
+>;
