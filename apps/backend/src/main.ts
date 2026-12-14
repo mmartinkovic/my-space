@@ -2,6 +2,9 @@ import { buildApp } from './app.ts';
 import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
+import { createFetchJson } from './integrations/http/fetch-json.ts';
+import { createSourceStatus, discardSourceOutage } from './integrations/http/source-status.ts';
+import { createJolpicaClient, createJolpicaLimiter } from './integrations/jolpica/client.ts';
 import { createJobRunner, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
 import { createAuthEventReader, createAuthEventWriter } from './modules/auth/auth-event.ts';
@@ -14,6 +17,7 @@ import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
+import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
 import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
@@ -132,6 +136,19 @@ const app = buildApp({
       : undefined,
 });
 
+const fetchJson = createFetchJson({
+  status: createSourceStatus({
+    db: database.db,
+    clock,
+    log: app.log,
+    // Outages are reported from P1-03b3 on.
+    notifyOutage: discardSourceOutage,
+  }),
+  log: app.log,
+  clock,
+});
+const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });
+
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
   ? createJobRunner({
       connectionString: config.databaseUrl,
@@ -149,6 +166,7 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
           }),
           log: app.log,
         }),
+        createF1ScheduleSyncJob({ db: database.db, jolpica, clock, log: app.log }),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,
