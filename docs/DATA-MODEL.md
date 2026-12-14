@@ -205,15 +205,20 @@ PK `(competition_id, season smallint, matchday smallint, team_id)` · `position 
 ### F1
 | Table | Columns / constraints |
 |---|---|
-| `f1_circuit` | `id` uuid PK · `jolpica_circuit_id text UNIQUE` · `name` · `locality` · `country` · `latitude numeric(8,5)` · `longitude numeric(8,5)` · `length_km numeric(5,3) NULL` (NULL = not curated) · `wiki_url text` |
+| `f1_circuit` | `id` uuid PK · `jolpica_circuit_id text UNIQUE` · `name` · `locality` · `country` · `latitude numeric(8,5) CHECK (-90..90)` · `longitude numeric(8,5) CHECK (-180..180)` · `length_km numeric(5,3) NULL CHECK (> 0)` (NULL = not curated) · `wiki_url text` |
 | `f1_circuit_outline` | `circuit_id` PK FK CASCADE · `points jsonb` (array of `[x,y]` normalised 0..1000, ≤ 600 points; validated by zod) · `source_session_key integer` · `generated_at` |
 | `f1_weekend` | `id` uuid PK · `season smallint` · `round smallint` · `name` · `circuit_id` FK RESTRICT · `is_sprint boolean` · `UNIQUE (season, round)` |
 | `f1_session` | `event_id` PK FK `sport_event` CASCADE · `weekend_id` FK CASCADE · `session_type f1_session_type` · `openf1_session_key integer NULL` (NULL until mapped) · `UNIQUE (weekend_id, session_type)` |
-| `f1_driver` | `id` uuid PK · `jolpica_driver_id text UNIQUE` · `code char(3) NULL` · `permanent_number smallint NULL` · `given_name` · `family_name` · `nationality` |
+| `f1_driver` | `id` uuid PK · `jolpica_driver_id text UNIQUE` · `code char(3) NULL`, `permanent_number smallint NULL` (NULL = the source has none) · `given_name` · `family_name` · `nationality` |
 | `f1_constructor` | `id` uuid PK · `jolpica_constructor_id text UNIQUE` · `name` · `nationality` |
-| `f1_session_result` | PK `(session_event_id, driver_id)` · `constructor_id` FK · `position smallint NULL` (NULL = not classified) · `grid smallint NULL` · `points numeric(4,1) CHECK (>= 0)` · `status text` · `laps smallint NULL` · `time_text text NULL` · `q1, q2, q3 text NULL` (qualifying) · `UNIQUE (session_event_id, position)` (partial, position not null) |
+| `f1_session_result` | PK `(session_event_id, driver_id)` · `session_event_id` FK `f1_session` CASCADE · `driver_id` FK RESTRICT · `constructor_id` FK RESTRICT · `position smallint NULL CHECK (> 0)` (NULL = not classified) · `grid smallint NULL` (NULL = not known) · `points numeric(4,1) CHECK (>= 0)` · `status text` · `laps smallint NULL` (NULL = not reported) · `time_text text NULL` (NULL = none) · `q1, q2, q3 text NULL` (qualifying; NULL = no time or another session type) · `UNIQUE (session_event_id, position)` (partial, position not null) |
 | `f1_driver_standing` | PK `(season, round, driver_id)` · `position` · `points numeric(5,1)` · `wins smallint` |
 | `f1_constructor_standing` | PK `(season, round, constructor_id)` · `position` · `points` · `wins` |
+
+### Assumptions (P3-03a, 2026-12-14)
+- `f1_session_result.points` is `0`, not NULL, in sessions that award no points (practice and qualifying).
+- The database checks the coordinate ranges (as in `weather_location`), a positive circuit length and a positive position. Drivers and constructors with results cannot be deleted (`RESTRICT`).
+- Two drivers can swap positions after a penalty, and the unique position is checked row by row: rewrite the results of a session by deleting and inserting them in one transaction, not by upserting single rows.
 
 ### Spoilers
 - `spoiler_setting`: PK `sport` · `enabled boolean` (seed: both `true`).
