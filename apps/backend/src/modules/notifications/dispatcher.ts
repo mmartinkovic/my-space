@@ -6,6 +6,7 @@ import {
   notificationParamsSchema,
 } from '@projectu/core-schemas';
 import type { Database } from '../../db/client.ts';
+import type { InlineKeyboard } from '../../integrations/telegram/client.ts';
 import type { JobLogger } from '../../jobs/boss.ts';
 import {
   createDispatchRepository,
@@ -39,6 +40,12 @@ export type NotificationContent = {
     readonly path: `/${string}`;
     /** New number on the app icon; without it the badge stays as it is. */
     readonly appBadge?: number;
+  };
+  /** Plain text: the channel escapes it and shortens what is too long. */
+  readonly telegram: {
+    readonly title: string;
+    readonly body: string;
+    readonly keyboard?: InlineKeyboard;
   };
 };
 

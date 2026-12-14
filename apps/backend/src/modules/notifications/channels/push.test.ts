@@ -23,7 +23,10 @@ const send = async (deliveries: readonly PushDelivery[]) => {
     appOrigin: 'https://app.example.test',
   });
   const result = await channel({
-    content: { webPush: { title: 'Title', body: 'Body', path: '/calendar', appBadge: 2 } },
+    content: {
+      webPush: { title: 'Title', body: 'Body', path: '/calendar', appBadge: 2 },
+      telegram: { title: 'Telegram title', body: 'Telegram body' },
+    },
     locale: 'sk',
     expiresAt,
     log,

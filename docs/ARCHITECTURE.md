@@ -148,7 +148,7 @@ dispatch tick (every minute):
        (failed at once when the retry would come after expires_at)
 ```
 Guarantees:
-- **No duplicates**: `notification.dedupe_key` unique; per-channel `notification_delivery` unique; a crash between send and record can at worst duplicate one channel message (accepted, logged as "resuming interrupted notification").
+- **No duplicates**: `notification.dedupe_key` unique; per-channel `notification_delivery` unique; a crash between send and record can at worst duplicate one channel message (accepted, logged as "resuming interrupted notification"), and so can a Telegram or push request whose answer is lost, because it counts as failed.
 - **Nothing gets stuck**: a notification left `sending` by a dead process is claimed again after 10 minutes and skips the channels that have delivered; a worker that is stopped gives the ones it has not started back as pending.
 - **Spoiler safety**: content is rendered at send time from current spoiler state; result notifications for spoiler-protected sports never contain the score (they say "finished" + "Watched" button).
 - **No stale alerts**: pre-event notifications have `expires_at = event start`; after downtime they expire instead of firing late.

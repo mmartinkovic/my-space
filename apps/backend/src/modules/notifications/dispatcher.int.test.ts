@@ -1,18 +1,25 @@
+import { inspect } from 'node:util';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { botApiErrorReply, sentMessageReply, startFakeBotApi } from '../../../test/bot-api.ts';
 import { createTestDatabase } from '../../../test/db.ts';
 import { createPushReceiver, startFakePushService } from '../../../test/push-service.ts';
 import {
+  dataSourceStatus,
   deadline,
   notification,
   notificationDelivery,
   notificationPreference,
   pushSubscription,
 } from '../../db/schema/index.ts';
+import { createFetchJson } from '../../integrations/http/fetch-json.ts';
+import { createSourceStatus, discardSourceOutage } from '../../integrations/http/source-status.ts';
+import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createPushSubscriptionRepository } from '../push/repository.ts';
 import { createPushSender } from '../push/sender.ts';
 import { generateVapidKeys } from '../push/vapid.ts';
 import { createPushChannel } from './channels/push.ts';
+import { createTelegramChannel } from './channels/telegram.ts';
 import type { DeliveryResult } from './dispatch.repository.ts';
 import { createDispatchJob } from './dispatch.job.ts';
 import {
@@ -25,6 +32,8 @@ import {
 const database = await createTestDatabase();
 const { db } = database;
 const pushService = await startFakePushService();
+const chatId = 987_654_321;
+const botApi = await startFakeBotApi(sentMessageReply({ messageId: 42, chatId }));
 const vapidKeys = await generateVapidKeys();
 const subscriptions = createPushSubscriptionRepository(db);
 
@@ -61,6 +70,7 @@ beforeEach(async () => {
     userAgent: null,
   });
   pushService.reset();
+  botApi.reset();
   now = noon;
   logged = [];
   telegramSent = [];
@@ -69,6 +79,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await pushService.stop();
+  await botApi.stop();
   await database.drop();
 });
 
@@ -119,7 +130,10 @@ const insert = async (
 };
 
 const renderText: NotificationRenderer = ({ notification: { id }, locale }) =>
-  Promise.resolve({ webPush: { title: id, body: `Text (${locale})`, path: '/school' } });
+  Promise.resolve({
+    webPush: { title: id, body: `Text (${locale})`, path: '/school' },
+    telegram: { title: id, body: `Telegram text (${locale})` },
+  });
 
 const pushChannel = createPushChannel({
   sendPush: createPushSender({
@@ -141,7 +155,7 @@ const tick = (
     channels: {
       web_push: pushChannel,
       telegram: ({ content }) => {
-        telegramSent.push(content.webPush.title);
+        telegramSent.push(content.telegram.title);
         return Promise.resolve(telegramReply);
       },
     },
@@ -520,6 +534,148 @@ describe('failures', () => {
       lastError: 'Invalid notification params',
     });
     expect(pushedTitles()).toEqual([intact]);
+  });
+});
+
+describe('Telegram channel', () => {
+  const botToken = '123456:test-Token_value';
+
+  /** A real client against the given Bot API; pauses have their own tests (limiter.test.ts). */
+  const telegramChannelTo = (apiUrl: URL) =>
+    createTelegramChannel({
+      client: createTelegramClient({
+        fetchJson: createFetchJson({
+          status: createSourceStatus({
+            db,
+            clock: () => now,
+            log,
+            notifyOutage: discardSourceOutage,
+          }),
+          log,
+          clock: () => now,
+        }),
+        token: botToken,
+        apiUrl,
+        limiter: {
+          acquire: () => Promise.resolve({ granted: true }),
+          pauseFor: () => undefined,
+        },
+      }),
+      chatId,
+    });
+  const channels = { web_push: pushChannel, telegram: telegramChannelTo(botApi.url) };
+
+  const enableOnlyTelegram = async () => {
+    await db.update(notificationPreference).set({ enabled: false });
+    await setChannels('deadline_reminder', ['telegram']);
+  };
+
+  it('sends the message and records its id', async () => {
+    await enableOnlyTelegram();
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+
+    await tick({ channels });
+
+    expect(botApi.received).toEqual([
+      {
+        path: `/bot${botToken}/sendMessage`,
+        body: {
+          chat_id: chatId,
+          text: `<b>${id}</b>\nTelegram text (sk)`,
+          parse_mode: 'HTML',
+        },
+      },
+    ]);
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 1 });
+    expect(await deliveriesOf(id)).toEqual([
+      { channel: 'telegram', status: 'sent', providerMessageId: '42', error: null },
+    ]);
+  });
+
+  it.each([
+    {
+      reply: botApiErrorReply({
+        status: 429,
+        description: 'Too Many Requests: retry after 5',
+        retryAfterSeconds: 5,
+      }),
+      error: 'Rate limited, retry in 5 s',
+    },
+    {
+      reply: botApiErrorReply({ status: 502, description: 'Bad Gateway' }),
+      error: 'Unexpected HTTP status 502',
+    },
+  ])('records "$error" as failed and retries it', async ({ reply, error }) => {
+    await enableOnlyTelegram();
+    botApi.replyWith(reply);
+    const id = await insert({ dedupeKey: 'deadline:1:1' });
+
+    await tick({ channels });
+
+    expect(await stored(id)).toMatchObject({
+      status: 'pending',
+      scheduledFor: after(noon, 1),
+      lastError: `telegram: ${error}`,
+    });
+    expect(await deliveriesOf(id)).toEqual([
+      { channel: 'telegram', status: 'failed', providerMessageId: null, error },
+    ]);
+
+    botApi.reset();
+    now = after(noon, 1);
+    await tick({ channels });
+    now = after(noon, 30);
+    await tick({ channels });
+
+    expect(botApi.received).toHaveLength(1);
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 2 });
+    expect(await deliveriesOf(id)).toEqual([
+      { channel: 'telegram', status: 'sent', providerMessageId: '42', error: null },
+    ]);
+  });
+
+  it('is not used again after it has delivered', async () => {
+    await setChannels('deadline_reminder', ['telegram']);
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      status: 'sending',
+      attempts: 1,
+      updatedAt: after(noon, -10),
+    });
+    await db.insert(notificationDelivery).values({
+      notificationId: id,
+      channel: 'telegram',
+      status: 'sent',
+      providerMessageId: '41',
+    });
+
+    await tick({ channels });
+
+    expect(botApi.received).toEqual([]);
+    expect(pushedTitles()).toEqual([id]);
+    expect(await deliveriesOf(id)).toMatchObject([
+      { channel: 'web_push', status: 'sent' },
+      { channel: 'telegram', status: 'sent', providerMessageId: '41' },
+    ]);
+  });
+
+  it('keeps the token out of the logs and the database', async () => {
+    await enableOnlyTelegram();
+    botApi.replyWith(botApiErrorReply({ status: 401, description: 'Unauthorized' }));
+    const rejected = await insert({ dedupeKey: 'deadline:1:1' });
+    await tick({ channels });
+
+    const closedServer = await startFakeBotApi(sentMessageReply({ messageId: 1, chatId }));
+    await closedServer.stop();
+    const unreachable = await insert({ dedupeKey: 'deadline:2:1' });
+    await tick({ channels: { telegram: telegramChannelTo(closedServer.url) } });
+
+    expect((await stored(rejected)).lastError).toBe('telegram: Unexpected HTTP status 401');
+    expect((await stored(unreachable)).lastError).toBe('telegram: Connection failed');
+    const sources = await db.select().from(dataSourceStatus);
+    expect(sources).toMatchObject([{ source: 'telegram', lastError: 'Connection failed' }]);
+    expect(logged.length).toBeGreaterThan(0);
+    expect(inspect([logged, sources], { depth: null })).not.toContain(botToken);
   });
 });
 

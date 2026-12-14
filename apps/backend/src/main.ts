@@ -2,7 +2,10 @@ import { buildApp } from './app.ts';
 import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
-import { createJobRunner, type JobRunner } from './jobs/boss.ts';
+import { createFetchJson } from './integrations/http/fetch-json.ts';
+import { createSourceStatus, discardSourceOutage } from './integrations/http/source-status.ts';
+import { createTelegramClient } from './integrations/telegram/client.ts';
+import { createJobRunner, type JobLogger, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
 import { createAuthEventReader, createAuthEventWriter } from './modules/auth/auth-event.ts';
 import { createChallengeRepository } from './modules/auth/challenge.repository.ts';
@@ -15,6 +18,7 @@ import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
+import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
 import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
@@ -64,6 +68,29 @@ const sendPush =
   config.vapid === undefined
     ? undefined
     : createPushSender({ subscriptions: pushSubscriptions, vapid: config.vapid, clock });
+
+/** Lets integrations be created before the app that owns the logger; they log only after it exists. */
+const log: JobLogger = {
+  info: (fields, message) => {
+    app.log.info(fields, message);
+  },
+  warn: (fields, message) => {
+    app.log.warn(fields, message);
+  },
+  error: (fields, message) => {
+    app.log.error(fields, message);
+  },
+};
+const fetchJson = createFetchJson({
+  status: createSourceStatus({ db: database.db, clock, log, notifyOutage: discardSourceOutage }),
+  log,
+  clock,
+});
+/** One per process, because it holds the limiter of the Bot API; `undefined` without a token. */
+const telegram =
+  config.telegramBotToken === undefined
+    ? undefined
+    : createTelegramClient({ fetchJson, token: config.telegramBotToken });
 
 const app = buildApp({
   logger: createLoggerOptions(config),
@@ -141,10 +168,18 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
           dispatch: createDispatcher({
             db: database.db,
             render: renderNoNotification,
-            channels:
-              sendPush === undefined
-                ? {}
-                : { web_push: createPushChannel({ sendPush, appOrigin: config.appOrigin }) },
+            channels: {
+              ...(sendPush !== undefined && {
+                web_push: createPushChannel({ sendPush, appOrigin: config.appOrigin }),
+              }),
+              ...(telegram !== undefined &&
+                config.telegramAllowedChatId !== undefined && {
+                  telegram: createTelegramChannel({
+                    client: telegram,
+                    chatId: config.telegramAllowedChatId,
+                  }),
+                }),
+            },
             clock,
           }),
           log: app.log,

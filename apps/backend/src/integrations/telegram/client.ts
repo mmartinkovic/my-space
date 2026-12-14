@@ -13,6 +13,8 @@ export const telegramApiUrl = new URL('https://api.telegram.org');
 /** `<bot id>:<secret>` as issued by @BotFather; anything else could change the request path. */
 const botTokenPattern = /^\d+:[\w-]+$/;
 
+export const isTelegramBotToken = (value: string): boolean => botTokenPattern.test(value);
+
 /**
  * Telegram allows about one message per second in a chat, with short bursts (DATA-SOURCES.md §6).
  * The single allowed chat gets one request per 1.1 s; callback answers share the bucket.
@@ -87,7 +89,7 @@ export const createTelegramClient = ({
   apiUrl = telegramApiUrl,
   limiter = createTelegramLimiter(),
 }: TelegramClientOptions): TelegramClient => {
-  if (!botTokenPattern.test(token)) {
+  if (!isTelegramBotToken(token)) {
     // The token itself stays out of the message.
     throw new Error('Telegram bot token has an unexpected format');
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isTelegramBotToken } from './integrations/telegram/client.ts';
 import { isVapidKeyPair, isVapidPrivateKey, isVapidPublicKey } from './modules/push/vapid.ts';
 import { backendRoles, backendRolesSchema, cidrListSchema } from './roles.ts';
 
@@ -42,6 +43,8 @@ const vapidPartialRule = 'is required when any VAPID_* variable is set (set all 
 const vapidVariables = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
 const vapidVariableSet = new Set<PropertyKey>(vapidVariables);
 
+const telegramBotTokenRule =
+  'must be a bot token from @BotFather: <digits>:<characters of A-Z a-z 0-9 _ ->';
 /** 32 random bytes in base64url or hex; 256 characters is Telegram's limit for `secret_token`. */
 const webhookSecretRule =
   'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
@@ -172,6 +175,13 @@ const envSchema = z
         .refine(isVapidSubject, { error: vapidSubjectRule })
         .optional(),
     ),
+    TELEGRAM_BOT_TOKEN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: telegramBotTokenRule })
+        .refine(isTelegramBotToken, { error: telegramBotTokenRule })
+        .optional(),
+    ),
     TELEGRAM_WEBHOOK_SECRET: z.preprocess(
       emptyToUndefined,
       z
@@ -251,6 +261,10 @@ const envSchema = z
             subject: env.VAPID_SUBJECT,
           }
         : undefined,
+    /** `undefined` = the bot sends nothing. Whoever has the token controls the bot: never log it. */
+    telegramBotToken: env.TELEGRAM_BOT_TOKEN,
+    /** The only chat the bot writes to; `undefined` while the bot is being set up. */
+    telegramAllowedChatId: env.TELEGRAM_ALLOWED_CHAT_ID,
     /**
      * `undefined` = no webhook route. One variable alone is no error: while the bot is being set
      * up, the secret exists before the chat id is known. The secret authenticates Telegram: never
