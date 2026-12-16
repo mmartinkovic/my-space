@@ -42,10 +42,14 @@ const vapidPairRule =
   'must be the private key of VAPID_PUBLIC_KEY (generate both with `vapid:generate`)';
 const vapidPartialRule = 'is required when any VAPID_* variable is set (set all three or none)';
 const webhookSecret = 'f0e1d2c3'.repeat(8);
+const botToken = '123456:test-Token_value';
 const telegramEnv = {
+  TELEGRAM_BOT_TOKEN: botToken,
   TELEGRAM_WEBHOOK_SECRET: webhookSecret,
   TELEGRAM_ALLOWED_CHAT_ID: '123456789',
 };
+const telegramBotTokenRule =
+  'must be a bot token from @BotFather: <digits>:<characters of A-Z a-z 0-9 _ ->';
 const webhookSecretRule =
   'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
 const telegramChatIdRule = 'must be the numeric id of a private chat (a positive integer)';
@@ -69,6 +73,8 @@ describe('loadConfig', () => {
         healthchecksHeartbeatUrl: undefined,
         gitSha: undefined,
         vapid: undefined,
+        telegramBotToken: undefined,
+        telegramAllowedChatId: undefined,
         telegramWebhook: undefined,
       },
     });
@@ -110,6 +116,8 @@ describe('loadConfig', () => {
         healthchecksHeartbeatUrl: heartbeatUrl,
         gitSha,
         vapid: { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject },
+        telegramBotToken: botToken,
+        telegramAllowedChatId: 123_456_789,
         telegramWebhook: { secret: webhookSecret, allowedChatId: 123_456_789 },
       },
     });
@@ -320,7 +328,29 @@ describe('loadConfig', () => {
     expect(result.ok ? result.config.telegramWebhook : 'invalid').toBeUndefined();
   });
 
+  it('reads the bot token and the chat id without a webhook secret', () => {
+    expect(loadConfig({ ...validEnv, ...telegramEnv, TELEGRAM_WEBHOOK_SECRET: '' })).toMatchObject({
+      ok: true,
+      config: {
+        telegramBotToken: botToken,
+        telegramAllowedChatId: 123_456_789,
+        telegramWebhook: undefined,
+      },
+    });
+  });
+
+  it('treats an empty bot token as not set', () => {
+    expect(loadConfig({ ...validEnv, ...telegramEnv, TELEGRAM_BOT_TOKEN: '' })).toMatchObject({
+      ok: true,
+      config: { telegramBotToken: undefined },
+    });
+  });
+
   it.each([
+    ['TELEGRAM_BOT_TOKEN', 'test-Token_value', telegramBotTokenRule],
+    ['TELEGRAM_BOT_TOKEN', '123456:', telegramBotTokenRule],
+    ['TELEGRAM_BOT_TOKEN', '123456:abc/../getMe', telegramBotTokenRule],
+    ['TELEGRAM_BOT_TOKEN', '123456:abc def', telegramBotTokenRule],
     ['TELEGRAM_WEBHOOK_SECRET', 'a'.repeat(42), webhookSecretRule],
     ['TELEGRAM_WEBHOOK_SECRET', 'a'.repeat(257), webhookSecretRule],
     ['TELEGRAM_WEBHOOK_SECRET', `${webhookSecret}+`, webhookSecretRule],
@@ -345,6 +375,7 @@ describe('loadConfig', () => {
       DATABASE_URL: `mysql://u:${secretLike}@db/x`,
       VAPID_PRIVATE_KEY: secretLike,
       VAPID_SUBJECT: `mailto:${secretLike}`,
+      TELEGRAM_BOT_TOKEN: secretLike,
       TELEGRAM_WEBHOOK_SECRET: secretLike,
       TELEGRAM_ALLOWED_CHAT_ID: secretLike,
     });
