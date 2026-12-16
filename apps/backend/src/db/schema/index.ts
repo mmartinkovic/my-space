@@ -34,6 +34,13 @@ export {
 } from './notifications.ts';
 export { pushSubscription } from './push.ts';
 export { deadline, subject } from './school.ts';
-export { competition, footballMatch, sportEvent, team } from './sports.ts';
+export {
+  competition,
+  eventWatch,
+  footballMatch,
+  spoilerSetting,
+  sportEvent,
+  team,
+} from './sports.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
 export { telegramUpdate } from './telegram.ts';

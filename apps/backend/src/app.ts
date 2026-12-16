@@ -19,6 +19,7 @@ import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { subjectsRoutes, type SubjectsRoutesOptions } from './modules/deadlines/subjects.routes.ts';
 import { pushRoutes, type PushRoutesOptions } from './modules/push/routes.ts';
+import { spoilerRoutes, type SpoilerRoutesOptions } from './modules/sports/spoiler.routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
 import {
   systemSummaryRoutes,
@@ -66,6 +67,8 @@ export type BuildAppOptions = {
   readonly systemSummary: SystemSummaryRoutesOptions | undefined;
   /** School subjects; `undefined` leaves the routes unregistered (no `api` role). */
   readonly subjects: SubjectsRoutesOptions | undefined;
+  /** Spoiler settings and watched marks; `undefined` leaves the routes unregistered (no `api` role). */
+  readonly spoilers: SpoilerRoutesOptions | undefined;
   /**
    * Web Push subscriptions and the VAPID public key; `undefined` leaves them unregistered (no `api`
    * role, or no VAPID keys configured).
@@ -94,6 +97,7 @@ export const buildApp = ({
   securityLog,
   systemSummary,
   subjects,
+  spoilers,
   push,
   telegramWebhook,
 }: BuildAppOptions) => {
@@ -135,6 +139,9 @@ export const buildApp = ({
   }
   if (subjects !== undefined) {
     app.register(subjectsRoutes, subjects);
+  }
+  if (spoilers !== undefined) {
+    app.register(spoilerRoutes, spoilers);
   }
   if (push !== undefined) {
     app.register(pushRoutes, push);

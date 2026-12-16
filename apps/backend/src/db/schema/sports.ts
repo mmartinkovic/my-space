@@ -148,3 +148,17 @@ export const footballMatch = pgTable(
       .where(sql`${table.bigMatchReason} = 'round_headline'`),
   ],
 );
+
+/** Spoiler mode per sport; seeded with one row per sport, all enabled. */
+export const spoilerSetting = pgTable('spoiler_setting', {
+  sport: sportEnum().primaryKey(),
+  enabled: boolean().notNull(),
+});
+
+/** An event the owner marked as watched. The row is the mark: "unwatch" deletes it. */
+export const eventWatch = pgTable('event_watch', {
+  eventId: uuid()
+    .primaryKey()
+    .references(() => sportEvent.id, { onDelete: 'cascade' }),
+  watchedAt: instant().notNull(),
+});
