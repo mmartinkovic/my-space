@@ -13,7 +13,10 @@ export const generateMetadata = async (): Promise<Metadata> => {
 /** The networking tools that exist so far. */
 const ToolsPage = async () => {
   const { nav, tools } = getDictionary(await getRequestLocale());
-  const pages = [{ href: '/tools/subnet', title: tools.subnet.title }];
+  const pages = [
+    { href: '/tools/subnet', title: tools.subnet.title },
+    { href: '/tools/vlsm', title: tools.vlsm.title },
+  ];
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">
       <div className="flex flex-col gap-2">
