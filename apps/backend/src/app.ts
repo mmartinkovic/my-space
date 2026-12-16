@@ -17,6 +17,7 @@ import type { SessionService } from './modules/auth/session.service.ts';
 import { sessionsRoutes } from './modules/auth/sessions.routes.ts';
 import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
+import { deadlinesRoutes, type DeadlinesRoutesOptions } from './modules/deadlines/routes.ts';
 import { subjectsRoutes, type SubjectsRoutesOptions } from './modules/deadlines/subjects.routes.ts';
 import { pushRoutes, type PushRoutesOptions } from './modules/push/routes.ts';
 import { healthRoutes, type ReadinessCheck } from './modules/system/health.routes.ts';
@@ -64,6 +65,8 @@ export type BuildAppOptions = {
   readonly securityLog: AuthEventsRoutesOptions | undefined;
   /** System page summary; `undefined` leaves the route unregistered (no `api` role). */
   readonly systemSummary: SystemSummaryRoutesOptions | undefined;
+  /** School deadlines; `undefined` leaves the routes unregistered (no `api` role). */
+  readonly deadlines: DeadlinesRoutesOptions | undefined;
   /** School subjects; `undefined` leaves the routes unregistered (no `api` role). */
   readonly subjects: SubjectsRoutesOptions | undefined;
   /**
@@ -93,6 +96,7 @@ export const buildApp = ({
   recovery,
   securityLog,
   systemSummary,
+  deadlines,
   subjects,
   push,
   telegramWebhook,
@@ -132,6 +136,9 @@ export const buildApp = ({
   }
   if (systemSummary !== undefined) {
     app.register(systemSummaryRoutes, systemSummary);
+  }
+  if (deadlines !== undefined) {
+    app.register(deadlinesRoutes, deadlines);
   }
   if (subjects !== undefined) {
     app.register(subjectsRoutes, subjects);
