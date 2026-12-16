@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authEventKindSchema } from './auth.ts';
+import { idSchema } from './common.ts';
 import { dataSourceSchema } from './system.ts';
 
 /** What a notification is about (DATA-MODEL.md `notification_type`, features/notifications.md). */
@@ -86,8 +87,50 @@ export const notificationParamsSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('system'), params: systemParamsSchema }),
 ]);
 
+export const notificationIdSchema = idSchema('NotificationId');
+
+/** The latest attempt to deliver a notification on one channel. */
+export const notificationDeliverySchema = z.object({
+  channel: channelSchema,
+  status: deliveryStatusSchema,
+  /** `null` = delivered. Free of secrets and response content by contract of the writer. */
+  error: z.string().nullable(),
+  attemptedAt: z.iso.datetime(),
+});
+
+/**
+ * A notification as the System page lists it. It says neither which event or deadline it is about
+ * nor what its text is, so it cannot reveal a result hidden by the spoiler mode.
+ */
+export const notificationListItemSchema = z.object({
+  id: notificationIdSchema,
+  type: notificationTypeSchema,
+  status: notificationStatusSchema,
+  scheduledFor: z.iso.datetime(),
+  /** `null` = never expires. */
+  expiresAt: z.iso.datetime().nullable(),
+  /** `null` unless `status` is `sent`. */
+  sentAt: z.iso.datetime().nullable(),
+  /** Why the last failed attempt failed, also when a later one succeeded; `null` = none failed. */
+  lastError: z.string().nullable(),
+  /** In the order of `channels`; a channel that was not tried is missing. */
+  deliveries: z.array(notificationDeliverySchema),
+});
+
+/** `GET /api/notifications`; both lists hold at most a fixed number of notifications. */
+export const notificationListResponseSchema = z.object({
+  /** Waiting or being sent, soonest first. */
+  upcoming: z.array(notificationListItemSchema),
+  /** Sent, failed, expired or cancelled, latest change first. */
+  recent: z.array(notificationListItemSchema),
+});
+
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
 export type Channel = z.infer<typeof channelSchema>;
 export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
 export type NotificationParams = z.infer<typeof notificationParamsSchema>;
+export type NotificationId = z.infer<typeof notificationIdSchema>;
+export type NotificationDelivery = z.infer<typeof notificationDeliverySchema>;
+export type NotificationListItem = z.infer<typeof notificationListItemSchema>;
+export type NotificationListResponse = z.infer<typeof notificationListResponseSchema>;
