@@ -29,6 +29,10 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Push subscription UI: shown only when `display-mode: standalone` on iOS; permission requested only on button tap.
 - Test button per channel ("Send test notification"). Web Push: `POST /api/push/test` sends to every subscribed device and returns how many deliveries succeeded, failed, or removed a dead subscription.
 
+## Settings API
+- `GET /api/notifications/settings` → `{ quietHours: { start, end }, preferences: { type, channel, enabled }[] }`: times as `HH:mm`, all 16 type × channel pairs, a pair without a row as disabled.
+- `PATCH /api/notifications/settings` takes `quietHours` (both times) and / or the `preferences` to change, stores them in one transaction and answers the full settings. Pairs left out keep their state. An empty body, an empty list or the same pair twice is refused with 400. Full session, no step-up.
+
 ## Assumptions
 - A quiet hours window includes its start and excludes its end: with 22:00–07:00, 22:00 is quiet and 07:00 is not.
 - Equal start and end mean an empty window (quiet hours off), not a 24-hour one.
@@ -40,6 +44,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Retries (P1-02d): when no channel delivers, the notification is tried again after 1, 5 and 15 minutes, then it is failed; no retry is planned past `expires_at`. When one of two channels delivers, the notification counts as sent and the other one is not retried.
 - A due notification whose type has no enabled channel is closed as `expired`, not `cancelled`: a cancelled one would be revived by the next planning run, and switching a channel on later would send old notifications.
 - The channels are read when a notification is sent, so a change of the matrix also applies to notifications planned or deferred earlier.
+- New quiet hours count from the next dispatcher run. A notification already deferred keeps the end of the old window as its time until P1-02e2 moves it.
 - After a crash while sending, the notification is resumed 10 minutes later, for the channels that have not delivered yet.
 - The test notification ignores quiet hours and the type × channel matrix, opens the app's start page and is rendered in `app_settings.locale`.
 - Web Push is "on" for a device when the browser has a subscription and the server still lists it; after the server deleted a dead one, the button to enable it is offered again. The server's id of the device's subscription is kept in `localStorage`, because the API never returns the endpoint.

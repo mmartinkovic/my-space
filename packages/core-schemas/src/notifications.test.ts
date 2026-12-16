@@ -1,9 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   notificationParamsSchema,
+  notificationSettingsUpdateRequestSchema,
   notificationTypes,
+  quietHoursSchema,
   reminderMinutesBeforeSchema,
   type NotificationParams,
+  type NotificationSettingsUpdateRequest,
   type NotificationType,
 } from './notifications.ts';
 
@@ -63,5 +66,59 @@ describe('reminderMinutesBeforeSchema', () => {
 
   it.each([4, 1441, 0, -60, 12.5])('rejects %d', (value) => {
     expect(reminderMinutesBeforeSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('quietHoursSchema', () => {
+  it.each([
+    ['within a day', { start: '13:00', end: '14:30' }],
+    ['across midnight', { start: '22:00', end: '07:00' }],
+    ['equal start and end', { start: '00:00', end: '00:00' }],
+    ['the last minute of a day', { start: '23:59', end: '00:00' }],
+  ])('accepts %s', (_case, value) => {
+    expect(quietHoursSchema.parse(value)).toEqual(value);
+  });
+
+  it.each([
+    ['a one-digit hour', { start: '7:00', end: '08:00' }],
+    ['seconds', { start: '22:00:00', end: '07:00' }],
+    ['hour 24', { start: '24:00', end: '07:00' }],
+    ['minute 60', { start: '22:60', end: '07:00' }],
+    ['a time with a zone', { start: '22:00Z', end: '07:00' }],
+    ['an empty time', { start: '', end: '07:00' }],
+    ['a missing end', { start: '22:00' }],
+  ])('rejects %s', (_case, value) => {
+    expect(quietHoursSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('notificationSettingsUpdateRequestSchema', () => {
+  const quietHours = { start: '23:00', end: '06:00' };
+  const briefPush = { type: 'morning_brief', channel: 'web_push', enabled: false } as const;
+
+  it.each<[string, NotificationSettingsUpdateRequest]>([
+    ['quiet hours alone', { quietHours }],
+    ['one pair alone', { preferences: [briefPush] }],
+    [
+      'both channels of a type',
+      { preferences: [briefPush, { ...briefPush, channel: 'telegram' }] },
+    ],
+    ['quiet hours with a pair', { quietHours, preferences: [briefPush] }],
+  ])('accepts %s', (_case, value) => {
+    expect(notificationSettingsUpdateRequestSchema.parse(value)).toEqual(value);
+  });
+
+  it.each<[string, unknown]>([
+    ['an empty body', {}],
+    ['a body without a known member', { locale: 'en' }],
+    ['an empty list of pairs', { preferences: [] }],
+    ['the same pair twice', { preferences: [briefPush, { ...briefPush, enabled: true }] }],
+    ['an unknown type', { preferences: [{ ...briefPush, type: 'weather_alert' }] }],
+    ['an unknown channel', { preferences: [{ ...briefPush, channel: 'email' }] }],
+    ['a pair without a state', { preferences: [{ type: 'system', channel: 'telegram' }] }],
+    ['only one of the two times', { quietHours: { start: '22:00' } }],
+    ['bad quiet hours next to a valid pair', { quietHours: null, preferences: [briefPush] }],
+  ])('rejects %s', (_case, value) => {
+    expect(notificationSettingsUpdateRequestSchema.safeParse(value).success).toBe(false);
   });
 });
