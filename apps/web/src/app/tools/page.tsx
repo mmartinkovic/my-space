@@ -19,6 +19,7 @@ const ToolsPage = async () => {
     { href: '/tools/ipv6', title: tools.ipv6.title },
     { href: '/tools/dns', title: tools.dns.title },
     { href: '/tools/encoders', title: tools.encoders.title },
+    { href: '/tools/hashes', title: tools.hashes.title },
     { href: '/tools/whoami', title: tools.whoami.title },
     { href: '/tools/ports', title: tools.ports.title },
   ];

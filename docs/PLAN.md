@@ -1311,11 +1311,12 @@ Split on 2026-12-13 (size rule) into a1–a3: the encoding library, the encoders
 - **Notes (done 2026-12-20):** `EncodersForm` (`features/tools/encoders/encoders-form.tsx`) on `/tools/encoders`, linked from the tools page as the third entry. The encoding is a radio group; the URL param `encoding` holds it, and a missing or unknown value means Base64. Both fields are `CodeArea` text areas (`code-area.tsx`, monospace, no spell check or auto-capitalisation), because `TextField` of the auth forms is a single-line input. Only the field being edited can show a message; switching the encoding encodes the text field again and clears a message of the encoded field. Texts under `tools.encoders` in sk/en, one message per `EncodingError`. Also touched: features/network-tools.md (assumptions).
 - **Ctx:** features/network-tools.md. **Deps:** P8-04a1, P8-01c, P0-07a
 
-#### [ ] P8-04a3 Hashes UI
+#### [x] P8-04a3 Hashes UI
 - **Files:** `apps/web/src/features/tools/hashes/**` + tests, `apps/web/src/app/tools/hashes/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
 - **Do:** SHA-1, SHA-256, SHA-384 and SHA-512 of a text (UTF-8) or a local file via `crypto.subtle.digest`, each shown in hex and Base64 (P8-04a1); everything stays in the browser, the file is never uploaded; a result that arrives after the input changed is dropped; linked from the tools page of P8-01c.
 - **Done:** tests with known SHA vectors (empty input, `abc`, text with diacritics); component tests: text and file input, an unreadable file shows a message, a late result does not replace a newer one.
 - **Assumption:** the entered text is not kept in the URL params (same reason as P8-04a2).
+- **Notes (done 2026-12-20):** `HashesForm` (`features/tools/hashes/hashes-form.tsx`) on `/tools/hashes`, linked from the tools page after the encoders. A radio group picks text or file; the URL param `source` holds only that choice. `compute-hashes.ts` has `hashText` and `hashFile`, which return the digests or an error code (`loneSurrogate`, `fileFailed`); the algorithms run one after another, because WebCrypto copies its input and a file may be large. The text field is `CodeArea` of the encoders. While typing, the previous digests stay (dimmed) until the new ones are ready; digests of a file are never shown for another one. Opening the file picker clears the chosen file, otherwise the browser reports no change when the same file is chosen again. Texts under `tools.hashes` in sk/en. Also touched: features/network-tools.md (assumptions).
 - **Ctx:** features/network-tools.md. **Deps:** P8-04a1, P8-01c, P0-07a
 
 #### P8-04b Whoami & ports catalogue

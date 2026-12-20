@@ -798,6 +798,24 @@ export const sk = {
         loneSurrogate: 'Text obsahuje neúplný znak (osamotený surrogate), ktorý sa nedá zakódovať.',
       },
     },
+    hashes: {
+      title: 'Hashe',
+      sourceLabel: 'Čo hashovať',
+      sources: { text: 'Text', file: 'Súbor' },
+      textLabel: 'Text na hashovanie',
+      textHint:
+        'Hashuje sa ako UTF-8 presne tak, ako je napísaný, aj s medzerami a novými riadkami.',
+      fileLabel: 'Súbor na hashovanie',
+      fileHint: 'Súbor sa spracuje priamo v prehliadači a nikam sa neodosiela.',
+      pending: 'Počítam hashe…',
+      /** One message per `HashError` of the hashes page. */
+      errors: {
+        loneSurrogate: 'Text obsahuje neúplný znak (osamotený surrogate), ktorý sa nedá zakódovať.',
+        fileFailed:
+          'Súbor sa nepodarilo spracovať. Mohol byť presunutý alebo zmenený, alebo je pre prehliadač príliš veľký. Vyber ho znova.',
+      },
+      results: { title: 'Výsledok', hex: 'Hex', base64: 'Base64' },
+    },
     whoami: {
       title: 'Moja IP a hlavičky',
       loading: 'Načítavam, ako ťa vidí server…',
