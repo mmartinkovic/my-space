@@ -10,7 +10,7 @@ import type { App } from '../../app.ts';
 import { appSettings, dataSourceStatus } from '../../db/schema/index.ts';
 import { createFetchJson } from '../../integrations/http/fetch-json.ts';
 import { createLimiter } from '../../integrations/http/limiter.ts';
-import { createSourceStatus, discardSourceOutage } from '../../integrations/http/source-status.ts';
+import { createSourceStatus } from '../../integrations/http/source-status.ts';
 import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createLocaleReader } from '../settings/locale.ts';
 
@@ -51,7 +51,7 @@ const createApp = (apiUrl: URL) => {
   };
   const client = createTelegramClient({
     fetchJson: createFetchJson({
-      status: createSourceStatus({ db, clock, log, notifyOutage: discardSourceOutage }),
+      status: createSourceStatus({ db, clock, log, notifyOutage: () => Promise.resolve() }),
       log,
       clock,
     }),

@@ -17,12 +17,9 @@ export type SourceOutage = {
 
 /**
  * Tells the owner about a failing source. Called for the third failure in a row and for every
- * further one, so the implementation limits how often it really sends (P1-03b: once a day).
+ * further one, so the implementation limits how often it really sends.
  */
 export type SourceOutageNotifier = (outage: SourceOutage) => Promise<void>;
-
-/** The notifier until a delivery channel exists: `data_source_status` and the log are the record. */
-export const discardSourceOutage: SourceOutageNotifier = () => Promise.resolve();
 
 export type SourceStatusOptions = {
   readonly db: Database;

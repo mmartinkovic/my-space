@@ -3,7 +3,7 @@ import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
 import { createFetchJson } from './integrations/http/fetch-json.ts';
-import { createSourceStatus, discardSourceOutage } from './integrations/http/source-status.ts';
+import { createSourceStatus } from './integrations/http/source-status.ts';
 import { createJolpicaClient, createJolpicaLimiter } from './integrations/jolpica/client.ts';
 import { createTelegramClient } from './integrations/telegram/client.ts';
 import { createJobRunner, type JobLogger, type JobRunner } from './jobs/boss.ts';
@@ -27,6 +27,7 @@ import { createDispatcher } from './modules/notifications/dispatcher.ts';
 import { createNotificationListReader } from './modules/notifications/list.repository.ts';
 import { renderNotification } from './modules/notifications/render.ts';
 import { createNotificationSettingsRepository } from './modules/notifications/settings.repository.ts';
+import { createSourceOutageNotifier } from './modules/notifications/system.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
 import { createLocaleReader } from './modules/settings/locale.ts';
@@ -89,7 +90,12 @@ const log: JobLogger = {
   },
 };
 const fetchJson = createFetchJson({
-  status: createSourceStatus({ db: database.db, clock, log, notifyOutage: discardSourceOutage }),
+  status: createSourceStatus({
+    db: database.db,
+    clock,
+    log,
+    notifyOutage: createSourceOutageNotifier(database.db),
+  }),
   log,
   clock,
 });

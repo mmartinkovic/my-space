@@ -153,7 +153,7 @@ Guarantees:
 - **Spoiler safety**: content is rendered at send time from current spoiler state; result notifications for spoiler-protected sports never contain the score (they say "finished" + "Watched" button).
 - **No stale alerts**: pre-event notifications have `expires_at = event start`; after downtime they expire instead of firing late.
 
-Dedupe keys: `football:kickoff:{matchId}:{minutes}`, `football:result:{matchId}`, `f1:session:{sessionId}:{minutes}`, `f1:result:{sessionId}`, `deadline:{deadlineId}:{offsetDays}`, `brief:{localDate}`, `budget:{categoryId}:{month}:{threshold}`, `system:{source}:{date}`.
+Dedupe keys: `football:kickoff:{matchId}:{minutes}`, `football:result:{matchId}`, `f1:session:{sessionId}:{minutes}`, `f1:result:{sessionId}`, `deadline:{deadlineId}:{offsetDays}`, `brief:{localDate}`, `budget:{categoryId}:{month}:{threshold}`, `system:{source}:{date}` (local date; only inserted when missing, never rescheduled).
 
 ## 6. Spoiler filtering (single rule, applied everywhere)
 
