@@ -504,5 +504,39 @@ export const en = {
         waste: 'Unused',
       },
     },
+    ipv6: {
+      title: 'IPv6 calculator',
+      inputLabel: 'Address with prefix',
+      inputHint: 'For example 2001:db8::1/64. Any shortened form works.',
+      errors: {
+        missingPrefix: 'Add a prefix, for example /64.',
+        invalidFormat: 'Enter one address followed by one prefix.',
+        invalidAddress:
+          'The address is not valid. It has up to eight groups of hex digits separated by colons, :: may stand for zero groups.',
+        invalidPrefix:
+          'The prefix is not valid. It is a number from 0 to 128 without leading zeros.',
+      },
+      results: {
+        title: 'Result',
+        compressed: 'Compressed address',
+        full: 'Full address',
+        network: 'Network',
+        firstAddress: 'First address',
+        lastAddress: 'Last address',
+        subnet64Count: 'Subnets /64',
+        addressType: 'Address type',
+      },
+      addressTypes: {
+        unspecified: 'Unspecified (::)',
+        loopback: 'Loopback (::1)',
+        ipv4Mapped: 'IPv4-mapped (::ffff:0:0/96)',
+        documentation: 'Documentation (2001:db8::/32, 3fff::/20)',
+        uniqueLocal: 'Unique local (fc00::/7)',
+        linkLocal: 'Link-local (fe80::/10)',
+        multicast: 'Multicast (ff00::/8)',
+        globalUnicast: 'Global unicast (2000::/3)',
+        reserved: 'Reserved',
+      },
+    },
   },
 } satisfies Dictionary;

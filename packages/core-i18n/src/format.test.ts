@@ -81,6 +81,13 @@ describe('number and currency formatting', () => {
     expect(formatNumber({ value: 12_345.5, locale: 'en' })).toBe('12,345.5');
   });
 
+  it('formats a bigint without losing digits', () => {
+    expect(formatNumber({ value: 1n << 64n, locale: 'sk' })).toBe(
+      ['18', '446', '744', '073', '709', '551', '616'].join(nbsp),
+    );
+    expect(formatNumber({ value: 1n << 64n, locale: 'en' })).toBe('18,446,744,073,709,551,616');
+  });
+
   it.each([
     { cents: 0, sk: `0,00${nbsp}€`, en: '€0.00' },
     { cents: -5, sk: `-0,05${nbsp}€`, en: '-€0.05' },
