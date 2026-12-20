@@ -22,8 +22,9 @@ import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
-import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
+import { createDispatcher } from './modules/notifications/dispatcher.ts';
 import { createNotificationListReader } from './modules/notifications/list.repository.ts';
+import { renderNotification } from './modules/notifications/render.ts';
 import { createNotificationSettingsRepository } from './modules/notifications/settings.repository.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
@@ -183,7 +184,7 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
         createDispatchJob({
           dispatch: createDispatcher({
             db: database.db,
-            render: renderNoNotification,
+            render: renderNotification,
             channels: {
               ...(sendPush !== undefined && {
                 web_push: createPushChannel({ sendPush, appOrigin: config.appOrigin }),
