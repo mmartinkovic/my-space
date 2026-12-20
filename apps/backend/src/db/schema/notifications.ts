@@ -77,6 +77,11 @@ export const notification = pgTable(
     dedupeKey: text().notNull().unique('notification_dedupe_key_unique'),
     status: notificationStatusEnum().notNull().default('pending'),
     scheduledFor: instant().notNull(),
+    /**
+     * When it was due before quiet hours moved it; NULL = not deferred. New quiet hours put a
+     * deferred notification back to this time, so the dispatcher decides again.
+     */
+    deferredFrom: instant(),
     /** NULL = never expires. */
     expiresAt: instant(),
     /** The sport event of a kickoff/session reminder or result; required for those types. */

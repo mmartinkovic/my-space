@@ -126,6 +126,8 @@ event/deadline/settings change ──► compute desired notifications (core-dom
                                        · no longer desired (cancelled/postponed/deleted) → cancelled
                                        · cancelled & desired again → pending (attempts reset)
                                        · already expired → not desired; sending/sent/failed/expired untouched
+quiet hours changed ──► same transaction: pending with deferred_from → scheduled_for = deferred_from
+                                   (the next tick decides again with the new window)
           └────────────────────────────────────────────────┘
 dispatch tick (every minute):
   BEGIN; SELECT … WHERE status='pending' AND scheduled_for<=now()
@@ -134,7 +136,8 @@ dispatch tick (every minute):
   for each:
     1. expired? (expires_at <= now) → status=expired
     2. quiet hours? (core-domain isInQuietHours, type not exempt)
-         → defer: scheduled_for = quiet end; if >= expires_at → expired
+         → defer: scheduled_for = quiet end, deferred_from = the first scheduled_for;
+           if >= expires_at → expired
        (steps 1–2 = core-domain decideDispatch → send | defer until | expire)
     3. no channel enabled for the type → expired; else mark sending, attempts + 1; COMMIT
     4. load fresh context (event, spoiler state, locale)
@@ -150,6 +153,7 @@ dispatch tick (every minute):
 Guarantees:
 - **No duplicates**: `notification.dedupe_key` unique; per-channel `notification_delivery` unique; a crash between send and record can at worst duplicate one channel message (accepted, logged as "resuming interrupted notification"), and so can a Telegram or push request whose answer is lost, because it counts as failed.
 - **Nothing gets stuck**: a notification left `sending` by a dead process is claimed again after 10 minutes and skips the channels that have delivered; a worker that is stopped gives the ones it has not started back as pending.
+- **Quiet hours changes miss nothing**: a tick share-locks `app_settings` while it decides, and the settings update locks the same row first, so a deferral by the old window is either visible to the update or made with the new one.
 - **Spoiler safety**: content is rendered at send time from current spoiler state; result notifications for spoiler-protected sports never contain the score (they say "finished" + "Watched" button).
 - **No stale alerts**: pre-event notifications have `expires_at = event start`; after downtime they expire instead of firing late.
 

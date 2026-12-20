@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import type { NotificationParams } from '@projectu/core-schemas';
-import { asc, eq } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { asc, eq, sql } from 'drizzle-orm';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { botApiErrorReply, sentMessageReply, startFakeBotApi } from '../../../test/bot-api.ts';
 import { createTestDatabase } from '../../../test/db.ts';
 import { createPushReceiver, startFakePushService } from '../../../test/push-service.ts';
@@ -30,6 +30,7 @@ import {
   type NotificationRenderer,
 } from './dispatcher.ts';
 import { renderNotification } from './render.ts';
+import { createNotificationSettingsRepository } from './settings.repository.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
@@ -187,6 +188,16 @@ const deliveriesOf = (id: string) =>
     .from(notificationDelivery)
     .where(eq(notificationDelivery.notificationId, id))
     .orderBy(asc(notificationDelivery.channel));
+
+/** Resolves once that many connections to this database wait for a lock. */
+const waitForLockWaiters = (count: number) =>
+  vi.waitFor(async () => {
+    const { rows } = await db.execute(
+      sql`SELECT pid FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    expect(rows).toHaveLength(count);
+  });
 
 /** Titles of the pushes received, which are the notification ids. */
 const pushedTitles = () =>
@@ -372,6 +383,7 @@ describe('quiet hours and expiry', () => {
     expect(await stored(id)).toMatchObject({
       status: 'pending',
       scheduledFor: morning,
+      deferredFrom: night,
       attempts: 0,
     });
 
@@ -379,8 +391,76 @@ describe('quiet hours and expiry', () => {
     expect(pushService.received).toEqual([]);
 
     await tickAt(morning);
-    expect(await stored(id)).toMatchObject({ status: 'sent', sentAt: morning });
+    expect(await stored(id)).toMatchObject({
+      status: 'sent',
+      sentAt: morning,
+      deferredFrom: null,
+    });
     expect(pushedTitles()).toEqual([id]);
+  });
+
+  it('keeps the first original time when it defers again', async () => {
+    const firstDue = after(night, -60);
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      scheduledFor: night,
+      deferredFrom: firstDue,
+    });
+
+    await tickAt(night);
+
+    expect(await stored(id)).toMatchObject({ scheduledFor: morning, deferredFrom: firstDue });
+  });
+
+  it('plans a retry of a deferred notification without the original time', async () => {
+    pushService.replyTo(endpoint, { status: 500 });
+    const id = await insert({
+      dedupeKey: 'deadline:1:1',
+      scheduledFor: morning,
+      deferredFrom: night,
+    });
+
+    await tickAt(morning);
+
+    expect(await stored(id)).toMatchObject({
+      status: 'pending',
+      scheduledFor: after(morning, 1),
+      deferredFrom: null,
+      attempts: 1,
+    });
+  });
+
+  it('lets no change of the quiet hours miss a deferral in progress', async () => {
+    const id = await insert({ dedupeKey: 'deadline:1:1', scheduledFor: night });
+    now = night;
+    const settings = createNotificationSettingsRepository(db);
+    const { quietHours: seeded } = await settings.read();
+    const locked = Promise.withResolvers<undefined>();
+    const unlock = Promise.withResolvers<undefined>();
+    // Holds the dispatcher after it has read the settings, when it reads the channels.
+    const blocking = db.transaction(async (transaction) => {
+      await transaction.execute(sql`LOCK TABLE ${notificationPreference}`);
+      locked.resolve(undefined);
+      await unlock.promise;
+    });
+    await locked.promise;
+
+    try {
+      const dispatching = tick();
+      await waitForLockWaiters(1);
+      const updating = settings.update({
+        changes: { quietHours: { start: '22:00', end: '06:00' } },
+        now: night,
+      });
+      await waitForLockWaiters(2);
+      unlock.resolve(undefined);
+      await Promise.all([blocking, dispatching, updating]);
+
+      expect(await stored(id)).toMatchObject({ scheduledFor: night, deferredFrom: night });
+    } finally {
+      unlock.resolve(undefined);
+      await settings.update({ changes: { quietHours: seeded }, now: night });
+    }
   });
 
   it('sends an exempt type during quiet hours', async () => {

@@ -31,7 +31,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 
 ## Settings API
 - `GET /api/notifications/settings` → `{ quietHours: { start, end }, preferences: { type, channel, enabled }[] }`: times as `HH:mm`, all 16 type × channel pairs, a pair without a row as disabled.
-- `PATCH /api/notifications/settings` takes `quietHours` (both times) and / or the `preferences` to change, stores them in one transaction and answers the full settings. Pairs left out keep their state. An empty body, an empty list or the same pair twice is refused with 400. Full session, no step-up.
+- `PATCH /api/notifications/settings` takes `quietHours` (both times) and / or the `preferences` to change, stores them in one transaction and answers the full settings. Pairs left out keep their state. An empty body, an empty list or the same pair twice is refused with 400. Full session, no step-up. Changed quiet hours also apply to notifications already deferred (see Assumptions).
 
 ## Assumptions
 - A quiet hours window includes its start and excludes its end: with 22:00–07:00, 22:00 is quiet and 07:00 is not.
@@ -44,7 +44,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 - Retries (P1-02d): when no channel delivers, the notification is tried again after 1, 5 and 15 minutes, then it is failed; no retry is planned past `expires_at`. When one of two channels delivers, the notification counts as sent and the other one is not retried.
 - A due notification whose type has no enabled channel is closed as `expired`, not `cancelled`: a cancelled one would be revived by the next planning run, and switching a channel on later would send old notifications.
 - The channels are read when a notification is sent, so a change of the matrix also applies to notifications planned or deferred earlier.
-- New quiet hours count from the next dispatcher run. A notification already deferred keeps the end of the old window as its time until P1-02e2 moves it.
+- New quiet hours count from the next dispatcher run, also for notifications already deferred (P1-02e2): the change puts them back to the time they were due before the deferral, and the next run sends them, defers them to the new end or closes them as expired. Saving the same quiet hours again or changing only the matrix moves nothing, and a planned retry keeps its time.
 - After a crash while sending, the notification is resumed 10 minutes later, for the channels that have not delivered yet.
 - Telegram messages (P1-03b1) show the title in bold and the body below it. A title over 256 characters is shortened with "…", then the body, so that the whole message fits Telegram's 4096 characters.
 - A Telegram message whose answer is lost (timeout, broken connection) counts as failed like any other error. If no other channel delivered, the retry may send it a second time: the Bot API has no key to recognise a repeated message.

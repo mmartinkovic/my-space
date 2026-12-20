@@ -29,7 +29,11 @@ export type DeliveryResult =
     };
 
 export type DispatchRepository = {
-  readonly readSettings: () => Promise<DispatchSettings>;
+  /**
+   * Reads the settings and keeps them from changing until the transaction ends. Without the lock,
+   * quiet hours changed meanwhile would miss a notification this tick defers by the old ones.
+   */
+  readonly lockSettings: () => Promise<DispatchSettings>;
   /** Channels switched on per type (`notification_preference`); a missing row means disabled. */
   readonly enabledChannels: () => Promise<ReadonlyMap<NotificationType, readonly Channel[]>>;
   /**
@@ -42,10 +46,14 @@ export type DispatchRepository = {
     readonly interruptedBefore: Date;
     readonly limit: number;
   }) => Promise<readonly NotificationRow[]>;
+  /** Clears `deferredFrom` unless it is given: only a deferral has one. */
   readonly update: (input: {
     readonly id: string;
     readonly values: Partial<
-      Pick<NotificationRow, 'status' | 'scheduledFor' | 'attempts' | 'lastError' | 'sentAt'>
+      Pick<
+        NotificationRow,
+        'status' | 'scheduledFor' | 'deferredFrom' | 'attempts' | 'lastError' | 'sentAt'
+      >
     >;
     readonly now: Date;
   }) => Promise<void>;
@@ -75,7 +83,7 @@ const unfinishedDeliveryError = 'Interrupted before the result was recorded';
 
 /** Persistence of the dispatcher (ARCHITECTURE.md §5); the planners have their own repository. */
 export const createDispatchRepository = (db: Database | Transaction): DispatchRepository => ({
-  readSettings: async () => {
+  lockSettings: async () => {
     const [settings] = await db
       .select({
         locale: appSettings.locale,
@@ -83,7 +91,8 @@ export const createDispatchRepository = (db: Database | Transaction): DispatchRe
         quietHoursStart: appSettings.quietHoursStart,
         quietHoursEnd: appSettings.quietHoursEnd,
       })
-      .from(appSettings);
+      .from(appSettings)
+      .for('share');
     if (settings === undefined) {
       throw new Error('app_settings has no row');
     }
@@ -120,7 +129,7 @@ export const createDispatchRepository = (db: Database | Transaction): DispatchRe
   update: async ({ id, values, now }) => {
     await db
       .update(notification)
-      .set({ ...values, updatedAt: now })
+      .set({ deferredFrom: null, ...values, updatedAt: now })
       .where(eq(notification.id, id));
   },
 

@@ -135,6 +135,7 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 | `dedupe_key` | `text` | `UNIQUE` (formats in ARCHITECTURE.md §5) |
 | `status` | `notification_status` | default `pending` |
 | `scheduled_for` | `timestamptz` | |
+| `deferred_from` | `timestamptz NULL` | when it was due before quiet hours moved it (a second deferral keeps the first value); NULL = not deferred. Cleared when the dispatcher does anything but defer it, and when a planner reschedules, cancels or revives it, so a planned retry never has it. New quiet hours put pending rows back to this time (P1-02e2) |
 | `expires_at` | `timestamptz NULL` | NULL = never expires; `CHECK (expires_at IS NULL OR expires_at > created_at)` |
 | `sport_event_id` | uuid NULL | FK `sport_event` ON DELETE CASCADE |
 | `deadline_id` | uuid NULL | FK `deadline` ON DELETE CASCADE |

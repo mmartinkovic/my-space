@@ -4,9 +4,9 @@ import {
   type NotificationPreference,
   type NotificationSettings,
 } from '@projectu/core-schemas';
-import { sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../db/client.ts';
-import { appSettings, notificationPreference } from '../../db/schema/index.ts';
+import { appSettings, notification, notificationPreference } from '../../db/schema/index.ts';
 
 /** Changed parts only; a part or a pair left out keeps its value. */
 export type NotificationSettingsChanges = {
@@ -18,7 +18,11 @@ export type NotificationSettingsChanges = {
 /** The channel matrix (`notification_preference`) and the quiet hours (`app_settings`). */
 export type NotificationSettingsRepository = {
   readonly read: () => Promise<NotificationSettings>;
-  /** Applies all changes in one transaction and returns the settings after it. */
+  /**
+   * Applies all changes in one transaction and returns the settings after it. Changed quiet hours
+   * also put the notifications deferred by the old ones back to their original time, so the next
+   * dispatcher run decides again.
+   */
   readonly update: (input: {
     readonly changes: NotificationSettingsChanges;
     readonly now: Date;
@@ -55,6 +59,13 @@ const readPreferences = async (db: Database | Transaction): Promise<Notification
   );
 };
 
+const undoDeferrals = async (transaction: Transaction, now: Date): Promise<void> => {
+  await transaction
+    .update(notification)
+    .set({ scheduledFor: sql`${notification.deferredFrom}`, updatedAt: now })
+    .where(and(eq(notification.status, 'pending'), isNotNull(notification.deferredFrom)));
+};
+
 export const createNotificationSettingsRepository = (
   db: Database,
 ): NotificationSettingsRepository => ({
@@ -65,7 +76,8 @@ export const createNotificationSettingsRepository = (
 
   update: ({ changes: { quietHours, preferences }, now }) =>
     db.transaction(async (transaction) => {
-      // Concurrent updates run one after another, so each returns what it has just stored.
+      // Concurrent updates run one after another, so each returns what it has just stored. The
+      // dispatcher locks the row too, so no deferral by the old quiet hours is missed below.
       const storedQuietHours = await readQuietHours(transaction, { lock: true });
       if (quietHours !== undefined) {
         await transaction.update(appSettings).set({
@@ -73,6 +85,12 @@ export const createNotificationSettingsRepository = (
           quietHoursEnd: quietHours.end,
           updatedAt: now,
         });
+        if (
+          quietHours.start !== storedQuietHours.start ||
+          quietHours.end !== storedQuietHours.end
+        ) {
+          await undoDeferrals(transaction, now);
+        }
       }
       if (preferences !== undefined) {
         await transaction

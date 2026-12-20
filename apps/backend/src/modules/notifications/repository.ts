@@ -77,21 +77,28 @@ export const createNotificationRepository = (
   reschedule: async ({ id, notification: values, now }) => {
     await db
       .update(notification)
-      .set({ ...values, updatedAt: now })
+      .set({ ...values, deferredFrom: null, updatedAt: now })
       .where(and(eq(notification.id, id), eq(notification.status, 'pending')));
   },
 
   revive: async ({ id, notification: values, now }) => {
     await db
       .update(notification)
-      .set({ ...values, status: 'pending', attempts: 0, lastError: null, updatedAt: now })
+      .set({
+        ...values,
+        status: 'pending',
+        deferredFrom: null,
+        attempts: 0,
+        lastError: null,
+        updatedAt: now,
+      })
       .where(and(eq(notification.id, id), eq(notification.status, 'cancelled')));
   },
 
   cancelPending: async ({ id, now }) => {
     await db
       .update(notification)
-      .set({ status: 'cancelled', updatedAt: now })
+      .set({ status: 'cancelled', deferredFrom: null, updatedAt: now })
       .where(and(eq(notification.id, id), eq(notification.status, 'pending')));
   },
 });
