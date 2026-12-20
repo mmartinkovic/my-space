@@ -333,7 +333,7 @@ export const en = {
       },
       telegram: {
         title: 'Telegram',
-        intro:
+        testIntro:
           'A test message from the bot arrives in your Telegram chat, even during quiet hours.',
         test: 'Send test message',
         testing: 'Sending…',
@@ -346,6 +346,28 @@ export const en = {
         },
         notConfigured:
           'The bot is not set up on the server: the bot token or the chat ID is missing.',
+        webhook: {
+          loading: 'Checking the bot…',
+          retry: 'Try again',
+          status: {
+            'not-configured':
+              'The server does not accept messages for the bot. The .env file must contain TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and TELEGRAM_ALLOWED_CHAT_ID.',
+            unreachable:
+              'The bot could not be checked: the server got no usable answer from Telegram.',
+            registered: 'Telegram delivers the messages you send to the bot to this app.',
+            'other-url':
+              'Telegram delivers messages for the bot to another address, not to this app.',
+            'not-registered': 'Telegram does not know where to deliver messages for the bot.',
+          },
+          pendingUpdates: 'Waiting for delivery',
+          lastDeliveryError: 'Last delivery error',
+          lastDeliveryErrorAt: 'Time of the error',
+          noDeliveryError: 'Telegram reports no delivery error.',
+          findChatId: 'Send /start to the bot. This command on the server then prints the chat ID:',
+          registerAfterRestart:
+            'After completing .env and restarting the backend, run on the server:',
+          register: 'This command on the server sets the address of this app:',
+        },
       },
       matrix: {
         title: 'Where notifications go',

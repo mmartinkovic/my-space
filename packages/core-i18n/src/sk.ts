@@ -450,7 +450,7 @@ export const sk = {
       },
       telegram: {
         title: 'Telegram',
-        intro:
+        testIntro:
           'Testovacia správa od bota príde do tvojho chatu v Telegrame, aj počas tichých hodín.',
         test: 'Poslať testovaciu správu',
         testing: 'Posielam…',
@@ -463,6 +463,28 @@ export const sk = {
           unreachable: 'Server nedostal od Telegramu použiteľnú odpoveď. Skús to neskôr.',
         },
         notConfigured: 'Bot nie je na serveri nastavený: chýba token bota alebo ID chatu.',
+        /** Whether messages sent to the bot reach this app (`GET /api/telegram/status`). */
+        webhook: {
+          loading: 'Zisťujem stav bota…',
+          retry: 'Skúsiť znova',
+          /** One text per `status` of the response. */
+          status: {
+            'not-configured':
+              'Server správy pre bota neprijíma. V súbore .env musia byť TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET a TELEGRAM_ALLOWED_CHAT_ID.',
+            unreachable:
+              'Stav bota sa nepodarilo zistiť: server nedostal od Telegramu použiteľnú odpoveď.',
+            registered: 'Správy, ktoré pošleš botovi, doručuje Telegram tejto aplikácii.',
+            'other-url': 'Telegram doručuje správy pre bota na inú adresu, nie tejto aplikácii.',
+            'not-registered': 'Telegram nevie, kam má správy pre bota doručovať.',
+          },
+          pendingUpdates: 'Čaká na doručenie',
+          lastDeliveryError: 'Posledná chyba doručenia',
+          lastDeliveryErrorAt: 'Čas chyby',
+          noDeliveryError: 'Telegram nehlási žiadnu chybu doručenia.',
+          findChatId: 'Pošli botovi /start. ID chatu potom vypíše tento príkaz na serveri:',
+          registerAfterRestart: 'Po doplnení .env a reštarte backendu spusti na serveri:',
+          register: 'Adresu tejto aplikácie nastaví tento príkaz na serveri:',
+        },
       },
       matrix: {
         title: 'Kam chodia upozornenia',

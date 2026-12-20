@@ -36,6 +36,13 @@ Assumptions (2026-12-20):
 - The 5 s limit covers the request. Before it, the call can wait for other calls to Telegram in the shared limiter (1.1 s each).
 - A failed check counts as a failure of the `telegram` source on the System page, like any other call.
 
+In Settings → Notifications (P1-04b5) the "Telegram" section shows the state in words, the number of waiting updates and the last delivery error with its time. When messages do not reach the app, it also shows the commands to run on the server: `telegram:whoami` and `telegram:set-webhook` for `not-configured`, only `telegram:set-webhook` for `other-url` and `not-registered`.
+
+Assumptions (P1-04b5, 2026-12-20):
+- `not-configured`, `other-url` and `not-registered` use the `warning` colour, `unreachable` the `accent` like a failed request, with a button to try again.
+- The text of the delivery error is shown as Telegram wrote it, in English.
+- The test message stays available in every state: it needs no webhook.
+
 ## System page
 - Data sources: last success/failure, consecutive failures, last error.
 - Jobs: failed jobs in the last 7 days (name, error, time), next scheduled runs.
