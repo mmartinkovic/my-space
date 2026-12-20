@@ -20,7 +20,13 @@
 - Converting fails validation → item stays open.
 - Target deadline later deleted → item keeps `converted` status with null reference ("target deleted").
 
+## Assumptions (P2-03a2, 2026-12-20)
+- A link ends at whitespace, quotes or angle brackets. Punctuation after it and a closing bracket it did not open are not part of it; the scheme is stored in lower case, the rest as typed.
+- `http(s)` inside a compound scheme (`git+https://`) counts as another scheme and is ignored, and so is a domain without a scheme (`www.example.com`).
+- `GET /api/inbox` takes `view` = `open` (default) or `history`.
+- Only an open item can be archived or converted; an item in any status can be deleted. Deleting a converted item keeps its deadline.
+
 ## Acceptance criteria
 - [ ] Capture from app and Telegram both appear in the inbox.
-- [ ] Conversion is atomic (integration test: failing deadline insert leaves item open).
-- [ ] URL extraction unit-tested (no URL, one URL, multiple URLs → first, non-http schemes ignored).
+- [x] Conversion is atomic (integration test: failing deadline insert leaves item open).
+- [x] URL extraction unit-tested (no URL, one URL, multiple URLs → first, non-http schemes ignored).
