@@ -24,6 +24,11 @@
 - Backups: last `backup_run`.
 - App version (git SHA from image label), DB size.
 
+## Assumptions (P1-02e5, 2026-12-20)
+- The notifications stand last on the System page, below the server facts: they load on their own, and up to 100 rows above the other sections would push those out of sight.
+- An `expired` notification uses the `warning` colour (it was not sent, but nothing broke), a `failed` one the `accent`.
+- The error of an attempt before the successful one is not shown for a `sent` notification.
+
 ## Acceptance criteria
 - [ ] Every setting change validated by zod and reflected immediately in scheduling (re-plan where relevant).
 - [ ] Language switch changes UI and next notification texts.

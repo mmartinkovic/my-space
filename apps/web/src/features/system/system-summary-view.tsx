@@ -36,7 +36,7 @@ const statusColors: Readonly<Record<BackupStatus, string>> = {
 type TimeProps = { readonly locale: Locale; readonly instant: string | null };
 
 /** A stored instant in the display zone, or "Never" for one that has not happened. */
-const Time = ({ locale, instant }: TimeProps) =>
+export const Time = ({ locale, instant }: TimeProps) =>
   instant === null ? (
     getDictionary(locale).system.never
   ) : (
@@ -47,7 +47,7 @@ const Time = ({ locale, instant }: TimeProps) =>
 
 type DetailsProps = { readonly rows: readonly (readonly [label: string, value: ReactNode])[] };
 
-const Details = ({ rows }: DetailsProps) => (
+export const Details = ({ rows }: DetailsProps) => (
   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
     {rows.map(([label, value]) => (
       <div key={label} className="contents">
@@ -64,7 +64,7 @@ type SectionProps = {
   readonly children: ReactNode;
 };
 
-const Section = ({ title, intro, children }: SectionProps) => {
+export const Section = ({ title, intro, children }: SectionProps) => {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">

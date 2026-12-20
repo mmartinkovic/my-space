@@ -65,7 +65,7 @@ All of the above editable in Settings → Notifications (type × channel matrix,
 ## Edge cases
 - Event time changes after planning → pending notification rescheduled; already-sent kickoff notification is not resent.
 - Event cancelled/postponed → pending notifications cancelled; optional Telegram info message "Match postponed".
-- All push subscriptions dead (iOS evicted) → delivery fails, Telegram still delivers (for types routed to both); System page shows "no active push subscription".
+- All push subscriptions dead (iOS evicted) → delivery fails, Telegram still delivers (for types routed to both); the System page says that notifications are not enabled on any device and links to Settings → Notifications.
 - Server down over a scheduled time → after restart, overdue but unexpired notifications are sent; expired ones are not.
 
 ## Acceptance criteria
