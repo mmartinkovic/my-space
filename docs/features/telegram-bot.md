@@ -40,6 +40,8 @@ Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount acc
 ## Assumptions
 - `/pomoc` is the Slovak alias of `/help`; `/start` has none (P1-04b1).
 - A message that starts with `/` and a name is always a command, so a typo such as `/ntoe` gets the unknown-command hint and is not saved as a note. A `/` alone or followed by a space is plain text (P1-04b1).
+- `/start` and `/help` give the same reply: a bold heading and one line per command with its aliases and description (`telegram.commands` in core-i18n, reused by `setMyCommands`). Until `/note` exists (P2-04), plain text gets a hint to send `/help` and is not stored. Messages without text and button presses get no reply (P1-04b2).
+- The language of a reply is read after the commit, so a reply always uses the current `app_settings.locale` (P1-04b2).
 
 ## Edge cases
 - Message edited → `edited_message` not subscribed; ignored.
