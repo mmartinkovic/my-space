@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { startOfLocalDay, startOfLocalMonth, toUtcInstant } from './zone.ts';
+import { localTimeOf, startOfLocalDay, startOfLocalMonth, toUtcInstant } from './zone.ts';
 
 const zone = 'Europe/Bratislava';
 
@@ -85,6 +85,27 @@ describe('toUtcInstant', () => {
 
   it('rejects an unknown zone', () => {
     expect(() => convert('2027-01-05 12:00', 'Europe/Nowhere')).toThrow(RangeError);
+  });
+});
+
+describe('localTimeOf', () => {
+  it.each([
+    ['winter time', '2026-12-20T22:59:00.000Z', '23:59'],
+    ['summer time', '2026-07-15T21:59:00.000Z', '23:59'],
+    ['local midnight', '2026-12-20T23:00:00.000Z', '00:00'],
+    ['a one-digit hour', '2026-12-20T07:05:00.000Z', '08:05'],
+    ['seconds cut off', '2026-12-20T07:05:59.999Z', '08:05'],
+    ['just before the spring jump', '2027-03-28T00:59:00.000Z', '01:59'],
+    ['at the spring jump', '2027-03-28T01:00:00.000Z', '03:00'],
+    ['first pass of the repeated hour', '2027-10-31T00:30:00.000Z', '02:30'],
+    ['second pass of the repeated hour', '2027-10-31T01:30:00.000Z', '02:30'],
+    ['after the autumn change', '2027-10-31T02:00:00.000Z', '03:00'],
+  ])('reads the wall clock (%s)', (_case, instant, time) => {
+    expect(localTimeOf({ instant: new Date(instant), zone })).toBe(time);
+  });
+
+  it('rejects an invalid instant', () => {
+    expect(() => localTimeOf({ instant: new Date('nope'), zone })).toThrow(RangeError);
   });
 });
 

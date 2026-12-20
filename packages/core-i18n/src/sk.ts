@@ -3,6 +3,9 @@ import { pluralSk } from './plural.ts';
 
 type Count = { count: number };
 
+/** A length of time that is already formatted, e.g. "2 d 4 h". */
+type Amount = { amount: string };
+
 type Max = { max: number };
 
 type OnDate = { date: string };
@@ -76,6 +79,15 @@ export const sk = {
         count,
         pluralSk(count, { one: 'minúta', few: 'minúty', many: 'minúty', other: 'minút' }),
       ),
+  },
+  /** Parts of `formatCountdown`. */
+  countdown: {
+    days: ({ count }: Count) => withNumber(count, 'd'),
+    hours: ({ count }: Count) => withNumber(count, 'h'),
+    minutes: ({ count }: Count) => withNumber(count, 'min'),
+    now: 'teraz',
+    remaining: ({ amount }: Amount) => `o ${amount}`,
+    overdue: ({ amount }: Amount) => `${amount} po termíne`,
   },
   pwa: {
     /** Shown by the service worker when the server cannot be reached. */

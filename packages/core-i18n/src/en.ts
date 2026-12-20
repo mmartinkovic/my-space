@@ -21,6 +21,14 @@ export const en = {
     hours: ({ count }) => withNumber(count, pluralEn(count, { one: 'hour', other: 'hours' })),
     minutes: ({ count }) => withNumber(count, pluralEn(count, { one: 'minute', other: 'minutes' })),
   },
+  countdown: {
+    days: ({ count }) => withNumber(count, 'd'),
+    hours: ({ count }) => withNumber(count, 'h'),
+    minutes: ({ count }) => withNumber(count, 'min'),
+    now: 'now',
+    remaining: ({ amount }) => `in ${amount}`,
+    overdue: ({ amount }) => `overdue by ${amount}`,
+  },
   pwa: {
     offline: {
       title: 'You are offline',

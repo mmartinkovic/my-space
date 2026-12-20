@@ -65,11 +65,17 @@ export const toUtcInstant = (input: LocalDateTime): Date => {
   return new Date(occurrences.length > 0 ? Math.min(...occurrences) : wallClock - offsetBefore);
 };
 
-/** The zone's calendar date (`YYYY-MM-DD`) at the instant. */
-export const localDateOf = ({ instant, zone }: ZonedInstant): string => {
+/** The zone's wall clock at the instant as `YYYY-MM-DDTHH:mm:ss.sssZ`; the `Z` has no meaning. */
+const wallClockOf = ({ instant, zone }: ZonedInstant): string => {
   const epochMs = instant.getTime();
-  return new Date(epochMs + offsetAt(zone, epochMs)).toISOString().slice(0, 10);
+  return new Date(epochMs + offsetAt(zone, epochMs)).toISOString();
 };
+
+/** The zone's calendar date (`YYYY-MM-DD`) at the instant. */
+export const localDateOf = (input: ZonedInstant): string => wallClockOf(input).slice(0, 10);
+
+/** The zone's wall-clock time (`HH:mm`) at the instant, with the seconds cut off. */
+export const localTimeOf = (input: ZonedInstant): string => wallClockOf(input).slice(11, 16);
 
 /** Calendar arithmetic on a `YYYY-MM-DD` date; no zone is involved. */
 export const addLocalDays = (localDate: string, days: number): string =>
