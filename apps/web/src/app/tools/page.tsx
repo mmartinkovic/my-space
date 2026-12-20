@@ -20,6 +20,7 @@ const ToolsPage = async () => {
     { href: '/tools/dns', title: tools.dns.title },
     { href: '/tools/encoders', title: tools.encoders.title },
     { href: '/tools/whoami', title: tools.whoami.title },
+    { href: '/tools/ports', title: tools.ports.title },
   ];
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">

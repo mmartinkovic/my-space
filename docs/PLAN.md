@@ -1339,11 +1339,12 @@ Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a l
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
 - **Notes (done 2026-12-14):** `consts/ports.ts` has `commonPorts` (64 entries in port order, typed `CommonPort`), `CommonPortId` for the notes of P8-04b4 and `searchPorts`; `consts/layers.ts` has `osiLayers` (7 to 1, each with its `tcpIpLayer` and examples) and `tcpIpLayers`. Every entry was compared with the IANA registry CSV of 2026-12-14. The mark is the optional `ianaMismatch`: `otherService` (Oracle 1521, Kubernetes 6443, HTTPS alternate 8443) or `unassigned` (WireGuard 51820). `protocols` lists what the service really uses, not every protocol IANA registers. Also touched: features/network-tools.md.
 
-#### [ ] P8-04b4 Ports & layers UI
+#### [x] P8-04b4 Ports & layers UI
 - **Files:** `apps/web/src/features/tools/ports/**` + tests, `apps/web/src/app/tools/ports/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
 - **Do:** searchable table (port, protocol, service, note) with the search text in the URL params, a message when nothing matches, and the OSI/TCP-IP layer reference below it; sk/en note for every catalogue `id` (a missing note fails the typecheck); linked from the tools page of P8-01c.
 - **Done:** component tests: search filters the table, the search is restored from the URL, empty result shows its message.
 - **Ctx:** features/network-tools.md. **Deps:** P8-04b3, P8-01c, P0-07a
+- **Notes (done 2026-12-20):** `ports-cheat-sheet.tsx` (search field, URL param `search`, message when nothing matches) with `port-table.tsx` and `layer-reference.tsx` (OSI 7 to 1, the TCP/IP cell spans the OSI rows it covers). The note check is `Readonly<Record<CommonPortId, string>>` in the web page rather than an import of `core-nettools` into `core-i18n`, so the dictionaries keep no package dependency; the IANA mark is shown as a sentence under the note (`ianaMismatch` texts). Also touched: features/network-tools.md (Assumptions).
 
 ---
 

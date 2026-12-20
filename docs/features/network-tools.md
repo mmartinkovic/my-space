@@ -42,6 +42,7 @@ All logic in `packages/core-nettools` (pure TS, platform-agnostic), UI in `apps/
 - My IP: an IPv4-mapped IPv6 client (`::ffff:a.b.c.d`) is shown as IPv4; the interface suffix of a link-local address (`%eth0`) is dropped. Header names are shown in lower case, as the server receives them.
 - Ports: the protocols are those the service really uses (SSH is TCP only, although IANA registers UDP too). Entries whose common use differs from the IANA registry are marked: the port is registered for another service (1521, 6443, 8443) or not assigned (51820). The search matches a whole port number (`80` does not find 8080) or a part of the service name.
 - Layers: the TCP/IP model has the four layers of RFC 1122; OSI layers 5–7 map to application, 1–2 to link. TLS is listed under the presentation layer and ARP under the data link layer, as most textbooks do.
+- Ports page: the URL param is `search` and holds the text as typed. A search that matches nothing shows a message in place of the table; the layer reference stays visible. Protocols are shown as `TCP, UDP`; an entry marked against the IANA registry says so under its note.
 
 ## Acceptance criteria
 - [x] Property/table tests for IPv4: `/0`, `/8`, `/24`, `/30`, `/31`, `/32`, invalid octets, leading zeros policy (reject).
