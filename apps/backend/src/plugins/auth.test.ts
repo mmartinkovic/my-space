@@ -18,6 +18,7 @@ import type { NotificationSettingsRoutesOptions } from '../modules/notifications
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
 import type { SpoilerRoutesOptions } from '../modules/sports/spoiler.routes.ts';
 import type { SystemSummaryRoutesOptions } from '../modules/system/summary.routes.ts';
+import type { TelegramStatusRoutesOptions } from '../modules/telegram/status.routes.ts';
 import type { TelegramTestMessageRoutesOptions } from '../modules/telegram/test-message.routes.ts';
 import type { TelegramWebhookRoutesOptions } from '../modules/telegram/webhook.routes.ts';
 import { isPublicRoute, publicRoutes, sessionOf } from './auth.ts';
@@ -131,12 +132,18 @@ const unreachableTelegramTestMessage: TelegramTestMessageRoutesOptions = {
   readLocale: notReached,
 };
 
+/** Telegram status dependencies that are never called: the auth hook rejects first. */
+const unreachableTelegramStatus: TelegramStatusRoutesOptions = {
+  client: { getWebhookInfo: notReached },
+  appOrigin: testAppOrigin,
+};
+
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
  * log, the system summary, deadlines, subjects, notification settings, the notification list,
- * spoilers, Web Push, the Telegram webhook and the Telegram test message) plus two protected probe
- * routes. `onRoute` is attached before any route exists, so it sees every route — the plugins of
- * `buildApp` load only at `ready()`.
+ * spoilers, Web Push, the Telegram webhook, the Telegram test message and the Telegram status) plus
+ * two protected probe routes. `onRoute` is attached before any route exists, so it sees every route
+ * — the plugins of `buildApp` load only at `ready()`.
  */
 const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => {
   const app = buildTestApp({
@@ -154,6 +161,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     push: unreachablePush,
     telegramWebhook: unreachableTelegramWebhook,
     telegramTestMessage: unreachableTelegramTestMessage,
+    telegramStatus: unreachableTelegramStatus,
   });
   if (onRoute !== undefined) {
     app.addHook('onRoute', onRoute);
@@ -226,6 +234,7 @@ describe('route enumeration', () => {
         'DELETE /api/push/subscriptions/:id',
         'POST /api/push/test',
         'POST /api/telegram/test',
+        'GET /api/telegram/status',
         'GET /api/tools/whoami',
       ]),
     );

@@ -209,6 +209,10 @@ Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, 
 - `callback_query?`: `CallbackQuery{id, from.id, message?, data?}`. `message` is a `Message` or, when deleted or otherwise inaccessible, an `InaccessibleMessage{chat, message_id, date: 0}`; it is missing for buttons of inline messages, `data` for game buttons.
 - Update types outside `allowed_updates` can still arrive for a short time after `setWebhook`. Any status other than 2xx makes Telegram repeat the request.
 
+**`WebhookInfo`** (result of `getWebhookInfo`, which has no parameters; verified 2026-12-20 in the docs and in Telegram's own server, [tdlib/telegram-bot-api](https://github.com/tdlib/telegram-bot-api) `Client.cpp`):
+- Read by the app: `url` (empty when no webhook is set), `pending_update_count` (updates awaiting delivery), `last_error_date?` (Unix time) and `last_error_message?` (human-readable) of the most recent failed delivery. The server sends both error fields or neither, and clears them when a webhook is set or removed; a later successful delivery does not clear them.
+- Not read: `has_custom_certificate`, `ip_address?`, `last_synchronization_error_date?`, `max_connections?`, `allowed_updates?`. The secret is not part of the result.
+
 **HTML formatting** (`parse_mode: "HTML"`, "Formatting options" → "HTML style", verified 2026-12-11):
 - Supported tags only: `b`/`strong`, `i`/`em`, `u`/`ins`, `s`/`strike`/`del`, `span class="tg-spoiler"`/`tg-spoiler`, `a href`, `tg-emoji emoji-id`, `tg-time unix format`, `code`, `pre` (language via nested `<code class="language-…">`), `blockquote` (optionally `expandable`).
 - Every `<`, `>` and `&` that is not part of a tag or entity must be replaced by `&lt;`, `&gt;`, `&amp;`. All numeric entities are supported; the only named entities are `&lt;`, `&gt;`, `&amp;`, `&quot;`.

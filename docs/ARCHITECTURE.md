@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|
 | Caddy | TLS termination, HSTS, path routing (`/api/*`, `/ical/*` → backend; rest → web), request size limits, access log | contain app logic |
 | `apps/web` | UI, PWA manifest, service worker, push subscription UI, passkey ceremonies (browser side), client-side tools (subnet calc, DoH, hashes) | call keyed external APIs, hold secrets, implement business rules (those live in `core-domain`) |
-| `apps/backend` API | Auth, CRUD, read models with spoiler redaction, Telegram webhook, iCal, health | block on external APIs inside a request (reads come from DB/cache) |
+| `apps/backend` API | Auth, CRUD, read models with spoiler redaction, Telegram webhook, iCal, health | block on external APIs inside a request (reads come from DB/cache). One exception: `GET /api/telegram/status` asks Telegram on demand with a 5 s limit, because only Telegram knows the state of the webhook (P1-04b4) |
 | `apps/backend` worker | Sync jobs, notification planning & dispatch, morning brief, cleanup | run in a request handler |
 | PostgreSQL | Data, job queue (`pgboss` schema), API cache | — |
 

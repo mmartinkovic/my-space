@@ -777,11 +777,12 @@ Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router wit
 - **Done:** tests against a local fake Bot API: exact request bodies, no updates, webhook already set, an origin that is not https refused before any call, a failed call exits with an error without the token.
 - **Ctx:** features/telegram-bot.md "Setup", DATA-SOURCES.md §6. **Deps:** P1-04b2
 
-#### [ ] P1-04b4 Webhook status API
+#### [x] P1-04b4 Webhook status API
 - **Files:** `packages/core-schemas/src/{telegram,telegram.test,index}.ts`, `apps/backend/src/integrations/telegram/{client,client.test,schemas}.ts`, `apps/backend/src/modules/telegram/{status.routes.ts,status.routes.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`, `docs/DATA-SOURCES.md` §6, `docs/ARCHITECTURE.md` §1
 - **Do:** verify the `WebhookInfo` fields in the Bot API docs and record them; `getWebhookInfo` in the client; `GET /api/telegram/status` (full session) → `not-configured` | `unreachable` | the state of the webhook (registered for this app's URL, for another URL, or not at all), waiting updates, time and text of the last delivery error. It asks Telegram on demand with a 5 s limit, an exception to "reads come from DB/cache" that ARCHITECTURE.md §1 then names. The response carries neither the token, the secret nor a foreign URL.
 - **Done:** tests with a fake Bot API for every state, a timeout answered with `unreachable`, 401 without a session; the route-enumeration test stays green.
 - **Ctx:** features/settings-and-system.md "Settings", DATA-SOURCES.md §6. **Deps:** P1-04b2, P0-06a
+- **Notes (done 2026-12-20):** `telegramStatusResponseSchema` is a union on `status` with five values: `not-configured`, `unreachable`, `registered` (`pendingUpdateCount`, `lastDeliveryError`), `other-url` and `not-registered` (`pendingUpdateCount`); their meaning and the assumptions are in features/settings-and-system.md "Telegram status". The route exists in every process with the `api` role, so a server without a bot answers `not-configured` instead of 404; `main.ts` passes the client only when the webhook route exists too. `getWebhookInfo({ timeoutMs })` in the client returns the URL (`null` = no webhook), compared with `{APP_ORIGIN}/api/telegram/webhook` after `URL` normalisation. The tests use the documented shape of `WebhookInfo`, not a recorded response (that needs the bot token). Also touched: features/settings-and-system.md.
 
 #### [ ] P1-04b5 Telegram status in Settings
 - **Files:** `apps/web/src/features/telegram/**` + tests, `apps/web/src/app/settings/notifications/page.tsx` (section), `packages/core-i18n/src/{sk,en}.ts`

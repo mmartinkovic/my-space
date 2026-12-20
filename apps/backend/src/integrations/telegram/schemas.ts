@@ -4,6 +4,15 @@ import { z } from 'zod';
 export const telegramResponseSchema = <Result extends z.ZodType>(result: Result) =>
   z.object({ ok: z.literal(true), result });
 
+/** The fields of `WebhookInfo` the app uses; Telegram sends both error fields or neither. */
+export const telegramWebhookInfoSchema = z.object({
+  /** Empty when no webhook is set. */
+  url: z.string(),
+  pending_update_count: z.number().int().nonnegative(),
+  last_error_date: z.number().int().positive().optional(),
+  last_error_message: z.string().optional(),
+});
+
 /** The fields of `Message` the app uses. */
 export const telegramMessageSchema = z.object({
   message_id: z.number().int(),

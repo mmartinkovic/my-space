@@ -35,6 +35,10 @@ import {
   type SystemSummaryRoutesOptions,
 } from './modules/system/summary.routes.ts';
 import {
+  telegramStatusRoutes,
+  type TelegramStatusRoutesOptions,
+} from './modules/telegram/status.routes.ts';
+import {
   telegramTestMessageRoutes,
   type TelegramTestMessageRoutesOptions,
 } from './modules/telegram/test-message.routes.ts';
@@ -103,6 +107,8 @@ export type BuildAppOptions = {
    * allowed chat configured).
    */
   readonly telegramTestMessage: TelegramTestMessageRoutesOptions | undefined;
+  /** Telegram webhook status; `undefined` leaves the route unregistered (no `api` role). */
+  readonly telegramStatus: TelegramStatusRoutesOptions | undefined;
 };
 
 const readinessCheckTimeoutMs = 2000;
@@ -128,6 +134,7 @@ export const buildApp = ({
   push,
   telegramWebhook,
   telegramTestMessage,
+  telegramStatus,
 }: BuildAppOptions) => {
   const app = Fastify({
     logger,
@@ -188,6 +195,9 @@ export const buildApp = ({
   }
   if (telegramTestMessage !== undefined) {
     app.register(telegramTestMessageRoutes, telegramTestMessage);
+  }
+  if (telegramStatus !== undefined) {
+    app.register(telegramStatusRoutes, telegramStatus);
   }
   return app;
 };
