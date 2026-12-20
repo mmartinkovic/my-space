@@ -45,6 +45,12 @@ export type FetchJsonRequest<Schema extends z.ZodType> = {
    * (Telegram: `parameters.retry_after`). A readable `Retry-After` header wins.
    */
   readonly readRetryAfterSeconds?: (json: unknown) => number | undefined;
+  /**
+   * Reads from the headers of any response how many seconds the source must rest because its quota
+   * is used up, for providers that report it (football-data.org). After a `429` it applies when
+   * neither `Retry-After` nor the body has the wait.
+   */
+  readonly readQuotaPauseSeconds?: (headers: Headers) => number | undefined;
   /** Covers the request including its body, not the wait for the limiter. */
   readonly timeoutMs?: number;
   /** Aborts the call, e.g. when the worker stops. */
@@ -90,6 +96,9 @@ const parseRetryAfterHeader = (header: string | null, now: Date): number | undef
   return Number.isNaN(retryAt) ? undefined : Math.max(0, retryAt - now.getTime());
 };
 
+const toWaitMs = (seconds: number | undefined): number | undefined =>
+  seconds !== undefined && Number.isFinite(seconds) && seconds >= 0 ? seconds * 1_000 : undefined;
+
 const parseRetryAfterBody = (
   body: string,
   read: ((json: unknown) => number | undefined) | undefined,
@@ -104,10 +113,7 @@ const parseRetryAfterBody = (
     // Not silent: the default pause applies, and the caller logs the 429 as a failure.
     return undefined;
   }
-  const seconds = read(json);
-  return seconds !== undefined && Number.isFinite(seconds) && seconds >= 0
-    ? seconds * 1_000
-    : undefined;
+  return toWaitMs(read(json));
 };
 
 const describeIssues = (error: z.ZodError): string =>
@@ -155,6 +161,7 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
     headers,
     body: requestBody,
     readRetryAfterSeconds,
+    readQuotaPauseSeconds,
     timeoutMs = defaultTimeoutMs,
     signal,
   }: FetchJsonRequest<Schema>): Promise<IntegrationResult<z.output<Schema>>> => {
@@ -184,13 +191,18 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
         error: timeout.aborted ? { kind: 'timeout', timeoutMs } : { kind: 'network', cause: error },
       };
     }
+    const quotaPauseMs = toWaitMs(readQuotaPauseSeconds?.(response.headers));
     if (response.status === 429) {
       const retryAfterMs =
         parseRetryAfterHeader(response.headers.get('retry-after'), clock()) ??
         parseRetryAfterBody(body, readRetryAfterSeconds) ??
+        quotaPauseMs ??
         defaultPauseMs;
       limiter.pauseFor(retryAfterMs);
       return { ok: false, error: { kind: 'rate-limited', retryAfterMs } };
+    }
+    if (quotaPauseMs !== undefined) {
+      limiter.pauseFor(quotaPauseMs);
     }
     if (response.status === 404 && notFoundSchema !== undefined) {
       const empty = parseBody(body, notFoundSchema);
