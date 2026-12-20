@@ -190,6 +190,95 @@ describe('answerCallbackQuery', () => {
   });
 });
 
+describe('getUpdates', () => {
+  it('returns the newest waiting updates, with null for those without a message', async () => {
+    handler = reply(200, {
+      ok: true,
+      result: [
+        {
+          update_id: 10,
+          message: {
+            message_id: 1,
+            from: { id: chatId, is_bot: false, first_name: 'Owner' },
+            chat: { id: chatId, type: 'private', first_name: 'Owner' },
+            date: 1_772_366_400,
+            text: '/start',
+          },
+        },
+        { update_id: 11, my_chat_member: { chat: { id: chatId, type: 'private' } } },
+      ],
+    });
+
+    const result = await client.getUpdates({ offset: -100 });
+
+    expect(result).toEqual({
+      ok: true,
+      data: [
+        {
+          updateId: 10,
+          message: { chatId, chatType: 'private', sentAt: new Date('2026-03-01T12:00:00Z') },
+        },
+        { updateId: 11, message: null },
+      ],
+    });
+    expect(received).toEqual([
+      {
+        method: 'POST',
+        path: `/bot${token}/getUpdates`,
+        contentType: 'application/json',
+        body: { offset: -100 },
+      },
+    ]);
+  });
+});
+
+describe('setWebhook', () => {
+  it('registers the URL with the secret and the update types', async () => {
+    handler = reply(200, { ok: true, result: true, description: 'Webhook was set' });
+
+    const result = await client.setWebhook({
+      url: new URL('https://app.example.com/api/telegram/webhook'),
+      secretToken: 'secret_token-1',
+      allowedUpdates: ['message'],
+      dropPendingUpdates: true,
+    });
+
+    expect(result).toEqual({ ok: true, data: null });
+    expect(received).toEqual([
+      {
+        method: 'POST',
+        path: `/bot${token}/setWebhook`,
+        contentType: 'application/json',
+        body: {
+          url: 'https://app.example.com/api/telegram/webhook',
+          secret_token: 'secret_token-1',
+          allowed_updates: ['message'],
+          drop_pending_updates: true,
+        },
+      },
+    ]);
+  });
+});
+
+describe('setMyCommands', () => {
+  it('sets the command menu', async () => {
+    handler = reply(200, { ok: true, result: true });
+    const commands = [{ command: 'help', description: 'Shows the command list' }];
+
+    const result = await client.setMyCommands({ commands });
+
+    expect(result).toEqual({ ok: true, data: null });
+    expect(received).toEqual([
+      {
+        method: 'POST',
+        path: `/bot${token}/setMyCommands`,
+        contentType: 'application/json',
+        body: { commands },
+      },
+    ]);
+  });
+});
+
 describe('failures', () => {
   it('pauses for retry_after from the body of a 429 and sends nothing meanwhile', async () => {
     handler = reply(429, {

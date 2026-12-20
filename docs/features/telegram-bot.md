@@ -8,8 +8,8 @@ Source facts: [DATA-SOURCES.md §6](../DATA-SOURCES.md#6-telegram-bot-api).
 
 ## Setup
 1. Create the bot with @BotFather → `TELEGRAM_BOT_TOKEN`.
-2. Find own chat id (send `/start` to the bot; `cli telegram:whoami` prints the last chat id from `getUpdates` *before* the webhook is set) → `TELEGRAM_ALLOWED_CHAT_ID`.
-3. `cli telegram:set-webhook` → `setWebhook(url, secret_token=TELEGRAM_WEBHOOK_SECRET, allowed_updates=["message","callback_query"], drop_pending_updates=true)` + `setMyCommands`.
+2. Find own chat id (send `/start` to the bot; `cli telegram:whoami` prints the id of the last private chat from `getUpdates` *before* the webhook is set) → `TELEGRAM_ALLOWED_CHAT_ID`, then restart the backend.
+3. `cli telegram:set-webhook` → `setWebhook(url, secret_token=TELEGRAM_WEBHOOK_SECRET, allowed_updates=["message","callback_query"], drop_pending_updates=true)` + `setMyCommands`. Run it again whenever a command is added.
 
 ## Commands (Slovak and English aliases; reply language = app locale)
 | Command | Example | Effect |
@@ -42,6 +42,9 @@ Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount acc
 - A message that starts with `/` and a name is always a command, so a typo such as `/ntoe` gets the unknown-command hint and is not saved as a note. A `/` alone or followed by a space is plain text (P1-04b1).
 - `/start` and `/help` give the same reply: a bold heading and one line per command with its aliases and description (`telegram.commands` in core-i18n, reused by `setMyCommands`). Until `/note` exists (P2-04), plain text gets a hint to send `/help` and is not stored. Messages without text and button presses get no reply (P1-04b2).
 - The language of a reply is read after the commit, so a reply always uses the current `app_settings.locale` (P1-04b2).
+- `telegram:whoami` shows the id and the time of the newest private message, and warns when other private chats wrote too, because anyone can write to a bot. It prints no names: a sender chooses them freely (P1-04b3).
+- The bot menu lists each command once, under its name; aliases work but are not listed. It is sent without `language_code`, so a change of the app language needs `telegram:set-webhook` again (P1-04b3).
+- The two CLIs do not touch `data_source_status`; a failed call is printed with Telegram's description (P1-04b3).
 
 ## Edge cases
 - Message edited → `edited_message` not subscribed; ignored.
