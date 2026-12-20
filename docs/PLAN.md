@@ -948,11 +948,37 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Notes (done 2026-12-11):** `createOpenF1Client({ fetchJson, limiter, baseUrl? })` → `fetchSessions({ year })` (`GET /sessions?year=YYYY`, the whole season; years before 2023 throw `RangeError`) → tracked `OpenF1Session[]` (`sessionKey, meetingKey, type, startsAt, endsAt, isCancelled`; testing days left out) and `fetchSessionResult({ sessionKey })` → `OpenF1ResultRow[]` (`driverNumber, position | null, retirement none/dnf/dns/dsq, laps, points | null, timing` overall or Q1–Q3 segments, gap in seconds or laps), classified drivers first. `findOpenF1Session({ sessions, type, startsAt })`: same type, not cancelled, closest start within 24 h. It does not use `country_name` (the plan's `&country_name=…` filter was dropped): OpenF1 and Jolpica name countries differently and the 2026 Miami race start differs by 3 h (DATA-SOURCES.md §4). `createOpenF1Limiter()` (≤ 2 per second, ≤ 27 per minute). OpenF1 answers an empty result with `404 {"detail":"No results found."}`, so `fetchJson` got an optional `notFoundSchema`: a `404` whose body it accepts is a success; *Files* were extended for it. Fixtures are real responses: the 2026 sessions and the session results of the 2026 Abu Dhabi race, Singapore qualifying (`position: "RT"`) and Miami sprint (DSQ, DNS); all 114 published 2026 session results were checked against the schema. Not wired in `main.ts`, no `api_cache` yet: P3-04b creates the client and limiter. `F1SessionType` is declared in `mapper.ts` like in the Jolpica mapper (P3-03b, not merged yet). Also touched: DATA-SOURCES.md §4 (observed fields, empty-result 404, mapping rule, limiter), features/f1.md "Edge cases" (mapping rule).
 - **Ctx:** DATA-SOURCES.md §4. **Deps:** P0-09c
 
-#### [ ] P3-04b `f1.poll-results` job
-- **Files:** `apps/backend/src/modules/f1/poll-results.job.ts`, Jolpica results/qualifying/sprint calls, tests
-- **Do:** fast results from OpenF1 ≥ 35 min after session end, canonical points from Jolpica; `finished_at` set once; result event emitted once.
-- **Done:** integration: OpenF1 first then Jolpica → single finished transition, results merged.
-- **Ctx:** features/f1.md §2. **Deps:** P3-04a, P3-03c
+#### P3-04b `f1.poll-results` job
+Split on 2026-12-20 (size rule) into b1–b4: the Jolpica calls with recorded fixtures, the mapping of an OpenF1 result to our drivers and teams, the storage with a migration, and the job with its polling rule, each with tests, were ~18 files. "Deps: P3-04b" elsewhere means all four are merged. Facts checked against the real APIs on 2026-12-20 that shape the split:
+- Jolpica has results for races, sprints and qualifying only. Practice and sprint qualifying exist only at OpenF1, so its result is the final one there.
+- OpenF1 identifies a driver by number and three-letter code and a team by name, while `f1_driver` and `f1_constructor` need Jolpica's ids and nationality. The season lists of Jolpica (`/{season}/drivers/`, `/{season}/constructors/`) also contain the reserve drivers of practice sessions.
+- Nothing in the tables says whether a stored result is OpenF1's or Jolpica's, so the job could not tell when to stop polling: b3 adds a column for it.
+
+#### [ ] P3-04b1 Jolpica results & season lists
+- **Files:** `apps/backend/src/integrations/jolpica/{client,schemas,mapper}.ts` + their tests, recorded fixtures, `docs/DATA-SOURCES.md` §3
+- **Do:** `fetchRaceResult`, `fetchSprintResult` and `fetchQualifyingResult` (`GET /{season}/{round}/results/`, `/sprint/`, `/qualifying/`), and `fetchSeasonDrivers` / `fetchSeasonConstructors` (`GET /{season}/drivers/`, `/{season}/constructors/`), all with `limit=100` and a check for a cut-off page. No result yet = `200` with `Races: []` → empty list. Result rows carry the driver and constructor with every column of `f1_driver` / `f1_constructor` plus position, grid, points, status, laps, time text and Q1–Q3. `position` is a number for every driver, so "not classified" comes from a `positionText` that is not a number (`R`, `W`). For status `Lapped`, `Time.time` is not the gap to the winner (2026 Australia: a driver one lap down has `+4.593`): show the laps behind the winner instead, as `+1 LAP` / `+N LAPS`. `permanentNumber` is missing for some drivers (2026: Aron, Herta); qualifying rows miss `Q2` / `Q3` of eliminated drivers.
+- **Done:** schema, mapper and client tests on real responses: a race with lapped, retired and not started drivers (2026 round 1), a sprint with a disqualified driver (2026 Miami), a qualifying, both season lists, an empty result; invalid season or round refused without a request.
+- **Ctx:** DATA-SOURCES.md §3, DATA-MODEL.md "F1". **Deps:** P3-03b
+
+#### [ ] P3-04b2 OpenF1 result as our classification
+- **Files:** `apps/backend/src/modules/f1/{openf1-classification,openf1-classification.test}.ts`, `docs/DATA-SOURCES.md` §4
+- **Do:** pure function from `OpenF1ResultRow[]`, `OpenF1Driver[]` and the season lists of b1 to the same row type as b1. Drivers match by three-letter code, **not** by number: in 2026 all 125 sessions matched by code, while the numbers of reserve drivers differed (Aron 97 and 61, Vandoorne 35 and 2). Teams match by name, with a small table for the names that differ (`Red Bull Racing` → `red_bull`, `Racing Bulls` → `rb`, `Alpine` → `alpine`, `Cadillac` → `cadillac`). A row without a match is left out and returned separately, so that the job can log it. Times in seconds become the text formats of Jolpica (`1:23:06.801`, `+2.974`, `1:18.518`; practice: the fastest lap), retirement flags become its status words, missing points become 0, grid stays NULL.
+- **Done:** table-driven tests: race, sprint, practice and qualifying rows, lapped driver, DNF / DNS / DSQ, reserve driver with another number, unknown driver and unknown team, rounding at a full minute.
+- **Ctx:** DATA-SOURCES.md §4, DATA-MODEL.md "F1". **Deps:** P3-04a, P3-04b1
+
+#### [ ] P3-04b3 F1 result storage
+- **Files:** `apps/backend/src/db/schema/f1.ts`, migration, `apps/backend/src/db/schema/f1.int.test.ts`, `apps/backend/src/modules/f1/{results.repository,results.repository.int.test}.ts`, `docs/DATA-MODEL.md`
+- **Do:** new column `f1_session.final_result_at timestamptz NULL` (NULL = no result yet, or only the fast one from OpenF1). Repository: list the sessions to poll (ended, not cancelled or postponed, `final_result_at` NULL, ended at most 12 h ago) with season, round, type and OpenF1 key; store the OpenF1 key; store a result in one transaction: upsert drivers and constructors, replace the rows by delete + insert (P3-03a Notes), set `final_result_at` when the result is final, and on the first result only set `status = 'finished'` and `finished_at = now`. The answer says whether this call finished the session. Lock the session row, so that two runs cannot both finish it. A fast result never replaces a final one, and an empty result is refused.
+- **Done:** int tests: fast then final result → rows replaced, `finished_at` unchanged, finished reported once; final first, then fast → ignored; two drivers swapping positions; two concurrent calls finish once; a session cancelled, already final or over 12 h old is not listed.
+- **Assumption:** `finished_at` is the time of the run that stored the first result (≥ 35 min after the estimated end), not the estimated end: no source gives the real one, and a red-flagged race ends late. The 24 h auto-reveal counts from it, so it can only reveal later, never earlier. `ends_at` keeps its estimate.
+- **Ctx:** DATA-MODEL.md "F1", "Sports". **Deps:** P3-03c, P3-04b1
+
+#### [ ] P3-04b4 `f1.poll-results` job
+- **Files:** `packages/core-domain/src/f1/{result-polling,result-polling.test}.ts`, `packages/core-domain/src/index.ts`, `apps/backend/src/modules/f1/{poll-results.job,poll-results.job.int.test}.ts`, `apps/backend/src/main.ts`, `docs/features/f1.md` §2
+- **Do:** every 10 min. A pure rule decides per session which source to ask: OpenF1 on every run from 35 min after the end until a first result is stored; Jolpica every 30 min in the same window until the final one, for race, sprint and qualifying; nothing after 12 h. With no session in the window no request is sent. OpenF1: map the session once (`findOpenF1Session`; no match is logged), then `fetchSessionResult`, `fetchDrivers` and the season lists → b2 → store as fast result, as final for practice and sprint qualifying. Jolpica: store as final. A failed source or session is logged and does not stop the others. "Result event emitted once": the option `onSessionFinished({ eventId })` is called in the transaction that finishes the session; P3-08c passes the planner there. `main.ts` creates the one OpenF1 client with its limiter and cache and registers the job.
+- **Done:** table tests of the rule (34 / 35 min, 30 min slots, 12 h, session types); integration with local fake providers: OpenF1 first, then Jolpica → one finished transition, one `onSessionFinished` call, canonical points stored; OpenF1 down → Jolpica alone finishes it; practice is final after OpenF1; a run outside every window sends no request.
+- **Assumption:** results of sessions that ended more than 12 h ago are not fetched later (server down, or the season before the first deploy). Phase 7 needs whole seasons and has to plan its own backfill.
+- **Ctx:** features/f1.md §2, DATA-SOURCES.md §3–4. **Deps:** P3-04b2, P3-04b3
 
 ### P3-05 Spoiler mode
 #### [x] P3-05a Spoiler rule
@@ -1015,7 +1041,7 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Ctx:** features/notifications.md "Default routing". **Deps:** P3-08a, P3-02b, P1-02c, P1-03b2
 
 #### [ ] P3-08c F1 notification planner
-- **Files:** `apps/backend/src/modules/f1/notifications.planner.ts`, tests
+- **Files:** `apps/backend/src/modules/f1/notifications.planner.ts`, tests, `apps/backend/src/main.ts` (passes the planner as `onSessionFinished` of P3-04b4)
 - **Done:** integration: session time change reschedules; result notification once.
 - **Ctx:** features/notifications.md. **Deps:** P3-08a, P3-04b, P1-02c, P1-03b2
 
