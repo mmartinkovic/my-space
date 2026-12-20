@@ -140,7 +140,7 @@ Healthchecks ping (success)
 |---|---|
 | Liveness/readiness | Docker healthcheck on `/api/health/ready` (`docker compose ps` shows `healthy`/`unhealthy`; `deploy.sh` waits for it). `restart: unless-stopped` restarts a container whose process exits; plain Docker does **not** restart a container that is only unhealthy |
 | Server/internet down | Healthchecks.io (free; chosen, D6) heartbeat from `system.heartbeat` every 5 min; e-mail after 15 min silence |
-| Backup failure | backup script pings Healthchecks.io `/fail`; System page shows last `backup_run` |
+| Backup failure | backup script pings Healthchecks.io `/fail`; System page shows last `backup_run`; recording a failed backup stores a `system` notification (Telegram by default, after quiet hours, at most one per local day). A failed restore drill creates none |
 | Data source failures | `data_source_status` + Telegram system notification after 3 consecutive failures |
 | Job failures | System page (pg-boss failed jobs, last 7 days) |
 | Logs | `docker compose logs -f backend` (JSON; pipe through `jq`) |

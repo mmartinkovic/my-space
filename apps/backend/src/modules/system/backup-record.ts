@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import type { Database } from '../../db/client.ts';
 import { backupRun, backupRunKindEnum } from '../../db/schema/index.ts';
+import { storeBackupFailureAlert } from '../notifications/system.ts';
 
 /** Longer messages are cut: the System page shows a short summary, the journal has the details. */
 export const backupMessageMaxLength = 1000;
@@ -94,7 +95,10 @@ export const parseBackupRecordArgs = (args: readonly string[]): BackupRecordArgs
     : { ok: false, error: formatIssues(parsed.error) };
 };
 
-/** Stores a finished backup or restore drill run (finished `now`); returns the new row's id. */
+/**
+ * Stores a finished backup or restore drill run (finished `now`); returns the new row's id. A
+ * failed backup also alerts the owner; a failed drill does not, because the owner runs it by hand.
+ */
 export const recordBackupRun = async ({
   db,
   report,
@@ -109,19 +113,24 @@ export const recordBackupRun = async ({
       `the run cannot start (${report.startedAt.toISOString()}) after it finished (${now.toISOString()})`,
     );
   }
-  const [row] = await db
-    .insert(backupRun)
-    .values({
-      kind: report.kind,
-      startedAt: report.startedAt,
-      finishedAt: now,
-      succeeded: report.outcome === 'success',
-      sizeBytes: report.outcome === 'success' ? report.sizeBytes : null,
-      message: report.message ?? null,
-    })
-    .returning({ id: backupRun.id });
-  if (row === undefined) {
-    throw new Error('backup_run insert returned no row');
-  }
-  return row.id;
+  return db.transaction(async (transaction) => {
+    const [row] = await transaction
+      .insert(backupRun)
+      .values({
+        kind: report.kind,
+        startedAt: report.startedAt,
+        finishedAt: now,
+        succeeded: report.outcome === 'success',
+        sizeBytes: report.outcome === 'success' ? report.sizeBytes : null,
+        message: report.message ?? null,
+      })
+      .returning({ id: backupRun.id });
+    if (row === undefined) {
+      throw new Error('backup_run insert returned no row');
+    }
+    if (report.kind === 'backup' && report.outcome === 'failure') {
+      await storeBackupFailureAlert({ db: transaction, at: now });
+    }
+    return row.id;
+  });
 };

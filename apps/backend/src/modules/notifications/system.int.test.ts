@@ -9,7 +9,11 @@ import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createTelegramChannel } from './channels/telegram.ts';
 import { createDispatcher } from './dispatcher.ts';
 import { renderNotification } from './render.ts';
-import { createSecurityAlertSender, createSourceOutageNotifier } from './system.ts';
+import {
+  createSecurityAlertSender,
+  createSourceOutageNotifier,
+  storeBackupFailureAlert,
+} from './system.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
@@ -93,6 +97,23 @@ afterEach(() => {
 afterAll(async () => {
   await botApi.stop();
   await database.drop();
+});
+
+describe('alert on a failed backup', () => {
+  it('waits for the end of quiet hours, then is sent once', async () => {
+    await db.transaction((transaction) => storeBackupFailureAlert({ db: transaction, at: night }));
+
+    await tickAt(night);
+    expect(await storedNotifications()).toMatchObject([
+      { dedupeKey: 'system:backup:2026-12-13', status: 'pending', scheduledFor: morning },
+    ]);
+    expect(botApi.received).toEqual([]);
+
+    await tickAt(morning);
+    await tickAt(after(morning, 1));
+    expect(await storedNotifications()).toMatchObject([{ status: 'sent', sentAt: morning }]);
+    expect(botApi.received).toHaveLength(1);
+  });
 });
 
 describe('alert on a failing source', () => {
