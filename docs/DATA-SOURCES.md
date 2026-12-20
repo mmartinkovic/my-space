@@ -102,6 +102,8 @@ Schedule response, observed on 2026-12-11 (fixtures `apps/backend/src/integratio
 - All numbers are strings (`season`, `round`, `MRData.total`, `Location.lat/long`). The race itself is `date`/`time` on the race object; `Circuit{circuitId, url, circuitName, Location}` is embedded, so the schedule also feeds `f1_circuit`.
 - Sprint weekend = `FirstPractice, SprintQualifying, Sprint, Qualifying`; normal weekend = `FirstPractice, SecondPractice, ThirdPractice, Qualifying`. Keys appear in no fixed order. 2026: 23 rounds, sprints in rounds 2, 4, 5, 9, 12, 17.
 - A season whose calendar is not published yet answers `200` with `total: "0"` and `Races: []` (2027 on 2026-12-11).
+- A cancelled Grand Prix is not marked: it is missing and the later rounds are renumbered (observed on 2026-12-14 in the 2023 schedule: no Emilia Romagna round, Monaco is round 6). A round number therefore does not identify a Grand Prix for good; the sync compares the circuit too (features/f1.md "Edge cases").
+- The schedule is stored in the F1 tables only, not in `api_cache`: they are the last good data when a sync fails.
 - Mapping: `isSprint` = the race has a `Sprint`; `ends_at` estimated per session type (features/f1.md §1).
 - **Assumption:** a session (or race) without `time` is left out of the mapped weekend instead of failing the schedule, because old seasons have no times and a new calendar may list dates before times; the daily sync picks it up once the time is published. A response with `MRData.total` greater than the races received is invalid (cut off by pagination).
 

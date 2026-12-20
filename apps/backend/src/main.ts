@@ -4,6 +4,7 @@ import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
 import { createFetchJson } from './integrations/http/fetch-json.ts';
 import { createSourceStatus, discardSourceOutage } from './integrations/http/source-status.ts';
+import { createJolpicaClient, createJolpicaLimiter } from './integrations/jolpica/client.ts';
 import { createTelegramClient } from './integrations/telegram/client.ts';
 import { createJobRunner, type JobLogger, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
@@ -17,6 +18,7 @@ import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
+import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
@@ -163,6 +165,8 @@ const app = buildApp({
       : undefined,
 });
 
+const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });
+
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
   ? createJobRunner({
       connectionString: config.databaseUrl,
@@ -188,6 +192,7 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
           }),
           log: app.log,
         }),
+        createF1ScheduleSyncJob({ db: database.db, jolpica, clock, log: app.log }),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,
