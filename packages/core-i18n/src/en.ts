@@ -44,6 +44,28 @@ export const en = {
       stale: ({ date }) => `Outdated · updated ${date}`,
     },
   },
+  school: {
+    views: {
+      label: 'Show',
+      open: 'Open',
+      done: 'Done',
+    },
+    subjectFilter: 'Subject',
+    allSubjects: 'All subjects',
+    archivedSubject: ({ name }) => `${name} (archived)`,
+    loading: 'Loading the deadlines…',
+    empty: {
+      open: 'You have no open deadlines.',
+      done: 'Nothing was completed in the last 60 days.',
+    },
+    due: 'Due',
+    completed: 'Completed',
+    priorities: {
+      low: 'Low priority',
+      medium: 'Medium priority',
+      high: 'High priority',
+    },
+  },
   auth: {
     login: {
       title: 'Sign in',

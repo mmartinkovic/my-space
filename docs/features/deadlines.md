@@ -30,6 +30,12 @@
 - The countdown reads "o 2 d 4 h" and "1 d po termíne" in Slovak.
 - "now" also covers the first minute after the due time.
 
+## Assumptions (P2-01b2, 2026-12-20)
+- The School page opens on "Open" of all subjects; the view and the subject filter are not kept between visits.
+- The subject filter also offers archived subjects, marked "(archived)", so done deadlines of past subjects can be found.
+- An open deadline is shown in the accent as soon as its due time has passed, so in its first minute after the due time "now" is in the accent too.
+- A done deadline shows when it was completed instead of a countdown.
+
 ## Acceptance criteria
 - [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
 - [ ] Integration test: updating `due_at` reschedules pending reminders; marking done cancels them.

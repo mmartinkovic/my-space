@@ -17,6 +17,7 @@ describe('isActivePath', () => {
 describe('navItems', () => {
   it('enables only the items whose feature has shipped', () => {
     expect(navItems.filter((item) => item.enabled).map((item) => item.key)).toEqual([
+      'school',
       'tools',
       'settings',
     ]);
