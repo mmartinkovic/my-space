@@ -8,6 +8,8 @@ import { ApiRequestError } from '../../lib/unwrap.ts';
 import { loadErrorMessage } from '../auth/auth-error.ts';
 import { secondaryButtonClassName } from '../auth/guarded-change.tsx';
 import { sendTelegramTestMessage, type SendTelegramTestMessage } from './test-message.ts';
+import { WebhookStatusView } from './webhook-status-view.tsx';
+import { loadTelegramStatus, type LoadTelegramStatus } from './webhook-status.ts';
 
 const requestErrorMessage = (error: Error, locale: Locale): string =>
   // Without the bot token or the chat id the backend does not register the route.
@@ -32,12 +34,19 @@ type TelegramSectionProps = {
   readonly locale: Locale;
   /** Sends the test message; tests pass a fake. */
   readonly sendTestMessage?: SendTelegramTestMessage;
+  /** Reads the webhook status; tests pass a fake. */
+  readonly loadStatus?: LoadTelegramStatus;
 };
 
-/** Settings → Notifications: sends a test message from the Telegram bot (features/notifications.md). */
+/**
+ * Settings → Notifications: whether messages to the Telegram bot reach this app
+ * (features/settings-and-system.md "Telegram status"), and a test message from the bot
+ * (features/notifications.md).
+ */
 export const TelegramSection = ({
   locale,
   sendTestMessage = sendTelegramTestMessage,
+  loadStatus = loadTelegramStatus,
 }: TelegramSectionProps) => {
   const texts = getDictionary(locale).settings.notifications.telegram;
   const headingId = useId();
@@ -45,13 +54,12 @@ export const TelegramSection = ({
   const failure = failureMessage({ result: test.data, error: test.error, locale });
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-lg font-semibold">
-          {texts.title}
-        </h2>
-        <p className="text-muted">{texts.intro}</p>
-      </div>
+      <h2 id={headingId} className="text-lg font-semibold">
+        {texts.title}
+      </h2>
+      <WebhookStatusView locale={locale} loadStatus={loadStatus} />
       <div className="flex flex-col gap-3">
+        <p className="text-muted">{texts.testIntro}</p>
         <button
           type="button"
           disabled={test.isPending}

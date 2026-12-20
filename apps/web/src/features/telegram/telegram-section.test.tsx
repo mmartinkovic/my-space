@@ -11,13 +11,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../../lib/unwrap.ts';
 import { TelegramSection } from './telegram-section.tsx';
 import { createSendTelegramTestMessage, type SendTelegramTestMessage } from './test-message.ts';
+import type { LoadTelegramStatus } from './webhook-status.ts';
 
 afterEach(cleanup);
+
+const loadStatus: LoadTelegramStatus = () =>
+  Promise.resolve({ status: 'registered', pendingUpdateCount: 0, lastDeliveryError: null });
 
 const renderSection = (sendTestMessage: SendTelegramTestMessage, locale: Locale = 'en') => {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TelegramSection locale={locale} sendTestMessage={sendTestMessage} />
+      <TelegramSection locale={locale} sendTestMessage={sendTestMessage} loadStatus={loadStatus} />
     </QueryClientProvider>,
   );
 };
@@ -30,6 +34,14 @@ const clickTest = () => {
 };
 
 describe('TelegramSection', () => {
+  it('shows whether messages to the bot reach the app', async () => {
+    renderSection(fakeSend());
+
+    expect(
+      await screen.findByText('Telegram delivers the messages you send to the bot to this app.'),
+    ).toBeDefined();
+  });
+
   it('sends nothing until the button is pressed', () => {
     const send = fakeSend();
     renderSection(send);
