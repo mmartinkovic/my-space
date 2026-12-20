@@ -161,3 +161,4 @@ Healthchecks ping (success)
 - Off-site backups: Backblaze B2 (owner already has an account). Outage/backup monitoring: Healthchecks.io. *(Owner decision D6.)*
 - B2 lifecycle: hidden 30 days after upload, deleted 7 days after hiding (instead of 1), as a buffer against a compromised server hiding the backups. *(Owner decision, P0-11b, 2026-12-10.)*
 - Correction (P0-11b): §7 earlier said lifecycle "keep only last 30 days" and §3 allowed the apt `rclone`; neither works (see §3 and §7).
+- Telegram sending verified in production: a test message sent from Settings in the PWA on iPhone reaches the owner's Telegram chat. *(Owner check, P1-03b6, 2026-12-20.)*
