@@ -25,6 +25,11 @@ type Position = { number: number };
 /** Numbers of IP addresses. */
 type AddressDemand = { required: number; available: number };
 
+/** Name of a DNS resolver. */
+type Resolver = { resolver: string };
+
+type ResolverStatus = Resolver & { status: number };
+
 type ShownOfTotal = { shown: number; total: number };
 
 type Teams = { home: string; away: string };
@@ -687,6 +692,49 @@ export const sk = {
         multicast: 'Multicast (ff00::/8)',
         globalUnicast: 'Globálna unicast (2000::/3)',
         reserved: 'Rezervovaná',
+      },
+    },
+    dns: {
+      title: 'Vyhľadávanie v DNS',
+      nameLabel: 'Názov',
+      nameHint: 'Doména, napríklad example.com; pri type PTR aj IPv4 alebo IPv6 adresa.',
+      typeLabel: 'Typ záznamu',
+      compare: 'Opýtať sa oboch resolverov a porovnať',
+      submit: 'Vyhľadať',
+      pending: 'Vyhľadávam…',
+      /** One message per `DnsNameError` of core-nettools. */
+      errors: {
+        empty: 'Zadaj názov, ktorý chceš vyhľadať.',
+        nonAscii: 'Názov s diakritikou zadaj v tvare punycode (xn--…).',
+        invalidCharacter: 'Názov môže obsahovať len písmená bez diakritiky, číslice, -, _ a bodky.',
+        invalidLabel: 'Každá časť medzi bodkami musí mať 1 až 63 znakov.',
+        tooLong: 'Názov je dlhší ako 253 znakov.',
+      },
+      resolvers: {
+        cloudflare: 'Cloudflare',
+        google: 'Google',
+      },
+      failures: {
+        network: ({ resolver }: Resolver) => `${resolver} je nedostupný.`,
+        http: ({ resolver, status }: ResolverStatus) =>
+          `${resolver} odpovedal HTTP stavom ${String(status)}.`,
+        invalidResponse: ({ resolver }: Resolver) =>
+          `${resolver} poslal odpoveď, ktorá sa nedá prečítať.`,
+      },
+      result: {
+        title: 'Výsledok',
+        resolver: 'Resolver',
+        fallbackResolver: ({ resolver }: Resolver) => `${resolver} (záložný)`,
+        status: 'Stav',
+        dnssec: 'DNSSEC (AD)',
+        validated: 'Overené',
+        notValidated: 'Neoverené',
+        answers: 'Odpovede',
+        noAnswers: 'Žiadne záznamy.',
+        name: 'Názov',
+        type: 'Typ',
+        ttl: 'TTL (s)',
+        data: 'Údaje',
       },
     },
   },
