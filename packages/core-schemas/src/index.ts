@@ -90,8 +90,31 @@ export { errorResponseSchema, validationIssueSchema } from './errors.ts';
 export type { ErrorResponse, ValidationIssue } from './errors.ts';
 export { livenessResponseSchema, readinessResponseSchema } from './health.ts';
 export type { LivenessResponse, ReadinessResponse } from './health.ts';
-export { captureSourceSchema, captureSources, inboxStatusSchema, inboxStatuses } from './inbox.ts';
-export type { CaptureSource, InboxStatus } from './inbox.ts';
+export {
+  captureSourceSchema,
+  captureSources,
+  inboxConversionResponseSchema,
+  inboxItemCreateRequestSchema,
+  inboxItemIdSchema,
+  inboxItemSchema,
+  inboxListQuerySchema,
+  inboxListResponseSchema,
+  inboxStatusSchema,
+  inboxStatuses,
+  inboxViewSchema,
+  inboxViews,
+} from './inbox.ts';
+export type {
+  CaptureSource,
+  InboxConversionResponse,
+  InboxItem,
+  InboxItemCreateRequest,
+  InboxItemId,
+  InboxListQuery,
+  InboxListResponse,
+  InboxStatus,
+  InboxView,
+} from './inbox.ts';
 export {
   budgetThresholdPercents,
   channelSchema,
