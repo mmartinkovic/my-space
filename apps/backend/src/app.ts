@@ -19,6 +19,7 @@ import { setupRoutes, type SetupOptions } from './modules/auth/setup.routes.ts';
 import { stepUpRoutes } from './modules/auth/step-up.routes.ts';
 import { deadlinesRoutes, type DeadlinesRoutesOptions } from './modules/deadlines/routes.ts';
 import { subjectsRoutes, type SubjectsRoutesOptions } from './modules/deadlines/subjects.routes.ts';
+import { inboxRoutes, type InboxRoutesOptions } from './modules/inbox/routes.ts';
 import {
   notificationListRoutes,
   type NotificationListRoutesOptions,
@@ -86,6 +87,8 @@ export type BuildAppOptions = {
   readonly deadlines: DeadlinesRoutesOptions | undefined;
   /** School subjects; `undefined` leaves the routes unregistered (no `api` role). */
   readonly subjects: SubjectsRoutesOptions | undefined;
+  /** Quick capture and triage; `undefined` leaves the routes unregistered (no `api` role). */
+  readonly inbox: InboxRoutesOptions | undefined;
   /** Channel matrix and quiet hours; `undefined` leaves them unregistered (no `api` role). */
   readonly notificationSettings: NotificationSettingsRoutesOptions | undefined;
   /** Upcoming and recent notifications; `undefined` leaves the route unregistered (no `api` role). */
@@ -128,6 +131,7 @@ export const buildApp = ({
   systemSummary,
   deadlines,
   subjects,
+  inbox,
   notificationSettings,
   notificationList,
   spoilers,
@@ -177,6 +181,9 @@ export const buildApp = ({
   }
   if (subjects !== undefined) {
     app.register(subjectsRoutes, subjects);
+  }
+  if (inbox !== undefined) {
+    app.register(inboxRoutes, inbox);
   }
   if (notificationSettings !== undefined) {
     app.register(notificationSettingsRoutes, notificationSettings);

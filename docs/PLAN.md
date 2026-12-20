@@ -891,10 +891,11 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Notes (done 2026-12-20):** `extractFirstUrl` is in `core-domain/inbox/links.ts`; where a link ends is an assumption in features/inbox.md. The list query is `view=open|history`. The conversion request is `deadlineCreateRequestSchema`, so the inbox adds only `inboxConversionResponseSchema` (`item`, `deadline`). `archive` returns `archived` / `not-found` / `not-open`, `convertToDeadline` returns `converted` / `not-found` / `not-open` / `unknown-subject`; P2-03a3 maps them to status codes. On a caller's transaction the conversion runs in a savepoint, so the caller may continue after `unknown-subject`. The repository does not check the body length: a Telegram text can have 4096 characters, so P2-04 must parse it with `inboxItemCreateRequestSchema` first. Also touched: features/inbox.md.
 - **Ctx:** features/inbox.md "Rules", "Edge cases", DATA-MODEL.md "Inbox". **Deps:** P2-03a1, P2-01a2
 
-#### [ ] P2-03a3 Inbox routes & wiring
+#### [x] P2-03a3 Inbox routes & wiring
 - **Files:** `apps/backend/src/modules/inbox/{routes.ts,routes.int.test.ts}`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
 - **Do:** `GET /api/inbox`, `POST /api/inbox` (201, `source` is always `app`), `POST /api/inbox/:id/archive`, `POST /api/inbox/:id/convert-to-deadline` (body = the deadline create request; answers with the item and the deadline), `DELETE /api/inbox/:id` (204); registered only with the `api` role. Errors: 404 for a missing item, 409 for archiving or converting an item that is no longer open, 400 `unknown-subject` as in the deadlines API.
 - **Done:** integration: capture, list, archive, convert, delete; 400 / 404 / 409 cases; 401 without a session; route-enumeration test lists the inbox routes and stays green.
+- **Notes (done 2026-12-20):** archive answers 200 with the item and the conversion 200 with `{ item, deadline }`: both change an existing item (assumption in features/inbox.md). Error codes `inbox-item-not-found` (404) and `inbox-item-not-open` (409); the conversion reuses `unknown-subject` and the deadline mapping, so `deadlines/routes.ts` now exports `toDeadline` and `unknownSubject` (also touched). A `source` sent by the client is ignored. Logs carry only ids, never the body. Also touched: features/inbox.md.
 - **Ctx:** features/inbox.md. **Deps:** P2-03a2, P2-01a3, P0-06a
 
 #### [ ] P2-03b Inbox UI

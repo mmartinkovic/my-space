@@ -13,6 +13,7 @@ import {
 } from '../modules/auth/session.service.ts';
 import type { DeadlinesRoutesOptions } from '../modules/deadlines/routes.ts';
 import type { SubjectsRoutesOptions } from '../modules/deadlines/subjects.routes.ts';
+import type { InboxRoutesOptions } from '../modules/inbox/routes.ts';
 import type { NotificationListRoutesOptions } from '../modules/notifications/list.routes.ts';
 import type { NotificationSettingsRoutesOptions } from '../modules/notifications/settings.routes.ts';
 import type { PushRoutesOptions } from '../modules/push/routes.ts';
@@ -83,6 +84,18 @@ const unreachableSubjects: SubjectsRoutesOptions = {
   subjects: { list: notReached, create: notReached, update: notReached },
 };
 
+/** Inbox dependencies that are never called, for the same reason. */
+const unreachableInbox: InboxRoutesOptions = {
+  inbox: {
+    list: notReached,
+    create: notReached,
+    archive: notReached,
+    convertToDeadline: notReached,
+    remove: notReached,
+  },
+  clock: () => new Date(),
+};
+
 /** Notification settings dependencies that are never called, for the same reason. */
 const unreachableNotificationSettings: NotificationSettingsRoutesOptions = {
   settings: { read: notReached, update: notReached },
@@ -140,7 +153,7 @@ const unreachableTelegramStatus: TelegramStatusRoutesOptions = {
 
 /**
  * The production app (with login, logout, step-up, sessions, passkeys, recovery, the security
- * log, the system summary, deadlines, subjects, notification settings, the notification list,
+ * log, the system summary, deadlines, subjects, the inbox, notification settings, the notification list,
  * spoilers, Web Push, the Telegram webhook, the Telegram test message and the Telegram status) plus
  * two protected probe routes. `onRoute` is attached before any route exists, so it sees every route
  * — the plugins of `buildApp` load only at `ready()`.
@@ -155,6 +168,7 @@ const createApp = (testSessions = createTestSessions(), onRoute?: RouteHook) => 
     systemSummary: unreachableSystemSummary,
     deadlines: unreachableDeadlines,
     subjects: unreachableSubjects,
+    inbox: unreachableInbox,
     notificationSettings: unreachableNotificationSettings,
     notificationList: unreachableNotificationList,
     spoilers: unreachableSpoilers,
@@ -221,6 +235,11 @@ describe('route enumeration', () => {
         'GET /api/subjects',
         'POST /api/subjects',
         'PATCH /api/subjects/:id',
+        'GET /api/inbox',
+        'POST /api/inbox',
+        'POST /api/inbox/:id/archive',
+        'POST /api/inbox/:id/convert-to-deadline',
+        'DELETE /api/inbox/:id',
         'GET /api/notifications/settings',
         'PATCH /api/notifications/settings',
         'GET /api/notifications',

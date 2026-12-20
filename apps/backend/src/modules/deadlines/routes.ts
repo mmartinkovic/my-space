@@ -21,7 +21,8 @@ export type DeadlinesRoutesOptions = {
 
 const deadlineParamsSchema = z.object({ id: deadlineIdSchema });
 
-const toDeadline = (row: DeadlineRow) => ({
+/** API shape of a deadline row; the inbox conversion answers with it too. */
+export const toDeadline = (row: DeadlineRow) => ({
   // Parsing gives the ids their brand; a database UUID always passes.
   id: deadlineIdSchema.parse(row.id),
   title: row.title,
@@ -40,7 +41,7 @@ const deadlineNotFound = (): AppError =>
   new AppError({ kind: 'not-found', code: 'deadline-not-found', message: 'Deadline not found' });
 
 /** The missing subject is a wrong value in the body, so it is a 400 and not a 404. */
-const unknownSubject = (): AppError =>
+export const unknownSubject = (): AppError =>
   new AppError({
     kind: 'bad-request',
     code: 'unknown-subject',
