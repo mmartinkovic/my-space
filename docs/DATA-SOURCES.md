@@ -81,6 +81,10 @@ Assumptions (P3-01b):
 - `SUSPENDED` (an interrupted match) maps to `live`, so it stays in the polling window until the source finishes, postpones or cancels it.
 - A match whose team has no `id` yet is left out. No such match was recorded; the docs only say that unknown values are `null`.
 
+Sync (P3-01c, `apps/backend/src/modules/football/`): `football.sync-fixtures` (daily 04:00 UTC) stores the matches of PL, PD and CL from 7 days before to 60 days after today (UTC days), each competition in its own transaction; `football.sync-teams` (Mondays 03:50 UTC) stores the teams of the three competitions, which matches also bring along. Without `FOOTBALL_DATA_API_TOKEN` neither job exists. Assumptions:
+- A `scheduled` match that the source no longer lists in the synced period has been moved out of it or dropped; it becomes `postponed`, so it gets no kickoff reminder, and returns to `scheduled` when it is listed again. An empty answer postpones nothing (normal between seasons).
+- An unusable response concerns one competition, so the others are still synced; any other failure (network, timeout, HTTP status, rate limit) stops the run, and pg-boss retries it. The run fails when any competition was not synced.
+
 Budget: ≈ 5 req/day baseline + ≈ 40 per match-day window → well under 10/min with limiter at 8/min.
 Fallback: cached data, "stale" badge. If delay is unacceptable: "Free w/ Livescores" €12/mo (same API, 20 req/min) — config change only.
 Unverified: whether `competitions` filter works on `/teams/{id}/matches` (not needed — we use competition endpoints).

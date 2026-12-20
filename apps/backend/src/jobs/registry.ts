@@ -2,6 +2,7 @@ import type { QueueOptions } from 'pg-boss';
 
 /** Every background job of the backend (ARCHITECTURE.md §4 job table). */
 export const jobNames = [
+  'football.sync-teams',
   'football.sync-fixtures',
   'football.sync-standings',
   'football.poll-live',

@@ -104,6 +104,7 @@ on failure: retry with backoff (pg-boss), data_source_status.consecutive_failure
 
 | Job | Schedule (UTC) | Notes |
 |---|---|---|
+| `football.sync-teams` | Mondays 03:50 | teams of PL, PD, CL |
 | `football.sync-fixtures` | daily 04:00 | PL, PD, CL window −7 d…+60 d |
 | `football.sync-standings` | daily 04:10 + triggered after matchday ends | stores matchday snapshots |
 | `football.poll-live` | every 5 min, self-gating | only runs work if a followed match is in its live/result window |
