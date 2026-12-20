@@ -794,7 +794,7 @@ Split on 2026-12-13 (size rule) into b1–b5: the command parser, the router wit
 ## Phase 2 — School & inbox
 
 ### P2-01 Subjects & deadlines
-P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by autopilot 2026-12-11): the original scope (tables, notification reference, API contract, repository, routes and wiring) touches about 16 files. a4 is new: subject management in Settings (P2-01c) and the subject filter (P2-01b) need a subjects API that no subtask owned.
+P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by autopilot 2026-12-11): the original scope (tables, notification reference, API contract, repository, routes and wiring) touches about 16 files. a4 is new: subject management in Settings (P2-01c) and the subject filter (P2-01b2) need a subjects API that no subtask owned.
 
 #### [x] P2-01a1 School tables & `notification.deadline_id`
 - **Files:** `apps/backend/src/db/schema/{school,notifications,enums,index}.ts`, migration, `packages/core-schemas/src/{deadlines,index}.ts` (enums only), `apps/backend/src/db/schema/{school,notifications}.int.test.ts`, `docs/DATA-MODEL.md`
@@ -824,15 +824,31 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 - **Notes (done 2026-12-14):** `code` is 1–16 characters `A-Z0-9` and is not upper-cased by the server; `name` is trimmed, 1–100 characters; `color` is lower-case `#rrggbb` (assumptions in features/settings-and-system.md). Each group of the list is sorted by code. Errors: 409 `subject-code-taken` (the code of an archived subject counts too), 404 `subject-not-found`. An empty PATCH answers 200 with the unchanged subject. `subjectStatuses` lives in `core-schemas/subjects.ts` and `subject_status` derives from it (`db/schema/enums.ts`, no migration). `subjectIdSchema` is reused from `core-schemas/deadlines.ts` (P2-01a2). Also touched: features/settings-and-system.md.
 - **Ctx:** features/settings-and-system.md "Settings" (School row), DATA-MODEL.md `subject`. **Deps:** P2-01a1, P0-06a
 
-#### [ ] P2-01b School UI: list, filters, form
-- **Files:** `apps/web/src/features/school/**`, `apps/web/src/app/school/**`, countdown formatter in `core-i18n`
-- **Done:** countdown formatter unit tests; component test of filters.
-- **Ctx:** features/deadlines.md. **Deps:** P2-01a3, P2-01a4, P0-07a
+#### P2-01b School UI
+Split on 2026-12-20 (size rule) into b1–b3: the countdown formatter, the page with its navigation entry, the list with its filters, and the form with the status change and deletion, each with tests, and their sk/en texts were ~17 files. "Deps: P2-01b" elsewhere means all three are merged.
+
+#### [ ] P2-01b1 Countdown formatter & local time
+- **Files:** `packages/core-i18n/src/{format,format.test,index,sk,en}.ts`, `packages/core-domain/src/time/{zone,zone.test}.ts`, `packages/core-domain/src/index.ts`, `docs/features/deadlines.md`
+- **Do:** `formatCountdown({ instant, now, locale })` per features/deadlines.md "Rules": days and hours from 1 day up ("in 2 d 4 h"), hours and minutes below ("in 3 h 20 min"), a zero second unit is left out, under a minute "now"; overdue shows only the largest unit ("overdue by 1 d"). It counts elapsed time, rounded towards zero. `Intl.RelativeTimeFormat` formats a single unit only, so the sentence and the short units come from the dictionary (correct the rule in features/deadlines.md). `localTimeOf({ instant, zone })` → `HH:mm`, the counterpart of `localDateOf`, which the edit form of b3 needs to fill in its time input.
+- **Done:** table-driven unit tests: sk and en, both sides of 1 day, 1 hour and 1 minute, overdue, invalid date; `localTimeOf` in summer and winter time and on both DST changes.
+- **Ctx:** features/deadlines.md "Rules". **Deps:** P0-05b
+
+#### [ ] P2-01b2 Deadline list & filters
+- **Files:** `apps/web/src/features/school/{school-api.ts,school-view.tsx,school-view.test.tsx,deadline-row.tsx}`, `apps/web/src/app/school/page.tsx`, `apps/web/src/features/shell/{nav-items,nav-items.test}.ts`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** page `/school` and its navigation entry. Views "Open" and "Done" and a subject filter (all subjects, or one from `GET /api/subjects`), both sent to `GET /api/deadlines`, which already sorts. A row shows the title, the subject code chip in `subject.color`, the due date and time in Europe/Bratislava and the priority; an open one also the countdown, overdue in `accent`, a done one when it was completed. The countdown refreshes every minute while the page is open. Loading, empty and error states. Read-only.
+- **Done:** component tests: switching the view and the subject asks the API for the right list, overdue is said in words as well as in colour, empty list, failed load, Slovak texts.
+- **Ctx:** features/deadlines.md, DESIGN.md §2. **Deps:** P2-01b1, P2-01a3, P2-01a4, P0-07a
+
+#### [ ] P2-01b3 Deadline form & status
+- **Files:** `apps/web/src/features/school/{school-api.ts,school-view.tsx,deadline-row.tsx,deadline-form.tsx,deadline-form.test.tsx,deadline-row.test.tsx}`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** one form to add and to edit a deadline: title, subject (optional, active ones; a deadline that already has an archived subject keeps it as an option), due date and time (default 23:59, read in Europe/Bratislava with `toUtcInstant`), priority (default medium), notes. Checked with the request schemas of `core-schemas` before it is sent. A row gets mark done / re-open, edit, and delete with an inline confirmation. Every change reloads the lists. The per-deadline reminder offsets are P2-02c.
+- **Done:** component tests: create with the defaults, edit fills in the local date and time and sends only what changed, title and date validation, archived subjects not offered, mark done and re-open, delete only after confirmation, a refused save keeps the input.
+- **Ctx:** features/deadlines.md. **Deps:** P2-01b2
 
 #### [ ] P2-01c Subjects in settings
 - **Files:** `apps/web/src/features/school/settings/**`
 - **Done:** component test: an archived subject is hidden from the deadline form.
-- **Ctx:** features/settings-and-system.md "Settings" (School row), DESIGN.md §2 (Subject colours). **Deps:** P2-01b
+- **Ctx:** features/settings-and-system.md "Settings" (School row), DESIGN.md §2 (Subject colours). **Deps:** P2-01b3
 
 ### P2-02 Deadline reminders
 #### [x] P2-02a Reminder rules
@@ -849,7 +865,7 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### [ ] P2-02c Reminder settings UI
 - **Files:** settings defaults + per-deadline override in `apps/web/src/features/school/**`
 - **Done:** component test of the override form.
-- **Ctx:** features/deadlines.md. **Deps:** P2-02b, P2-01b
+- **Ctx:** features/deadlines.md. **Deps:** P2-02b, P2-01b3
 
 ### P2-03 Inbox
 P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the table with its migration, the link detection, the API contract, the repository and the routes with their wiring, each with tests, were ~20 files.
