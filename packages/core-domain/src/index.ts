@@ -54,6 +54,7 @@ export type {
   PollingCadence,
   PollingIntervalMinutes,
 } from './football/polling.ts';
+export { extractFirstUrl } from './inbox/links.ts';
 export { formatAmount, isCents, parseAmount, toCents } from './money/money.ts';
 export type { AmountParseError, AmountParseResult, Cents } from './money/money.ts';
 export { decideDispatch, isQuietHoursExempt } from './notifications/dispatch-decision.ts';
