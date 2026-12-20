@@ -611,5 +611,21 @@ export const en = {
           'The text contains an incomplete character (a lone surrogate) that cannot be encoded.',
       },
     },
+    whoami: {
+      title: 'My IP & request headers',
+      loading: 'Loading how the server sees you…',
+      retry: 'Try again',
+      address: 'IP address',
+      version: 'Version',
+      ipVersions: { 4: 'IPv4', 6: 'IPv6' },
+      headers: {
+        title: 'Request headers',
+        intro:
+          'As the server received them, sorted by name. Cookies, credentials and proxy headers are left out.',
+        name: 'Name',
+        value: 'Value',
+        empty: 'The server received no other headers.',
+      },
+    },
   },
 } satisfies Dictionary;
