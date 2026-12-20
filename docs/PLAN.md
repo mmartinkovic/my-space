@@ -734,10 +734,11 @@ Split on 2026-12-14 (size rule) into b1–b7: the bot token with the dispatcher 
 - **Notes (done 2026-12-20):** `telegramTestResponseSchema` in `core-schemas` is a union on `status`: `{ status: 'delivered' }` or `{ status: 'failed', reason }` (`telegramTestFailureReasons`). `telegramTestMessageRoutes({ client, chatId, readLocale })` sends `notifications.telegramTest` (new in `core-i18n`) as a bold title with the body below, like the channel; `main.ts` passes the process's one `TelegramClient` and shares one `LocaleReader` with the push routes. Reasons: a `4xx` other than `429` is `rejected`, a `429` or the limiter's pause after one `rate-limited`, a `5xx`, an unreadable answer, a timeout or a failed connection `unreachable` (assumption in features/notifications.md). The route logs only the outcome; why a call failed is logged by `fetchJson` without the URL, and a failed test counts for the `telegram` source on the System page. Also touched: features/notifications.md.
 - **Ctx:** features/notifications.md "Rules", SECURITY.md §4. **Deps:** P1-03b1, P0-06a
 
-#### [ ] P1-03b6 Test message in Settings (owner test)
+#### [x] P1-03b6 Test message in Settings (owner test)
 - **Files:** `apps/web/src/features/telegram/{telegram-section,telegram-section.test}.tsx`, `apps/web/src/features/telegram/test-message.ts`, `apps/web/src/app/settings/notifications/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** "Telegram" section on `/settings/notifications` with the button "Send test message" and its outcome in words, including each failure reason and a server without a bot. P1-04b5 adds the webhook status to the same section.
 - **Done:** component tests: sending, delivered, every failure reason, no bot, network error; Slovak texts; owner: the message arrives in Telegram on the iPhone (recorded in "Deployment records").
+- **Notes (done 2026-12-20):** the owner's iPhone check follows the merge and deploy; its result goes to "Deployment records". `TelegramSection` stands between the subscribed devices and the channel matrix; `createSendTelegramTestMessage({ api })` in `test-message.ts` calls `POST /api/telegram/test`. Texts are in `core-i18n` `settings.notifications.telegram`, one per failure reason in `failures`. A 404 reads as a bot that is not set up (token or chat id missing). P1-04b5 adds the webhook status to this section. Also touched: features/notifications.md.
 - **Ctx:** features/settings-and-system.md "Settings", DESIGN.md, P1-01c notes. **Deps:** P1-03b5, P1-01c
 
 #### [ ] P1-03b7 Alert on a failed backup
