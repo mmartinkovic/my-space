@@ -1449,4 +1449,4 @@ Production VPS checked before P0-10d; facts recorded in DEPLOYMENT.md §2. Summa
 ### 2026-12-14 Web Push on the iPhone (P1-01c)
 - After the merge and deploy of P1-01c, Settings → Notifications still said that the server has no VAPID keys. Cause: `/opt/projectu/compose.yaml` was older than P1-01a2 and did not pass `VAPID_*` to the backend; `ops/deploy.sh` does not update the stack files. Fixed by fetching the current `compose.yaml` from `main` (DEPLOYMENT.md §3).
 - iPhone, iOS 27.2.1, production: the test notification arrived while the app was open, and a tap on it opened the app.
-- Still open: a push received with the app closed, which the *Done* of P1-01c asks for, was not tested.
+- 2026-12-20: a push received with the app closed (the *Done* of P1-01c) confirmed by the owner.
