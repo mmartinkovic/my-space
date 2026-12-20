@@ -171,7 +171,7 @@ The three reference columns, their indexes and the checks above are added to `no
 `id` uuid PK · `sport sport` · `provider text` · `external_id text` · `code text` (e.g. `PL`, `PD`, `CL`, `F1`) · `name text` · `followed boolean`. `UNIQUE (provider, external_id)`, `UNIQUE (code)`.
 
 ### `team`
-`id` uuid PK · `provider` · `external_id` · `name` · `short_name` · `tla char(3)` · `is_favourite boolean DEFAULT false` · `is_top_listed boolean DEFAULT false` (the configurable "top teams" list). `UNIQUE (provider, external_id)`.
+`id` uuid PK · `provider` · `external_id` · `name` · `short_name` · `tla varchar(3)` (up to three letters; Bodø/Glimt is `FK`) · `is_favourite boolean DEFAULT false` · `is_top_listed boolean DEFAULT false` (the configurable "top teams" list). `UNIQUE (provider, external_id)`.
 
 ### `sport_event` (unified calendar)
 | Column | Type | Notes |
@@ -182,6 +182,7 @@ The three reference columns, their indexes and the checks above are added to `no
 | `competition_id` | FK `competition` RESTRICT | |
 | `provider`, `external_id` | `text` | `UNIQUE (provider, external_id)` |
 | `starts_at` | `timestamptz` | |
+| `is_start_time_known` | `boolean DEFAULT true` | `false` = only the day is set: `starts_at` is then midnight UTC, not a time to show or plan a reminder for (football `SCHEDULED`) |
 | `ends_at` | `timestamptz` | estimated until finished (football +2 h, F1 per session type), then actual/derived; `CHECK (ends_at > starts_at)` |
 | `status` | `event_status` | |
 | `finished_at` | `timestamptz NULL` | NULL = not finished; `CHECK ((status='finished') = (finished_at IS NOT NULL))`; base for 24 h auto-reveal |
@@ -191,7 +192,7 @@ The three reference columns, their indexes and the checks above are added to `no
 Indexes: `(starts_at)`, `(sport, starts_at)`, partial `(starts_at) WHERE is_followed`, `(competition_id)`.
 
 ### `football_match` (1:1 subtype)
-`event_id` PK FK `sport_event` ON DELETE CASCADE · `home_team_id`, `away_team_id` FK `team` RESTRICT (`CHECK home <> away`) · `season smallint` (start year, e.g. 2026 for 2026/27) · `matchday smallint NULL` (NULL for knockout stages) · `stage text` · `home_score smallint NULL`, `away_score smallint NULL` (`CHECK ((home_score IS NULL) = (away_score IS NULL))`, both `>= 0`) · `score_duration text NULL` (`REGULAR`/`EXTRA_TIME`/`PENALTY_SHOOTOUT`) · `is_big_match boolean` · `big_match_reason big_match_reason NULL` (`CHECK (is_big_match = (big_match_reason IS NOT NULL))`; `CHECK (big_match_reason <> 'round_headline' OR matchday IS NOT NULL)`).
+`event_id` PK FK `sport_event` ON DELETE CASCADE · `home_team_id`, `away_team_id` FK `team` RESTRICT (`CHECK home <> away`) · `season smallint` (start year, e.g. 2026 for 2026/27) · `matchday smallint NULL` (NULL for knockout stages) · `stage text` · `home_score smallint NULL`, `away_score smallint NULL` (`CHECK ((home_score IS NULL) = (away_score IS NULL))`, both `>= 0`) · `score_duration text NULL` (`REGULAR`/`EXTRA_TIME`/`PENALTY_SHOOTOUT`) · `home_penalties smallint NULL`, `away_penalties smallint NULL` (shootout goals, not part of the score; both or neither, `>= 0`, only with `score_duration = 'PENALTY_SHOOTOUT'`) · `is_big_match boolean` · `big_match_reason big_match_reason NULL` (`CHECK (is_big_match = (big_match_reason IS NOT NULL))`; `CHECK (big_match_reason <> 'round_headline' OR matchday IS NOT NULL)`).
 Indexes: `(home_team_id)`, `(away_team_id)`; partial unique `(season, matchday) WHERE big_match_reason = 'round_headline'` — one headline per matchday (headlines are computed for PL only).
 
 ### Assumptions (P3-01a, 2026-12-11)
@@ -199,6 +200,13 @@ Indexes: `(home_team_id)`, `(away_team_id)`; partial unique `(season, matchday) 
 - `competition` is seeded with PL, PD and CL (`football_data` ids 2021, 2014, 2001 from the provider's lookup tables, DATA-SOURCES.md §2), all `followed`. The F1 competition row (`jolpica`, external id `f1`, code `F1`, `followed`) is created by the first F1 schedule sync. F1 sessions have no id at the source: their `external_id` is `{season}/{round}/{session_type}`, e.g. `2026/1/race` (P3-03c).
 - `football_match.score_duration` is checked against the three values listed above (`CHECK (score_duration IN ('REGULAR','EXTRA_TIME','PENALTY_SHOOTOUT'))`, NULL allowed).
 - `notification` gets `sport_event_id` with `CHECK (num_nonnulls(sport_event_id) <= 1)` (extended with `deadline_id` by P2-01a1; P5-01b adds `category_id`) and `CHECK (type NOT IN ('football_kickoff','football_result','f1_session_start','f1_result') OR sport_event_id IS NOT NULL)`.
+
+### Assumptions (P3-01c, 2026-12-20)
+- Migration `0017_football_sync_columns` added `sport_event.is_start_time_known`, the two penalty columns and changed `team.tla` from `char(3)` to `varchar(3)`.
+- `team.is_favourite` is set when a team is stored for the first time (football-data ids 64 and 81); later syncs never change it, so a later setting wins.
+- A football match is followed when one of its teams is a favourite or it is a big match; a sync never unfollows a big match.
+- `sport_event.ends_at` of a football match stays kickoff + 2 h, also after it finished: the source has no end time.
+- `finished_at` of a match is the time of the sync that first saw it finished. A match already finished when it is stored for the first time gets kickoff + 3 h, or the sync time if that is earlier, so a result from before the first sync is not hidden for another 24 hours and a fresh one is never revealed early. A match the source takes back from finished loses its `finished_at`.
 
 ### `football_standing` (snapshots)
 PK `(competition_id, season smallint, matchday smallint, team_id)` · `position smallint` · `played, won, draw, lost, goals_for, goals_against, points smallint` (all `>= 0`) · `fetched_at`. Latest = max matchday.

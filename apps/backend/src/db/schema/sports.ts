@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
-  char,
   check,
   index,
   pgTable,
@@ -10,6 +9,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
 import { instant, primaryId } from './columns.ts';
 import { bigMatchReasonEnum, eventKindEnum, eventStatusEnum, sportEnum } from './enums.ts';
@@ -44,7 +44,8 @@ export const team = pgTable(
     externalId: text().notNull(),
     name: text().notNull(),
     shortName: text().notNull(),
-    tla: char({ length: 3 }).notNull(),
+    /** Not always three letters (Bodø/Glimt is `FK`), and `char` would pad it. */
+    tla: varchar({ length: 3 }).notNull(),
     isFavourite: boolean().notNull().default(false),
     /** On the configurable "top teams" list. */
     isTopListed: boolean().notNull().default(false),
@@ -68,6 +69,8 @@ export const sportEvent = pgTable(
     provider: text().notNull(),
     externalId: text().notNull(),
     startsAt: instant().notNull(),
+    /** `false` = only the day is set: `starts_at` is then midnight UTC, not a time to show or act on. */
+    isStartTimeKnown: boolean().notNull().default(true),
     endsAt: instant().notNull(),
     status: eventStatusEnum().notNull(),
     /** Set exactly when `status` is `finished`; the 24 h spoiler auto-reveal counts from it. */
@@ -119,6 +122,9 @@ export const footballMatch = pgTable(
     awayScore: smallint(),
     /** Provider's `score.duration`; NULL = no score yet. */
     scoreDuration: text(),
+    /** Goals of the penalty shootout, not part of the score; NULL = no shootout (both or neither). */
+    homePenalties: smallint(),
+    awayPenalties: smallint(),
     isBigMatch: boolean().notNull(),
     /** Set exactly when `is_big_match`. */
     bigMatchReason: bigMatchReasonEnum(),
@@ -132,6 +138,14 @@ export const footballMatch = pgTable(
     check(
       'football_match_score_duration_check',
       sql`${table.scoreDuration} IN ('REGULAR', 'EXTRA_TIME', 'PENALTY_SHOOTOUT')`,
+    ),
+    check(
+      'football_match_penalties_check',
+      sql`(${table.homePenalties} IS NULL) = (${table.awayPenalties} IS NULL) AND ${table.homePenalties} >= 0 AND ${table.awayPenalties} >= 0`,
+    ),
+    check(
+      'football_match_penalties_duration_check',
+      sql`${table.homePenalties} IS NULL OR ${table.scoreDuration} IS NOT DISTINCT FROM 'PENALTY_SHOOTOUT'`,
     ),
     check(
       'football_match_big_match_check',

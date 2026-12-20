@@ -156,6 +156,12 @@ describe('team', () => {
     await expectViolation(insertTeam({ externalId }), 'team_provider_external_id_unique');
   });
 
+  it('returns a two-letter code without padding', async () => {
+    const row = await insertTeam({ tla: 'FK' });
+
+    expect(row.tla).toBe('FK');
+  });
+
   it('accepts the same id from another provider', async () => {
     const externalId = uniqueExternalId();
     await insertTeam({ externalId });
@@ -171,7 +177,7 @@ describe('sport_event', () => {
     const values = newSportEvent();
     const row = await insertSportEvent(values);
 
-    expect(row).toMatchObject({ ...values, finishedAt: null });
+    expect(row).toMatchObject({ ...values, finishedAt: null, isStartTimeKnown: true });
     expect(row.updatedAt).toBeInstanceOf(Date);
   });
 
@@ -254,6 +260,38 @@ describe('football_match', () => {
     ['only an away score', { awayScore: 0 }, 'score_check'],
     ['a negative score', { homeScore: -1, awayScore: 0 }, 'score_check'],
     ['an unknown score duration', { scoreDuration: 'GOLDEN_GOAL' }, 'score_duration_check'],
+    [
+      'only home penalties',
+      { homeScore: 1, awayScore: 1, scoreDuration: 'PENALTY_SHOOTOUT', homePenalties: 4 },
+      'penalties_check',
+    ],
+    [
+      'negative penalties',
+      {
+        homeScore: 1,
+        awayScore: 1,
+        scoreDuration: 'PENALTY_SHOOTOUT',
+        homePenalties: 4,
+        awayPenalties: -1,
+      },
+      'penalties_check',
+    ],
+    [
+      'penalties without a shootout',
+      {
+        homeScore: 1,
+        awayScore: 1,
+        scoreDuration: 'EXTRA_TIME',
+        homePenalties: 4,
+        awayPenalties: 3,
+      },
+      'penalties_duration_check',
+    ],
+    [
+      'penalties without a score',
+      { homePenalties: 4, awayPenalties: 3 },
+      'penalties_duration_check',
+    ],
     ['a big match without a reason', { isBigMatch: true }, 'big_match_check'],
     ['a reason on an ordinary match', { bigMatchReason: 'favourite_team' }, 'big_match_check'],
     [
@@ -275,6 +313,8 @@ describe('football_match', () => {
       homeScore: 2,
       awayScore: 2,
       scoreDuration: 'PENALTY_SHOOTOUT',
+      homePenalties: 4,
+      awayPenalties: 3,
       isBigMatch: true,
       bigMatchReason: 'favourite_team',
     });

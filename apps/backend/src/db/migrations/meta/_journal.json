@@ -120,6 +120,13 @@
       "when": 1797786097165,
       "tag": "0016_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797797449728,
+      "tag": "0017_football_sync_columns",
+      "breakpoints": true
     }
   ]
 }
