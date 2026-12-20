@@ -767,6 +767,22 @@ export const sk = {
         loneSurrogate: 'Text obsahuje neúplný znak (osamotený surrogate), ktorý sa nedá zakódovať.',
       },
     },
+    whoami: {
+      title: 'Moja IP a hlavičky',
+      loading: 'Načítavam, ako ťa vidí server…',
+      retry: 'Skúsiť znova',
+      address: 'IP adresa',
+      version: 'Verzia',
+      ipVersions: { 4: 'IPv4', 6: 'IPv6' },
+      headers: {
+        title: 'Hlavičky požiadavky',
+        intro:
+          'Tak, ako ich dostal server, zoradené podľa názvu. Cookies, prihlasovacie a proxy hlavičky sa nezobrazujú.',
+        name: 'Názov',
+        value: 'Hodnota',
+        empty: 'Server nedostal žiadne iné hlavičky.',
+      },
+    },
   },
 };
 

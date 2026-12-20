@@ -1325,10 +1325,11 @@ Split on 2026-12-13 (size rule) into b1–b4: two unrelated tools, each with a l
 - **Ctx:** SECURITY.md §2 (I4) and §4, features/network-tools.md. **Deps:** P0-06a
 - **Notes (done 2026-12-13):** contract `whoamiResponseSchema` (`WhoamiResponse`, `RequestHeader`) in `core-schemas`; header names are lower case, a repeated header is one entry joined with `, `. The route has no dependencies, so `buildApp` registers it in every role, like the health and setup routes; it still needs a full session. The interface suffix of a link-local IPv6 client (`%eth0`) is dropped. A trusted proxy that sends something other than an IP address is a misconfiguration and answers 500. Also touched: `plugins/auth.test.ts` (the route is named in the enumeration test), features/network-tools.md.
 
-#### [ ] P8-04b2 Whoami UI
+#### [x] P8-04b2 Whoami UI
 - **Files:** `apps/web/src/features/tools/whoami/**` + tests, `apps/web/src/app/tools/whoami/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
 - **Do:** page with the IP address, its version and a table of the request headers, loaded through the API client; loading and error states with retry like the System page (P0-12b); linked from the tools page of P8-01c.
 - **Done:** component tests: address and headers shown, error state with a working retry.
+- **Notes (done 2026-12-20):** `WhoamiView` (`features/tools/whoami/whoami-view.tsx`) on `/tools/whoami`, linked from the tools page after the VLSM planner; `whoami.ts` reads `GET /api/tools/whoami` through the API client, like the System page. The System page has no retry button, so the error state here follows the dashboard widgets instead: the message of `loadErrorMessage` and a "Try again" button that refetches (disabled while loading). Header names and values are shown in monospace and wrap instead of scrolling sideways; a request without headers shows a message instead of an empty table. Texts under `tools.whoami` in sk/en.
 - **Ctx:** features/network-tools.md. **Deps:** P8-04b1, P8-01c, P0-07a
 
 #### [x] P8-04b3 Ports catalogue library
