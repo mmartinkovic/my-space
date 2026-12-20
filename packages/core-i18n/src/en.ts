@@ -659,6 +659,23 @@ export const en = {
           'The text contains an incomplete character (a lone surrogate) that cannot be encoded.',
       },
     },
+    hashes: {
+      title: 'Hashes',
+      sourceLabel: 'What to hash',
+      sources: { text: 'Text', file: 'File' },
+      textLabel: 'Text to hash',
+      textHint: 'Hashed as UTF-8 exactly as entered, including spaces and line breaks.',
+      fileLabel: 'File to hash',
+      fileHint: 'The file is processed in the browser and is not sent anywhere.',
+      pending: 'Computing the hashes…',
+      errors: {
+        loneSurrogate:
+          'The text contains an incomplete character (a lone surrogate) that cannot be encoded.',
+        fileFailed:
+          'The file could not be processed. It may have been moved or changed, or it is too large for the browser. Choose it again.',
+      },
+      results: { title: 'Result', hex: 'Hex', base64: 'Base64' },
+    },
     whoami: {
       title: 'My IP & request headers',
       loading: 'Loading how the server sees you…',
