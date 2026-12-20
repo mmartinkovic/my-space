@@ -13,6 +13,7 @@ import { AppError } from '../../errors.ts';
 import { sessionOf } from '../../plugins/auth.ts';
 import type { AuthEventWriter } from './auth-event.ts';
 import type { CredentialRepository, CredentialRow } from './credential.repository.ts';
+import { sendSecurityAlert, type SecurityAlertSender } from './security-alert.ts';
 import { assertSteppedUp } from './step-up.ts';
 import type { NewCredentialRow, WebAuthnService } from './webauthn.service.ts';
 
@@ -21,6 +22,7 @@ export type PasskeyOptions = {
   readonly webauthn: WebAuthnService;
   readonly credentials: CredentialRepository;
   readonly authEvents: AuthEventWriter;
+  readonly securityAlerts: SecurityAlertSender;
   readonly clock: () => Date;
 };
 
@@ -45,7 +47,7 @@ const passkeyNotFound = (): AppError =>
  */
 export const credentialsRoutes: FastifyPluginCallbackZod<PasskeyOptions> = (
   app,
-  { webauthn, credentials, authEvents, clock },
+  { webauthn, credentials, authEvents, securityAlerts, clock },
   done,
 ) => {
   app.get(
@@ -117,6 +119,11 @@ export const credentialsRoutes: FastifyPluginCallbackZod<PasskeyOptions> = (
         detail: added.nickname,
       });
       request.log.info({ passkeyId: added.id }, 'passkey added');
+      await sendSecurityAlert({
+        send: securityAlerts,
+        alert: { kind: 'passkey_added', at: clock() },
+        log: request.log,
+      });
       return reply.code(201).send(toPasskey(added));
     },
   );

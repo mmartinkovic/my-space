@@ -17,14 +17,17 @@ import {
 import {
   appSettings,
   authEvent,
+  notification,
   session,
   webauthnChallenge,
   webauthnCredential,
 } from '../../db/schema/index.ts';
 import { sessionCookieName } from '../../plugins/auth.ts';
-import { createAuthEventWriter } from './auth-event.ts';
+import { createSecurityAlertSender } from '../notifications/system.ts';
+import { createAuthEventWriter, type AuthEventKind } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
 import { createCredentialRepository } from './credential.repository.ts';
+import type { SecurityAlertSender } from './security-alert.ts';
 import { createSessionRepository } from './session.repository.ts';
 import { createSessionService, type SessionScope } from './session.service.ts';
 import { createWebAuthnService, generateUserHandle } from './webauthn.service.ts';
@@ -46,10 +49,16 @@ const webauthn = createWebAuthnService({
 });
 const sessions = createSessionService({ repository: createSessionRepository(db), clock });
 
-const createApp = () =>
+const createApp = (securityAlerts: SecurityAlertSender = createSecurityAlertSender(db)) =>
   buildTestApp({
     sessions,
-    passkeys: { webauthn, credentials, authEvents: createAuthEventWriter(db), clock },
+    passkeys: {
+      webauthn,
+      credentials,
+      authEvents: createAuthEventWriter(db),
+      securityAlerts,
+      clock,
+    },
   });
 
 let app = createApp();
@@ -60,6 +69,7 @@ beforeEach(async () => {
   await db.delete(webauthnChallenge);
   await db.delete(session);
   await db.delete(authEvent);
+  await db.delete(notification);
   userHandle = generateUserHandle();
   await db.update(appSettings).set({ webauthnUserHandle: userHandle });
   now = start;
@@ -157,6 +167,11 @@ const storedNicknames = async () =>
 const auditLog = () =>
   db.select({ kind: authEvent.kind, detail: authEvent.detail }).from(authEvent);
 
+/** The security events the owner is notified about. */
+const alertedEvents = async () =>
+  (await db.select({ params: notification.params }).from(notification)).map(({ params }) => params);
+const alertOf = (authEvent: AuthEventKind) => ({ reason: 'security_event', authEvent });
+
 describe('GET /api/auth/passkeys', () => {
   it('lists the passkeys oldest first', async () => {
     const { row: iphone } = await registerPasskey('iPhone');
@@ -234,6 +249,7 @@ describe('POST /api/auth/passkeys/*', () => {
     expect(response.statusCode).toBe(403);
     expect(errorCodeOf(response)).toBe('step-up-required');
     expect(await storedNicknames()).toEqual(['iPhone']);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('offers a registration bound to the session that excludes registered passkeys', async () => {
@@ -274,6 +290,25 @@ describe('POST /api/auth/passkeys/*', () => {
     expect(stored?.id).toBe(passkey.id);
     expect(await storedNicknames()).toEqual(['iPhone', 'YubiKey']);
     expect(await auditLog()).toEqual([{ kind: 'passkey_added', detail: 'YubiKey' }]);
+    expect(await alertedEvents()).toEqual([alertOf('passkey_added')]);
+  });
+
+  it('adds the passkey even when the security alert cannot be stored', async () => {
+    await app.close();
+    app = createApp(() => Promise.reject(new Error('insert failed')));
+    await registerPasskey('iPhone');
+    const signedIn = await signIn({ steppedUp: true });
+
+    const response = await verifyAdd({
+      cookie: signedIn.cookie,
+      authenticator: createTestAuthenticator(),
+      options: await requestOptions(signedIn.cookie),
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(passkeySchema.parse(response.json()).nickname).toBe('YubiKey');
+    expect(await storedNicknames()).toEqual(['iPhone', 'YubiKey']);
+    expect(await auditLog()).toEqual([{ kind: 'passkey_added', detail: 'YubiKey' }]);
   });
 
   it.each([
@@ -300,6 +335,7 @@ describe('POST /api/auth/passkeys/*', () => {
     expect(errorCodeOf(response)).toBe('challenge-expired');
     expect(await storedNicknames()).toEqual(['iPhone']);
     expect(await auditLog()).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('rejects a passkey that is already registered', async () => {
@@ -316,6 +352,7 @@ describe('POST /api/auth/passkeys/*', () => {
     expect(errorCodeOf(response)).toBe('passkey-already-registered');
     expect(await storedNicknames()).toEqual(['iPhone']);
     expect(await auditLog()).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 });
 

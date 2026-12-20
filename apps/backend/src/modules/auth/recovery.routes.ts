@@ -97,7 +97,7 @@ export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
       request.log.warn('recovery code used');
       await sendSecurityAlert({
         send: securityAlerts,
-        alert: { kind: 'recovery_code_used', ip: request.ip, at: now },
+        alert: { kind: 'recovery_code_used', at: now },
         log: request.log,
       });
       writeRecoverySessionCookie(reply, token);
@@ -176,6 +176,11 @@ export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
         detail: added.nickname,
       });
       request.log.warn({ passkeyId: added.id }, 'passkey added by a recovery session');
+      await sendSecurityAlert({
+        send: securityAlerts,
+        alert: { kind: 'passkey_added', at: clock() },
+        log: request.log,
+      });
       writeSessionCookie(reply, token);
       return reply.code(204).send(null);
     },
@@ -203,7 +208,7 @@ export const recoveryRoutes: FastifyPluginCallbackZod<RecoveryRoutesOptions> = (
       request.log.warn('recovery codes regenerated');
       await sendSecurityAlert({
         send: securityAlerts,
-        alert: { kind: 'recovery_codes_regenerated', ip: request.ip, at: now },
+        alert: { kind: 'recovery_codes_regenerated', at: now },
         log: request.log,
       });
       return { recoveryCodes: [...displayCodes] };

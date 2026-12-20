@@ -42,6 +42,7 @@ const unreachableLogin: LoginOptions = {
 /** Passkey management dependencies that are never called, for the same reason. */
 const unreachablePasskeys: PasskeyOptions = {
   ...unreachableLogin,
+  securityAlerts: notReached,
   credentials: {
     findByCredentialId: notReached,
     recordUse: notReached,
@@ -57,7 +58,6 @@ const unreachablePasskeys: PasskeyOptions = {
 const unreachableRecovery: RecoveryOptions = {
   ...unreachablePasskeys,
   recoveryCodes: { consume: notReached, replaceAll: notReached, countUnused: notReached },
-  securityAlerts: notReached,
 };
 
 /** Security log dependencies that are never called, for the same reason. */

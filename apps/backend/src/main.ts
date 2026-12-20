@@ -12,7 +12,6 @@ import { createAuthEventReader, createAuthEventWriter } from './modules/auth/aut
 import { createChallengeRepository } from './modules/auth/challenge.repository.ts';
 import { createCredentialRepository } from './modules/auth/credential.repository.ts';
 import { createRecoveryCodeRepository } from './modules/auth/recovery-codes.ts';
-import { discardSecurityAlert } from './modules/auth/security-alert.ts';
 import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
@@ -27,7 +26,10 @@ import { createDispatcher } from './modules/notifications/dispatcher.ts';
 import { createNotificationListReader } from './modules/notifications/list.repository.ts';
 import { renderNotification } from './modules/notifications/render.ts';
 import { createNotificationSettingsRepository } from './modules/notifications/settings.repository.ts';
-import { createSourceOutageNotifier } from './modules/notifications/system.ts';
+import {
+  createSecurityAlertSender,
+  createSourceOutageNotifier,
+} from './modules/notifications/system.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
 import { createLocaleReader } from './modules/settings/locale.ts';
@@ -62,6 +64,7 @@ const clock = () => new Date();
 
 const isApi = config.backendRoles.includes('api');
 const authEvents = createAuthEventWriter(database.db);
+const securityAlerts = createSecurityAlertSender(database.db);
 const credentials = createCredentialRepository(database.db);
 const webauthn = createWebAuthnService({
   appOrigin: config.appOrigin,
@@ -124,19 +127,19 @@ const app = buildApp({
         repository: createSetupRepository(database.db),
         webauthn,
         authEvents,
+        securityAlerts,
         clock,
       }
     : { enabled: false },
   login: isApi ? { webauthn, authEvents, clock } : undefined,
-  passkeys: isApi ? { webauthn, credentials, authEvents, clock } : undefined,
+  passkeys: isApi ? { webauthn, credentials, authEvents, securityAlerts, clock } : undefined,
   recovery: isApi
     ? {
         recoveryCodes: createRecoveryCodeRepository(database.db),
         webauthn,
         credentials,
         authEvents,
-        // Telegram delivers security alerts from P1-03b on.
-        securityAlerts: discardSecurityAlert,
+        securityAlerts,
         clock,
       }
     : undefined,

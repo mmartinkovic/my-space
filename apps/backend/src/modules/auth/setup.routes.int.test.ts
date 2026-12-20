@@ -12,17 +12,20 @@ import { createTestAuthenticator } from '../../../test/webauthn-authenticator.ts
 import {
   appSettings,
   authEvent,
+  notification,
   recoveryCode,
   session,
   webauthnChallenge,
   webauthnCredential,
 } from '../../db/schema/index.ts';
 import { sessionCookieName } from '../../plugins/auth.ts';
-import { createAuthEventWriter } from './auth-event.ts';
+import { createSecurityAlertSender } from '../notifications/system.ts';
+import { createAuthEventWriter, type AuthEventKind } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
 import { createCredentialRepository } from './credential.repository.ts';
 import { hashRecoveryCode, normalizeRecoveryCode } from './recovery-codes.ts';
 import { hashSetupToken, resetAuth } from './reset.ts';
+import type { SecurityAlertSender } from './security-alert.ts';
 import { createSessionRepository } from './session.repository.ts';
 import { createSessionService, hashSessionToken } from './session.service.ts';
 import { createSetupRepository } from './setup.repository.ts';
@@ -38,7 +41,12 @@ const clock = () => now;
 const createApp = ({
   enabled = true,
   withEnvToken = true,
-}: { readonly enabled?: boolean; readonly withEnvToken?: boolean } = {}) =>
+  securityAlerts = createSecurityAlertSender(db),
+}: {
+  readonly enabled?: boolean;
+  readonly withEnvToken?: boolean;
+  readonly securityAlerts?: SecurityAlertSender;
+} = {}) =>
   buildTestApp({
     sessions: createSessionService({ repository: createSessionRepository(db), clock }),
     setup: enabled
@@ -54,6 +62,7 @@ const createApp = ({
             credentials: createCredentialRepository(db),
           }),
           authEvents: createAuthEventWriter(db),
+          securityAlerts,
           clock,
         }
       : { enabled: false },
@@ -67,6 +76,7 @@ beforeEach(async () => {
   await db.delete(webauthnChallenge);
   await db.delete(session);
   await db.delete(authEvent);
+  await db.delete(notification);
   await db
     .update(appSettings)
     .set({ webauthnUserHandle: null, setupTokenHash: null, setupTokenExpiresAt: null });
@@ -97,6 +107,11 @@ const requestOptions = async (token = setupToken) => {
 
 const errorCodeOf = (response: LightMyRequestResponse) =>
   errorResponseSchema.parse(response.json()).error.code;
+
+/** The security events the owner is notified about. */
+const alertedEvents = async () =>
+  (await db.select({ params: notification.params }).from(notification)).map(({ params }) => params);
+const alertOf = (authEvent: AuthEventKind) => ({ reason: 'security_event', authEvent });
 
 const hashOf = (code: string) => {
   const normalized = normalizeRecoveryCode(code);
@@ -175,6 +190,19 @@ describe('POST /api/auth/setup/*', () => {
         detail: 'Laptop',
       }),
     ]);
+    expect(await alertedEvents()).toEqual([alertOf('setup_completed')]);
+  });
+
+  it('completes even when the security alert cannot be stored', async () => {
+    await app.close();
+    app = createApp({ securityAlerts: () => Promise.reject(new Error('insert failed')) });
+
+    const response = await completeSetup();
+
+    expect(response.statusCode).toBe(200);
+    expect(setupVerifyResponseSchema.parse(response.json()).recoveryCodes).toHaveLength(10);
+    expect(response.cookies.find((entry) => entry.name === sessionCookieName)?.value).toBeDefined();
+    expect(await db.select().from(webauthnCredential)).toHaveLength(1);
   });
 
   it('keeps one WebAuthn user handle across options requests', async () => {
@@ -200,6 +228,7 @@ describe('POST /api/auth/setup/*', () => {
     });
     expect(verify.statusCode).toBe(401);
     expect(await db.select().from(webauthnCredential)).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('answers 404 once a passkey exists', async () => {
@@ -251,6 +280,7 @@ describe('POST /api/auth/setup/*', () => {
     expect(retried.statusCode).toBe(400);
     expect(errorCodeOf(retried)).toBe('challenge-expired');
     expect(await db.select().from(webauthnCredential)).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('lets only one of two concurrent setups complete', async () => {
@@ -269,6 +299,7 @@ describe('POST /api/auth/setup/*', () => {
     expect(await db.select().from(webauthnCredential)).toHaveLength(1);
     expect(await db.select().from(recoveryCode)).toHaveLength(10);
     expect(await db.select().from(session)).toHaveLength(1);
+    expect(await alertedEvents()).toEqual([alertOf('setup_completed')]);
   });
 
   it('rejects an empty nickname before verifying anything', async () => {

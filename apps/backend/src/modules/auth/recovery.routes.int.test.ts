@@ -16,13 +16,15 @@ import {
 import {
   appSettings,
   authEvent,
+  notification,
   recoveryCode,
   session,
   webauthnChallenge,
   webauthnCredential,
 } from '../../db/schema/index.ts';
 import { sessionCookieName } from '../../plugins/auth.ts';
-import { createAuthEventWriter } from './auth-event.ts';
+import { createSecurityAlertSender } from '../notifications/system.ts';
+import { createAuthEventWriter, type AuthEventKind } from './auth-event.ts';
 import { createChallengeRepository } from './challenge.repository.ts';
 import { createCredentialRepository } from './credential.repository.ts';
 import {
@@ -31,7 +33,7 @@ import {
   issueRecoveryCodes,
   normalizeRecoveryCode,
 } from './recovery-codes.ts';
-import type { SecurityAlert, SecurityAlertSender } from './security-alert.ts';
+import type { SecurityAlertSender } from './security-alert.ts';
 import { createSessionRepository } from './session.repository.ts';
 import {
   createSessionService,
@@ -60,14 +62,8 @@ const webauthn = createWebAuthnService({
 const sessions = createSessionService({ repository: createSessionRepository(db), clock });
 const authEvents = createAuthEventWriter(db);
 
-let sentAlerts: SecurityAlert[] = [];
-const recordAlert: SecurityAlertSender = (alert) => {
-  sentAlerts.push(alert);
-  return Promise.resolve();
-};
-
 /** With login routes too, so the recovery session can be tried on real protected routes. */
-const createApp = (securityAlerts: SecurityAlertSender = recordAlert) =>
+const createApp = (securityAlerts: SecurityAlertSender = createSecurityAlertSender(db)) =>
   buildTestApp({
     sessions,
     login: { webauthn, authEvents, clock },
@@ -81,12 +77,12 @@ let userHandle = generateUserHandle();
 beforeEach(async () => {
   await db.delete(session);
   await db.delete(authEvent);
+  await db.delete(notification);
   await db.delete(webauthnCredential);
   await db.delete(webauthnChallenge);
   userHandle = generateUserHandle();
   await db.update(appSettings).set({ webauthnUserHandle: userHandle });
   now = start;
-  sentAlerts = [];
   codes = await issueRecoveryCodes(recoveryCodes);
   app = createApp();
 });
@@ -127,6 +123,11 @@ const errorCodeOf = (response: LightMyRequestResponse) =>
 
 const auditTrail = async () =>
   (await db.select().from(authEvent)).map(({ kind, detail }) => ({ kind, detail }));
+
+/** The security events the owner is notified about. */
+const alertedEvents = async () =>
+  (await db.select({ params: notification.params }).from(notification)).map(({ params }) => params);
+const alertOf = (authEvent: AuthEventKind) => ({ reason: 'security_event', authEvent });
 
 const usedAtOf = async (code: string) => {
   const normalized = normalizeRecoveryCode(code);
@@ -176,7 +177,7 @@ describe('POST /api/auth/recovery', () => {
     });
     expect(await usedAtOf(firstCode())).toEqual(now);
     expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
-    expect(sentAlerts).toEqual([{ kind: 'recovery_code_used', ip: '127.0.0.1', at: now }]);
+    expect(await alertedEvents()).toEqual([alertOf('recovery_code_used')]);
   });
 
   it('accepts each code only once', async () => {
@@ -188,7 +189,7 @@ describe('POST /api/auth/recovery', () => {
     expect(errorCodeOf(reuse)).toBe('invalid-recovery-code');
     expect(sessionCookieOf(reuse)).toBeUndefined();
     expect(await db.select().from(session)).toHaveLength(1);
-    expect(sentAlerts).toHaveLength(1);
+    expect(await alertedEvents()).toHaveLength(1);
   });
 
   it('lets only one of two concurrent uses of the same code through', async () => {
@@ -220,7 +221,7 @@ describe('POST /api/auth/recovery', () => {
     expect(sessionCookieOf(response)).toBeUndefined();
     expect(await db.select().from(session)).toEqual([]);
     expect(await auditTrail()).toEqual([{ kind: 'login_failed', detail: 'invalid-recovery-code' }]);
-    expect(sentAlerts).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('rejects a body without a code as a validation error', async () => {
@@ -279,9 +280,9 @@ describe('POST /api/auth/recovery', () => {
     expect(remaining.map((row) => row.scope).sort()).toEqual(['full', 'recovery']);
   });
 
-  it('opens the session even when the security alert cannot be sent', async () => {
+  it('opens the session even when the security alert cannot be stored', async () => {
     await app.close();
-    app = createApp(() => Promise.reject(new Error('telegram down')));
+    app = createApp(() => Promise.reject(new Error('insert failed')));
 
     const response = await recover({ code: firstCode() });
 
@@ -380,6 +381,11 @@ describe('POST /api/auth/recovery/passkey/*', () => {
         { kind: 'passkey_added', detail: 'New phone' },
       ]),
     );
+    const alerts = await alertedEvents();
+    expect(alerts).toHaveLength(2);
+    expect(alerts).toEqual(
+      expect.arrayContaining([alertOf('recovery_code_used'), alertOf('passkey_added')]),
+    );
 
     const signedIn = await app.inject({
       method: 'GET',
@@ -437,6 +443,7 @@ describe('POST /api/auth/recovery/passkey/*', () => {
     expect(await storedCredentialCount()).toBe(1);
     expect(await recoverySessionIds()).toHaveLength(1);
     expect(await auditTrail()).toEqual([{ kind: 'recovery_code_used', detail: null }]);
+    expect(await alertedEvents()).toEqual([alertOf('recovery_code_used')]);
   });
 
   it('rejects an expired recovery session with 401', async () => {
@@ -473,6 +480,23 @@ describe('POST /api/auth/recovery/passkey/*', () => {
     expect(errorCodeOf(response)).toBe('passkey-already-registered');
     expect(await storedCredentialCount()).toBe(1);
     expect(await db.select().from(session)).toEqual([]);
+    expect(await alertedEvents()).toEqual([alertOf('recovery_code_used')]);
+  });
+
+  it('opens the full session even when the security alert cannot be stored', async () => {
+    await app.close();
+    app = createApp(() => Promise.reject(new Error('insert failed')));
+    const cookie = await recoveryCookie();
+
+    const response = await verifyPasskey({
+      cookie,
+      authenticator: createTestAuthenticator(),
+      options: await requestOptions(cookie),
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(sessionCookieOf(response)).toMatchObject({ maxAge: fullSessionLifetimeMs / 1000 });
+    expect(await storedCredentialCount()).toBe(1);
   });
 });
 
@@ -521,7 +545,7 @@ describe('POST /api/auth/recovery-codes', () => {
     });
     expect((await storedCodeHashes()).sort()).toEqual(expectedHashes.sort());
     expect(await auditTrail()).toEqual([{ kind: 'recovery_codes_regenerated', detail: null }]);
-    expect(sentAlerts).toEqual([{ kind: 'recovery_codes_regenerated', ip: '127.0.0.1', at: now }]);
+    expect(await alertedEvents()).toEqual([alertOf('recovery_codes_regenerated')]);
   });
 
   it('invalidates the old codes and lets a new code sign in', async () => {
@@ -556,7 +580,7 @@ describe('POST /api/auth/recovery-codes', () => {
     expect(errorCodeOf(response)).toBe('step-up-required');
     expect(await storedCodeHashes()).toEqual(before);
     expect(await auditTrail()).toEqual([]);
-    expect(sentAlerts).toEqual([]);
+    expect(await alertedEvents()).toEqual([]);
   });
 
   it('refuses a recovery session', async () => {
@@ -568,9 +592,9 @@ describe('POST /api/auth/recovery-codes', () => {
     expect(errorCodeOf(response)).toBe('recovery-session');
   });
 
-  it('returns the new codes even when the security alert cannot be sent', async () => {
+  it('returns the new codes even when the security alert cannot be stored', async () => {
     await app.close();
-    app = createApp(() => Promise.reject(new Error('telegram down')));
+    app = createApp(() => Promise.reject(new Error('insert failed')));
 
     const response = await regenerate(await fullSessionCookie({ steppedUp: true }));
 
