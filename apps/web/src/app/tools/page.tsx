@@ -17,6 +17,7 @@ const ToolsPage = async () => {
     { href: '/tools/subnet', title: tools.subnet.title },
     { href: '/tools/vlsm', title: tools.vlsm.title },
     { href: '/tools/ipv6', title: tools.ipv6.title },
+    { href: '/tools/dns', title: tools.dns.title },
   ];
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">
