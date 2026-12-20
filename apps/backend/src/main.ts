@@ -165,17 +165,6 @@ const app = buildApp({
       : undefined,
 });
 
-const fetchJson = createFetchJson({
-  status: createSourceStatus({
-    db: database.db,
-    clock,
-    log: app.log,
-    // Outages are reported from P1-03b3 on.
-    notifyOutage: discardSourceOutage,
-  }),
-  log: app.log,
-  clock,
-});
 const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
