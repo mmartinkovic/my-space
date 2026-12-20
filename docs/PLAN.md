@@ -924,10 +924,11 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Notes (done 2026-12-20):** `createFootballDataClient({ fetchJson, limiter, token })` → `fetchCompetitionMatches({ competition, from, to })`, `fetchAllMatches({ from, to })` (≤ 10 days) and `fetchCompetitionTeams({ competition })`; days are `YYYY-MM-DD` with both ends included. Create one `createFootballDataLimiter()` per process. `fetchJson` got the optional `readQuotaPauseSeconds(headers)`. Field semantics that differ from the docs are in DATA-SOURCES.md §2. Nothing is wired yet and `FOOTBALL_DATA_API_TOKEN` is not in `config.ts`: P3-01c does both.
 - **Ctx:** DATA-SOURCES.md §2. **Deps:** P0-09c
 
-#### [ ] P3-01c Fixtures sync job
+#### [x] P3-01c Fixtures sync job
 - **Files:** `apps/backend/src/modules/football/{sync.job.ts,repository.ts}`, `config.ts` + `compose.yaml` (`FOOTBALL_DATA_API_TOKEN`), wiring, tests; `db/schema/sports.ts` + migration if the decisions below need it
 - **Do:** idempotent upserts by `(provider, external_id)`; `is_followed` for favourites; teams refreshed weekly. Decide first (found in P3-01b): `sport_event` cannot store `isKickoffTimeKnown: false` (a placeholder at midnight UTC must not trigger a kickoff reminder); `football_match` has no columns for `score.penalties`; `team.tla char(3)` pads the two-letter `FK`; a match already finished at the first sync needs a `finished_at`, which the source does not have.
 - **Done:** integration: sync twice → no duplicates; kickoff time change updates the row.
+- **Notes (done 2026-12-20):** decisions: migration `0017_football_sync_columns` adds `sport_event.is_start_time_known` (default `true`; `false` for `SCHEDULED` matches, whose `starts_at` is midnight UTC: planners, the calendar and iCal must not use that time), `football_match.home_penalties` / `away_penalties` (checked: both or neither, only after a shootout) and turns `team.tla` into `varchar(3)`; a match already finished when first stored gets `finished_at` = min(kickoff + 3 h, sync time), a match seen finishing gets the sync time (DATA-MODEL.md "Sports" assumptions). `createFootballSyncJobs({ db, footballData, clock, log })` returns two jobs, none without `FOOTBALL_DATA_API_TOKEN`: `football.sync-fixtures` (daily 04:00 UTC, −7 … +60 days, one transaction per competition) and the new `football.sync-teams` (Mondays 03:50 UTC, added to `jobs/registry.ts` and ARCHITECTURE.md §4). `createFootballRepository(db | tx)` (`findCompetitionId`, `upsertTeams`, `upsertMatches`, `postponeUnlisted`) only writes rows that changed and is meant for P3-02b too. Favourites are set when a team is first stored (64, 81) and kept afterwards; a big match stays followed. A `scheduled` match missing from its period becomes `postponed` until listed again (DATA-SOURCES.md §2). Big-match flags are not computed here (P6-02b). The token is validated as printable ASCII, because it goes into a header. Also touched: `config.test.ts`, `db/schema/sports.int.test.ts`, `.env.example`, `main.ts`, DATA-MODEL.md, DATA-SOURCES.md §2, ARCHITECTURE.md §4.
 - **Ctx:** features/football.md "Favourites & followed events", "Sync & polling". **Deps:** P3-01a, P3-01b
 
 ### P3-02 Football live polling & results
@@ -1060,6 +1061,7 @@ Split on 2026-12-20 (size rule) into b1–b4: the Jolpica calls with recorded fi
 
 #### [ ] P3-08b Football notification planner
 - **Files:** `apps/backend/src/modules/football/notifications.planner.ts`, tests
+- **Do:** no kickoff reminder while `sport_event.is_start_time_known` is `false` (P3-01c).
 - **Done:** integration: kickoff moved → rescheduled; postponed/cancelled → notifications cancelled; result notification once.
 - **Ctx:** features/notifications.md "Default routing". **Deps:** P3-08a, P3-02b, P1-02c, P1-03b2
 
