@@ -53,6 +53,9 @@ const telegramBotTokenRule =
 const webhookSecretRule =
   'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
 const telegramChatIdRule = 'must be the numeric id of a private chat (a positive integer)';
+const footballDataApiToken = '0123456789abcdef'.repeat(2);
+const footballDataApiTokenRule =
+  'must be the API token from football-data.org: printable ASCII characters without spaces';
 
 describe('loadConfig', () => {
   it('applies defaults for optional variables', () => {
@@ -76,6 +79,7 @@ describe('loadConfig', () => {
         telegramBotToken: undefined,
         telegramAllowedChatId: undefined,
         telegramWebhook: undefined,
+        footballDataApiToken: undefined,
       },
     });
   });
@@ -98,6 +102,7 @@ describe('loadConfig', () => {
         GIT_SHA: gitSha,
         ...vapidEnv,
         ...telegramEnv,
+        FOOTBALL_DATA_API_TOKEN: footballDataApiToken,
       }),
     ).toEqual({
       ok: true,
@@ -119,6 +124,7 @@ describe('loadConfig', () => {
         telegramBotToken: botToken,
         telegramAllowedChatId: 123_456_789,
         telegramWebhook: { secret: webhookSecret, allowedChatId: 123_456_789 },
+        footballDataApiToken,
       },
     });
   });
@@ -366,6 +372,16 @@ describe('loadConfig', () => {
     });
   });
 
+  it.each([`${footballDataApiToken} `, `${footballDataApiToken}\n`, 'tokeň'])(
+    'rejects a football-data.org token that cannot be a header value: %j',
+    (value) => {
+      expect(loadConfig({ ...validEnv, FOOTBALL_DATA_API_TOKEN: value })).toEqual({
+        ok: false,
+        issues: [{ variable: 'FOOTBALL_DATA_API_TOKEN', message: footballDataApiTokenRule }],
+      });
+    },
+  );
+
   it('never echoes received values in issues', () => {
     const secretLike = 'p4ssw0rd-should-not-appear';
     const result = loadConfig({
@@ -378,6 +394,7 @@ describe('loadConfig', () => {
       TELEGRAM_BOT_TOKEN: secretLike,
       TELEGRAM_WEBHOOK_SECRET: secretLike,
       TELEGRAM_ALLOWED_CHAT_ID: secretLike,
+      FOOTBALL_DATA_API_TOKEN: `${secretLike} `,
     });
     expect(JSON.stringify(result)).not.toContain(secretLike);
   });

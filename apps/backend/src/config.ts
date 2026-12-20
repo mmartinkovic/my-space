@@ -50,6 +50,10 @@ const webhookSecretRule =
   'must be 43-256 characters of [A-Za-z0-9_-], e.g. from `openssl rand -hex 32`';
 const telegramChatIdRule = 'must be the numeric id of a private chat (a positive integer)';
 
+/** Goes into a request header, so other characters would make every request fail. */
+const footballDataApiTokenRule =
+  'must be the API token from football-data.org: printable ASCII characters without spaces';
+
 /** RFC 8292 §2.1: the `sub` claim is a `mailto:` or `https:` contact URI. */
 const isVapidSubject = (value: string): boolean => {
   if (value.startsWith('mailto:')) {
@@ -199,6 +203,13 @@ const envSchema = z
         .pipe(z.number().int({ error: telegramChatIdRule }))
         .optional(),
     ),
+    FOOTBALL_DATA_API_TOKEN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ error: footballDataApiTokenRule })
+        .regex(/^[!-~]+$/, { error: footballDataApiTokenRule })
+        .optional(),
+    ),
   })
   .superRefine(
     (env, context) => {
@@ -274,6 +285,8 @@ const envSchema = z
       env.TELEGRAM_WEBHOOK_SECRET !== undefined && env.TELEGRAM_ALLOWED_CHAT_ID !== undefined
         ? { secret: env.TELEGRAM_WEBHOOK_SECRET, allowedChatId: env.TELEGRAM_ALLOWED_CHAT_ID }
         : undefined,
+    /** `undefined` = no football sync. Secret: never log it. */
+    footballDataApiToken: env.FOOTBALL_DATA_API_TOKEN,
   }));
 
 /**

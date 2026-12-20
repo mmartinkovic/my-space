@@ -2,6 +2,10 @@ import { buildApp } from './app.ts';
 import { formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseReadinessCheck } from './db/readiness.ts';
+import {
+  createFootballDataClient,
+  createFootballDataLimiter,
+} from './integrations/football-data/client.ts';
 import { createFetchJson } from './integrations/http/fetch-json.ts';
 import { createSourceStatus } from './integrations/http/source-status.ts';
 import { createJolpicaClient, createJolpicaLimiter } from './integrations/jolpica/client.ts';
@@ -19,6 +23,7 @@ import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createDeadlineRepository } from './modules/deadlines/repository.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
 import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
+import { createFootballSyncJobs } from './modules/football/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
@@ -203,6 +208,14 @@ const app = buildApp({
 });
 
 const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });
+const footballData =
+  config.footballDataApiToken === undefined
+    ? undefined
+    : createFootballDataClient({
+        fetchJson,
+        limiter: createFootballDataLimiter(),
+        token: config.footballDataApiToken,
+      });
 
 const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
   ? createJobRunner({
@@ -230,6 +243,7 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
           log: app.log,
         }),
         createF1ScheduleSyncJob({ db: database.db, jolpica, clock, log: app.log }),
+        ...createFootballSyncJobs({ db: database.db, footballData, clock, log: app.log }),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,
