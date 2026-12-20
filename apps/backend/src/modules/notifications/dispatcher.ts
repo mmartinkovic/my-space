@@ -139,7 +139,11 @@ const claimOne = async ({
   if (decision.action === 'defer') {
     await repository.update({
       id,
-      values: { status: 'pending', scheduledFor: decision.until },
+      values: {
+        status: 'pending',
+        scheduledFor: decision.until,
+        deferredFrom: row.deferredFrom ?? row.scheduledFor,
+      },
       now,
     });
     log.info({ ...fields, until: decision.until }, 'notification deferred by quiet hours');
@@ -189,7 +193,7 @@ export const createDispatcher = ({
     db.transaction(async (transaction) => {
       const claims = createDispatchRepository(transaction);
       const now = clock();
-      const settings = await claims.readSettings();
+      const settings = await claims.lockSettings();
       const rows = await claims.lockDue({
         now,
         interruptedBefore: new Date(now.getTime() - interruptedAfterMs),

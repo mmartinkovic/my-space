@@ -13,7 +13,7 @@ import { buildTestApp, testAppOrigin } from '../../../test/app.ts';
 import { createTestDatabase } from '../../../test/db.ts';
 import { createTestSessions } from '../../../test/sessions.ts';
 import { appSettings, notification, notificationPreference } from '../../db/schema/index.ts';
-import { createDispatcher, type NotificationChannel } from './dispatcher.ts';
+import { createDispatcher } from './dispatcher.ts';
 import { createNotificationSettingsRepository } from './settings.repository.ts';
 
 const database = await createTestDatabase();
@@ -101,6 +101,27 @@ const patched = async (body: NotificationSettingsUpdateRequest): Promise<Notific
   const response = await patch(body);
   expect(response.statusCode).toBe(200);
   return notificationSettingsSchema.parse(response.json());
+};
+
+/** Runs the dispatcher once and returns the channels it sent to. */
+const dispatchAt = async (at: Date): Promise<readonly string[]> => {
+  const used: string[] = [];
+  const recordAs = (name: string) => () => {
+    used.push(name);
+    return Promise.resolve({ status: 'sent', providerMessageId: null } as const);
+  };
+  const dispatch = createDispatcher({
+    db,
+    render: () =>
+      Promise.resolve({
+        webPush: { title: 'Title', body: 'Text', path: '/' },
+        telegram: { title: 'Title', body: 'Text' },
+      }),
+    channels: { web_push: recordAs('web_push'), telegram: recordAs('telegram') },
+    clock: () => at,
+  });
+  await dispatch({ signal: new AbortController().signal, log: app.log });
+  return used;
 };
 
 describe('GET /api/notifications/settings', () => {
@@ -242,30 +263,105 @@ describe('PATCH /api/notifications/settings', () => {
       params: { localDate: '2026-12-14' },
       scheduledFor: now,
     });
-    const used: string[] = [];
-    const recordAs =
-      (name: string): NotificationChannel =>
-      () => {
-        used.push(name);
-        return Promise.resolve({ status: 'sent', providerMessageId: null });
-      };
-    const dispatch = createDispatcher({
-      db,
-      render: () =>
-        Promise.resolve({
-          webPush: { title: 'Brief', body: 'Text', path: '/' },
-          telegram: { title: 'Brief', body: 'Text' },
-        }),
-      channels: { web_push: recordAs('web_push'), telegram: recordAs('telegram') },
-      clock: () => now,
-    });
 
     await patched({
       preferences: [{ type: 'morning_brief', channel: 'web_push', enabled: false }],
     });
-    await dispatch({ signal: new AbortController().signal, log: app.log });
 
-    expect(used).toEqual(['telegram']);
+    expect(await dispatchAt(now)).toEqual(['telegram']);
+  });
+});
+
+describe('PATCH with new quiet hours and deferred notifications', () => {
+  /** 23:30 in Bratislava; the seeded quiet hours end at 07:00, which is 06:00 UTC. */
+  const night = new Date('2026-12-14T22:30:00Z');
+  const nextRun = new Date('2026-12-14T22:31:00Z');
+  const morning = new Date('2026-12-15T06:00:00Z');
+
+  const insert = async (values: Partial<typeof notification.$inferInsert> = {}) => {
+    await db.insert(notification).values({
+      type: 'system',
+      dedupeKey: 'system:backup:2026-12-14',
+      params: { reason: 'backup_failed' },
+      scheduledFor: night,
+      createdAt: now,
+      updatedAt: now,
+      ...values,
+    });
+  };
+
+  const insertDeferred = async (values: Partial<typeof notification.$inferInsert> = {}) => {
+    await insert(values);
+    expect(await dispatchAt(night)).toEqual([]);
+    expect(await stored()).toMatchObject({ status: 'pending', scheduledFor: morning });
+  };
+
+  const stored = async () => {
+    const [row] = await db.select().from(notification);
+    return row;
+  };
+
+  it('sends at the next run once quiet hours are switched off', async () => {
+    await insertDeferred();
+
+    await patched({ quietHours: { start: '00:00', end: '00:00' } });
+
+    expect(await stored()).toMatchObject({ status: 'pending', scheduledFor: night });
+    expect(await dispatchAt(nextRun)).toEqual(['telegram']);
+    expect(await stored()).toMatchObject({ status: 'sent', sentAt: nextRun, deferredFrom: null });
+  });
+
+  it.each([
+    ['an earlier end', '06:00', new Date('2026-12-15T05:00:00Z')],
+    ['a later end', '08:00', new Date('2026-12-15T07:00:00Z')],
+  ])('defers again to %s', async (_case, end, until) => {
+    await insertDeferred();
+
+    await patched({ quietHours: { start: '22:00', end } });
+
+    expect(await dispatchAt(nextRun)).toEqual([]);
+    expect(await stored()).toMatchObject({
+      status: 'pending',
+      scheduledFor: until,
+      deferredFrom: night,
+    });
+    expect(await dispatchAt(until)).toEqual(['telegram']);
+  });
+
+  it('expires one that does not last until the new end', async () => {
+    await insertDeferred({ expiresAt: new Date('2026-12-15T06:30:00Z') });
+
+    await patched({ quietHours: { start: '22:00', end: '08:00' } });
+
+    expect(await dispatchAt(nextRun)).toEqual([]);
+    expect(await stored()).toMatchObject({ status: 'expired', deferredFrom: null });
+  });
+
+  it.each<[string, NotificationSettingsUpdateRequest]>([
+    [
+      'only the matrix changes',
+      { preferences: [{ type: 'system', channel: 'web_push', enabled: true }] },
+    ],
+    ['the same quiet hours are saved again', { quietHours: { start: '22:00', end: '07:00' } }],
+  ])('moves nothing when %s', async (_case, changes) => {
+    await insertDeferred();
+    const before = await stored();
+
+    await patched(changes);
+
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each([
+    ['a notification that was not deferred', {}],
+    ['a planned retry', { attempts: 1, lastError: 'telegram: Bot API answered HTTP 500' }],
+  ])('keeps the time of %s', async (_case, values) => {
+    await insert({ scheduledFor: morning, ...values });
+    const before = await stored();
+
+    await patched({ quietHours: { start: '00:00', end: '00:00' } });
+
+    expect(await stored()).toEqual(before);
   });
 });
 

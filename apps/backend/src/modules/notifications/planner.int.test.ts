@@ -190,9 +190,12 @@ describe('upsertDesired', () => {
 
   it('revives a cancelled notification with a clean retry history', async () => {
     await upsertDesired({ db, scope, desired: [reminder(60)], now });
-    await db
-      .update(notification)
-      .set({ status: 'cancelled', attempts: 2, lastError: 'push endpoint timed out' });
+    await db.update(notification).set({
+      status: 'cancelled',
+      deferredFrom: now,
+      attempts: 2,
+      lastError: 'push endpoint timed out',
+    });
 
     const summary = await upsertDesired({ db, scope, desired: [reminder(60)], now: later });
 
@@ -200,10 +203,28 @@ describe('upsertDesired', () => {
     const [revived] = await db.select().from(notification);
     expect(revived).toMatchObject({
       status: 'pending',
+      deferredFrom: null,
       attempts: 0,
       lastError: null,
       updatedAt: later,
     });
+  });
+
+  it.each<{ name: string; desired: readonly DesiredNotification[]; status: string }>([
+    { name: 'reschedules', desired: [reminder(60)], status: 'pending' },
+    { name: 'cancels', desired: [], status: 'cancelled' },
+  ])('forgets the deferral of a notification it $name', async ({ desired, status }) => {
+    await upsertDesired({ db, scope, desired: [reminder(60)], now });
+    const { scheduledFor } = reminder(60);
+    await db.update(notification).set({
+      scheduledFor: new Date(scheduledFor.getTime() + 30 * minute),
+      deferredFrom: scheduledFor,
+    });
+
+    await upsertDesired({ db, scope, desired, now: later });
+
+    const [row] = await db.select().from(notification);
+    expect(row).toMatchObject({ status, deferredFrom: null, updatedAt: later });
   });
 
   it('never touches a sent notification', async () => {
