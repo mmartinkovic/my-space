@@ -477,6 +477,11 @@ export const sk = {
       notYou:
         'Ak to nebolo od teba, otvor Nastavenia → Zabezpečenie, odstráň neznáme passkey a ukonči neznáme prihlásenia.',
     },
+    /** Sent by `POST /api/telegram/test` to the allowed chat. */
+    telegramTest: {
+      title: 'Testovacia správa',
+      body: 'Upozornenia do tohto chatu v Telegrame prichádzajú.',
+    },
   },
   /** Replies of the Telegram bot (features/telegram-bot.md "Commands"), sent as plain text. */
   telegram: {

@@ -724,10 +724,11 @@ Split on 2026-12-14 (size rule) into b1–b7: the bot token with the dispatcher 
 - **Done:** integration: each of the four events creates exactly one notification, a rejected attempt creates none, and a failing sender leaves the answer unchanged.
 - **Ctx:** SECURITY.md §2 (R1) and §3, features/auth.md. **Deps:** P1-03b3
 
-#### [ ] P1-03b5 Telegram test message API
+#### [x] P1-03b5 Telegram test message API
 - **Files:** `packages/core-schemas/src/{telegram,index}.ts`, `packages/core-i18n/src/{sk,en}.ts`, `apps/backend/src/modules/telegram/{test-message.routes,test-message.routes.int.test}.ts`, `apps/backend/src/{app,main}.ts`, `apps/backend/test/app.ts`, `apps/backend/src/plugins/auth.test.ts`
 - **Do:** `POST /api/telegram/test` (full session, no step-up, no body) sends a short message in `app_settings.locale` to the allowed chat, past quiet hours and the matrix like `POST /api/push/test`. It answers 200 with `delivered`, or `failed` and a reason: `rejected` (Telegram refused the token or the chat), `rate-limited`, `unreachable`. Registered only with the `api` role, the token and the chat id; otherwise 404.
 - **Done:** integration with a local fake Bot API: the message in sk and en, every reason, 401 without a session, 403 from a foreign origin, 404 without a bot; the answer and the logs carry no token; the route-enumeration test stays green.
+- **Notes (done 2026-12-20):** `telegramTestResponseSchema` in `core-schemas` is a union on `status`: `{ status: 'delivered' }` or `{ status: 'failed', reason }` (`telegramTestFailureReasons`). `telegramTestMessageRoutes({ client, chatId, readLocale })` sends `notifications.telegramTest` (new in `core-i18n`) as a bold title with the body below, like the channel; `main.ts` passes the process's one `TelegramClient` and shares one `LocaleReader` with the push routes. Reasons: a `4xx` other than `429` is `rejected`, a `429` or the limiter's pause after one `rate-limited`, a `5xx`, an unreadable answer, a timeout or a failed connection `unreachable` (assumption in features/notifications.md). The route logs only the outcome; why a call failed is logged by `fetchJson` without the URL, and a failed test counts for the `telegram` source on the System page. Also touched: features/notifications.md.
 - **Ctx:** features/notifications.md "Rules", SECURITY.md §4. **Deps:** P1-03b1, P0-06a
 
 #### [ ] P1-03b6 Test message in Settings (owner test)
