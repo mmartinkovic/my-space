@@ -146,7 +146,7 @@ Seed: football 60; f1 qualifying/sprint_qualifying/sprint/race 30; f1 race 120.
 | `sent_at` | `timestamptz NULL` | `CHECK ((status = 'sent') = (sent_at IS NOT NULL))` |
 
 `CHECK (num_nonnulls(sport_event_id, deadline_id, category_id) <= 1)` and per-type reference checks: `type IN ('football_kickoff','football_result','f1_session_start','f1_result')` ⇒ `sport_event_id IS NOT NULL`; `type = 'deadline_reminder'` ⇒ `deadline_id IS NOT NULL`.
-Indexes: partial `(scheduled_for) WHERE status = 'pending'`; `(sport_event_id)`, `(deadline_id)`, `(category_id)`; `(created_at DESC)` for the System page.
+Indexes: partial `(scheduled_for) WHERE status = 'pending'`; `(sport_event_id)`, `(deadline_id)`, `(category_id)`; `(created_at DESC)`. The System page lists finished notifications by `updated_at` (P1-02e4), which no index serves: the table gains a few thousand rows a year, so sorting them is cheap.
 The three reference columns, their indexes and the checks above are added to `notification` by the migration that creates the referenced table (`sport_event` P3-01a and `deadline` P2-01a1 done, `budget_category` P5-01b to come); the table itself exists since P1-02a.
 
 ### `notification_delivery`

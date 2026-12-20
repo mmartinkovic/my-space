@@ -23,6 +23,7 @@ import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
 import { createDispatchJob } from './modules/notifications/dispatch.job.ts';
 import { createDispatcher, renderNoNotification } from './modules/notifications/dispatcher.ts';
+import { createNotificationListReader } from './modules/notifications/list.repository.ts';
 import { createNotificationSettingsRepository } from './modules/notifications/settings.repository.ts';
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
@@ -141,6 +142,9 @@ const app = buildApp({
   subjects: isApi ? { subjects: createSubjectRepository(database.db) } : undefined,
   notificationSettings: isApi
     ? { settings: createNotificationSettingsRepository(database.db), clock }
+    : undefined,
+  notificationList: isApi
+    ? { notifications: createNotificationListReader(database.db) }
     : undefined,
   // Without VAPID keys Web Push is disabled: no subscriptions, and the public key route answers 404.
   push:
