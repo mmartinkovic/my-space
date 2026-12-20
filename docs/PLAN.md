@@ -832,10 +832,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 #### P2-01b School UI
 Split on 2026-12-20 (size rule) into b1–b3: the countdown formatter, the page with its navigation entry, the list with its filters, and the form with the status change and deletion, each with tests, and their sk/en texts were ~17 files. "Deps: P2-01b" elsewhere means all three are merged.
 
-#### [ ] P2-01b1 Countdown formatter & local time
+#### [x] P2-01b1 Countdown formatter & local time
 - **Files:** `packages/core-i18n/src/{format,format.test,index,sk,en}.ts`, `packages/core-domain/src/time/{zone,zone.test}.ts`, `packages/core-domain/src/index.ts`, `docs/features/deadlines.md`
 - **Do:** `formatCountdown({ instant, now, locale })` per features/deadlines.md "Rules": days and hours from 1 day up ("in 2 d 4 h"), hours and minutes below ("in 3 h 20 min"), a zero second unit is left out, under a minute "now"; overdue shows only the largest unit ("overdue by 1 d"). It counts elapsed time, rounded towards zero. `Intl.RelativeTimeFormat` formats a single unit only, so the sentence and the short units come from the dictionary (correct the rule in features/deadlines.md). `localTimeOf({ instant, zone })` → `HH:mm`, the counterpart of `localDateOf`, which the edit form of b3 needs to fill in its time input.
 - **Done:** table-driven unit tests: sk and en, both sides of 1 day, 1 hour and 1 minute, overdue, invalid date; `localTimeOf` in summer and winter time and on both DST changes.
+- **Notes (done 2026-12-20):** `formatCountdown` lives in its own `core-i18n/src/countdown.ts` (with `countdown.test.ts`) instead of `format.ts`: it reads the dictionary, which imports `format.ts`, so it would have been an import cycle. The texts are in `countdown.*` of the dictionary; Slovak says "o 2 d 4 h" and "1 d po termíne" (assumptions in features/deadlines.md). "now" covers the last minute before and the first minute after the instant. An invalid date throws a `RangeError`. `localTimeOf` cuts off the seconds. Also touched: ADR 0008.
 - **Ctx:** features/deadlines.md "Rules". **Deps:** P0-05b
 
 #### [ ] P2-01b2 Deadline list & filters

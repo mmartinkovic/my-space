@@ -1,3 +1,4 @@
+export { formatCountdown } from './countdown.ts';
 export { getDictionary } from './dictionary.ts';
 export {
   formatBytes,

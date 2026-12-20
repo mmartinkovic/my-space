@@ -7,7 +7,7 @@
 ## Rules
 - Fields: title (1–200), subject (optional, from `subject` list managed in Settings), `due_at` (date + time, default time 23:59 local), priority low/medium/high (default medium), status open/done, notes.
 - List views: "Open" (sorted by `due_at`, overdue first in red), "Done" (last 60 days), filter by subject.
-- Countdown: "in 2 d 4 h" (≥ 1 day), "in 3 h 20 min" (< 1 day), "overdue by 1 d"; via `Intl.RelativeTimeFormat`.
+- Countdown (`formatCountdown` in `core-i18n`): "in 2 d 4 h" (≥ 1 day), "in 3 h 20 min" (< 1 day), "overdue by 1 d" (largest unit only), "now" (under a minute before or after). A zero second unit is left out ("in 1 d"). It counts elapsed time, rounded towards zero. The sentence and the short units come from the dictionary, because `Intl.RelativeTimeFormat` formats a single unit only.
 - **Reminder schedule** (`core-domain/reminders`): for each offset N in `reminder_offsets_days ?? settings.deadline_reminder_offsets_days`, reminder at local date `(due local date − N days)` at `settings.deadline_reminder_time` (08:00), converted to UTC. Skip a reminder if its time is in the past at planning time or not before `due_at`. `expires_at = due_at`.
 - Re-planning on create/update (due date, offsets, status): pending reminders not in the new desired set → cancelled; new ones inserted; sent ones untouched.
 - Marking done cancels pending reminders; re-opening re-plans.
@@ -25,6 +25,10 @@
 - Marking a deadline done that is already done keeps its original completion time.
 - The API accepts an archived subject on a deadline; only the form hides archived subjects (P2-01c).
 - A `subjectId` that does not exist is answered with 400 `unknown-subject`, because the mistake is in the request body; 404 `deadline-not-found` is only for the deadline itself (P2-01a3).
+
+## Assumptions (P2-01b1, 2026-12-20)
+- The countdown reads "o 2 d 4 h" and "1 d po termíne" in Slovak.
+- "now" also covers the first minute after the due time.
 
 ## Acceptance criteria
 - [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
