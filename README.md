@@ -103,7 +103,7 @@ If push notifications stop arriving (iOS may drop the subscription for rarely op
 1. In Telegram, talk to **@BotFather** → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`.
 2. Generate `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`).
 3. Send `/start` to your bot, then run `docker compose run --rm backend node src/cli.ts telegram:whoami` and put the printed chat id into `TELEGRAM_ALLOWED_CHAT_ID`.
-4. Run `docker compose run --rm backend node src/cli.ts telegram:set-webhook`.
+4. Run `docker compose up -d backend`, then `docker compose run --rm backend node src/cli.ts telegram:set-webhook`.
 5. Send `/help` to the bot.
 
 ## Data sources & attribution

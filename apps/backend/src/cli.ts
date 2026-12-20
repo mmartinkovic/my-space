@@ -1,13 +1,22 @@
 import { type Config, formatConfigIssues, loadConfig } from './config.ts';
 import { createDatabase, type DatabaseHandle } from './db/client.ts';
 import { runMigrations } from './db/migrate.ts';
+import { createFetchJson } from './integrations/http/fetch-json.ts';
+import { createTelegramClient, type TelegramClient } from './integrations/telegram/client.ts';
 import { resetAuth } from './modules/auth/reset.ts';
 import { generateVapidKeys } from './modules/push/vapid.ts';
+import { createLocaleReader } from './modules/settings/locale.ts';
 import {
   backupRecordUsage,
   parseBackupRecordArgs,
   recordBackupRun,
 } from './modules/system/backup-record.ts';
+import {
+  findLastPrivateChat,
+  requireBotToken,
+  requireWebhookSecret,
+  setTelegramWebhook,
+} from './modules/telegram/setup.ts';
 
 const withDatabase = async (
   databaseUrl: string,
@@ -26,6 +35,23 @@ const withDatabase = async (
     await database.close();
   }
 };
+
+/**
+ * A failed call ends the command with its reason, so it is neither logged nor counted in
+ * `data_source_status`: the operator sees it at once, and the running backend is not affected.
+ */
+const createOperatorTelegramClient = (token: string): TelegramClient =>
+  createTelegramClient({
+    token,
+    fetchJson: createFetchJson({
+      status: {
+        recordSuccess: () => Promise.resolve(),
+        recordFailure: () => Promise.resolve(),
+      },
+      log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+      clock: () => new Date(),
+    }),
+  });
 
 /**
  * Operator CLI: `node src/cli.ts <command>` (production: `docker compose run --rm backend
@@ -68,6 +94,24 @@ const commands = {
         report.outcome === 'success' ? `success, ${String(report.sizeBytes)} bytes` : 'failure';
       return `Backup run recorded (${report.kind}, ${outcome}; id ${id}).`;
     });
+  },
+
+  /** Finds the value of TELEGRAM_ALLOWED_CHAT_ID (features/telegram-bot.md "Setup", step 2). */
+  'telegram:whoami': async (config: Config): Promise<string> =>
+    findLastPrivateChat(createOperatorTelegramClient(requireBotToken(config))),
+
+  /** Run again after a change of the origin, the token, the secret or the command list. */
+  'telegram:set-webhook': async (config: Config): Promise<string> => {
+    const client = createOperatorTelegramClient(requireBotToken(config));
+    const secret = requireWebhookSecret(config);
+    return withDatabase(config.databaseUrl, ({ db }) =>
+      setTelegramWebhook({
+        client,
+        appOrigin: config.appOrigin,
+        secret,
+        readLocale: createLocaleReader(db),
+      }),
+    );
   },
 } as const;
 

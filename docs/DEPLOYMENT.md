@@ -96,8 +96,11 @@ cd /opt/projectu && ./ops/deploy.sh [tag]   # default: main
 Usual update after a merge: `cd /opt/projectu && ./ops/update.sh`. It resolves the newest commit on `main` (GitHub API, owner taken from `IMAGE_PREFIX`), fetches the stack files (`compose.yaml`, `Caddyfile`, `ops/*`, `ops/systemd/*`) of that exact commit (by commit id, because the raw CDN caches `/main/` for minutes) and replaces only the changed ones, waits up to 30 min until `web` and `backend` images tagged `sha-<short>` exist on GHCR (right after a merge CI + release are still running and the `main` tag still points to the previous commit), runs `./ops/deploy.sh sha-<short>`, then reloads Caddy if the `Caddyfile` changed (Compose does not restart it for a bind-mounted file) and prints the install command if the systemd units changed.
 Rollback: `./ops/deploy.sh sha-<previous>` (only safe if the migration was backward compatible — migrations follow expand/contract: never drop/rename a column in the same release that stops using it).
 
-Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; the two CLI commands arrive with P1-04b3 and P1-01a2 and are run then):
-- `docker compose run --rm backend node src/cli.ts telegram:set-webhook` (registers `https://<APP_DOMAIN>/api/telegram/webhook` with `secret_token`, `allowed_updates`, `setMyCommands`).
+Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; the other ones are run once their CLI commands are deployed):
+- Telegram bot, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` in `.env`:
+  1. Send `/start` to the bot, then `docker compose run --rm backend node src/cli.ts telegram:whoami` and put the printed `TELEGRAM_ALLOWED_CHAT_ID` line into `.env`.
+  2. `docker compose up -d backend`, so that the backend accepts the webhook.
+  3. `docker compose run --rm backend node src/cli.ts telegram:set-webhook` (registers `{APP_ORIGIN}/api/telegram/webhook` with the secret and sets the command menu; drops messages waiting at Telegram). Run it again after a change of the domain, the token, the secret or the app language, and after a deploy that adds a bot command.
 - `docker compose run --rm backend node src/cli.ts vapid:generate` (prints the `VAPID_*` lines to put into `.env`; set `VAPID_SUBJECT` to `mailto:<address>` or an https URL; run once, new keys invalidate every push subscription), then `docker compose up -d backend`.
 - Open `https://<APP_DOMAIN>/setup`, register the first passkey with `SETUP_TOKEN`, store recovery codes, remove `SETUP_TOKEN` from `.env`, `docker compose up -d backend`.
 

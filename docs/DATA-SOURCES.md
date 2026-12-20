@@ -198,10 +198,15 @@ Verified 2026-12-13 (docs and recorded responses, fixtures in `packages/core-net
 | Rate limits | ~1 msg/s per chat (bursts OK, then 429). A 429 carries `parameters.retry_after` (seconds of flood control left) in the body; the client limiter allows 1 request per 1.1 s |
 | Limits | Message text 1–4096 chars after entity parsing; entity offsets/lengths are UTF-16 code units, so the app truncates to 4096 UTF-16 code units. `answerCallbackQuery.text` 0–200 chars; `callback_data` 1–64 bytes |
 
-Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, `answerCallbackQuery`, `setMyCommands`. Parameters the app sends (verified 2026-12-11):
+Methods used: `getUpdates`, `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, `answerCallbackQuery`, `setMyCommands`. Parameters the app sends (verified 2026-12-11):
 - `sendMessage{chat_id, text, parse_mode: "HTML", reply_markup?: { inline_keyboard: [[{ text, callback_data }]] }}` → the sent `Message` (`message_id`, `chat.id`, `date` used; `message_id` is 0 for ephemeral or server-scheduled messages, neither of which the app sends).
 - `editMessageText{chat_id, message_id, text, parse_mode: "HTML", reply_markup?}` → the edited `Message` (`true` only for inline messages, which the app does not use).
 - `answerCallbackQuery{callback_query_id, text?}` → `true`; without `text` nothing is shown, but the client stops its progress indicator.
+
+Methods of the setup CLIs (verified 2026-12-20):
+- `getUpdates{offset}` → array of `Update` (by default at most 100, short polling). All parameters are optional. A negative `offset` starts that many updates from the end of the queue, and all earlier updates are forgotten; the app sends `-100`. It "will not work if an outgoing webhook is set up": the docs name no error, Telegram's own server ([tdlib/telegram-bot-api](https://github.com/tdlib/telegram-bot-api), `Client.cpp`) answers 409 with a description that points to `deleteWebhook`, and 409 also when another `getUpdates` call is running. `Chat.type` is `private`, `group`, `supergroup` or `channel`.
+- `setWebhook{url, secret_token, allowed_updates, drop_pending_updates}` → `true`. `url` must be https (an empty string removes the webhook); without `allowed_updates` the previous setting stays; `max_connections` (1–100, default 40) is not sent.
+- `setMyCommands{commands: [{ command, description }]}` → `true`. At most 100 commands; `command` 1–32 characters of lowercase English letters, digits and `_`; `description` 1–256 characters. `scope` defaults to all chats. Without `language_code` the list applies to every user for whose language there is no own list; the app sends neither, so there is one menu in the language of `app_settings.locale`.
 
 **Incoming `Update`** (webhook body, fields the app reads, verified 2026-12-13):
 - `update_id`: positive integer, increases sequentially; after a week without updates the next one is random. At most one of the optional fields is present.
@@ -216,7 +221,7 @@ Methods used: `setWebhook`, `getWebhookInfo`, `sendMessage`, `editMessageText`, 
 - No other tag is accepted, so there is no `<br>`: line breaks are newline characters in the text (as in the docs' multi-line `blockquote` example).
 - In the app: `tgHtml` template tag (`integrations/telegram/html.ts`) escapes `& < > "` in every interpolated value, so user content (task titles, notes) can never open a tag; `truncateText` shortens plain text before it is escaped, so no entity or tag is cut.
 
-Unverified: `BotCommand` constraints; whether a 429 also carries a `Retry-After` header (`fetchJson` prefers the header when present, then `parameters.retry_after`, then 60 s).
+Unverified: whether a 429 also carries a `Retry-After` header (`fetchJson` prefers the header when present, then `parameters.retry_after`, then 60 s).
 Assumptions (P1-03a): one limiter bucket of 1 request per 1.1 s is shared by all Bot API calls, since only one chat is allowed; the client refuses a token that does not match `<digits>:<A-Z a-z 0-9 _ ->`, because the token is put into the URL path.
 
 ---
