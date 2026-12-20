@@ -91,5 +91,5 @@ export { DEFAULT_AUTO_REVEAL_HOURS, resolveResultVisibility } from './spoiler/sp
 export type { ResultVisibility, ResultVisibilityQuery, SpoilerEvent } from './spoiler/spoiler.ts';
 export { parseTelegramMessage, TELEGRAM_COMMANDS } from './telegram-commands/parse.ts';
 export type { ParsedTelegramMessage, TelegramCommandName } from './telegram-commands/parse.ts';
-export { startOfLocalDay, startOfLocalMonth, toUtcInstant } from './time/zone.ts';
+export { localDateOf, startOfLocalDay, startOfLocalMonth, toUtcInstant } from './time/zone.ts';
 export type { LocalDateTime, ZonedInstant } from './time/zone.ts';

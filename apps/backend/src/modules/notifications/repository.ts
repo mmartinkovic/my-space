@@ -13,7 +13,7 @@ export type PlannedNotificationValues = Pick<
 
 /**
  * Persistence of `notification` for the planners. Create it on a transaction: the scope lock and
- * the row locks hold until that transaction ends.
+ * the row locks hold until that transaction ends. Only `insertIfMissing` needs none.
  */
 export type NotificationRepository = {
   /**
@@ -25,6 +25,14 @@ export type NotificationRepository = {
   readonly findInScope: (scope: string) => Promise<readonly NotificationRow[]>;
   /** Inserts a new pending notification, created at `now`. */
   readonly insertPending: (input: {
+    readonly notification: PlannedNotificationValues;
+    readonly now: Date;
+  }) => Promise<void>;
+  /**
+   * Inserts a new pending notification unless its dedupe key exists, in whatever status. Safe
+   * without the scope lock.
+   */
+  readonly insertIfMissing: (input: {
     readonly notification: PlannedNotificationValues;
     readonly now: Date;
   }) => Promise<void>;
@@ -72,6 +80,13 @@ export const createNotificationRepository = (
 
   insertPending: async ({ notification: values, now }) => {
     await db.insert(notification).values({ ...values, createdAt: now, updatedAt: now });
+  },
+
+  insertIfMissing: async ({ notification: values, now }) => {
+    await db
+      .insert(notification)
+      .values({ ...values, createdAt: now, updatedAt: now })
+      .onConflictDoNothing({ target: notification.dedupeKey });
   },
 
   reschedule: async ({ id, notification: values, now }) => {

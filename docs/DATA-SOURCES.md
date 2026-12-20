@@ -7,7 +7,7 @@ Common rules for every backend integration:
 - Every response parsed with a zod schema in `apps/backend/src/integrations/<source>/schemas.ts`; parse failure = source failure (logged with sample, never crashes the process).
 - Per-source token-bucket limiter (`createLimiter`) set **below** the documented limit; a bucket lets through `burst + window / intervalMs` requests per window, so count the burst in (10/min → e.g. burst 2, one token per 7.5 s). A source with two limits gets two buckets. `429` pauses the source for `Retry-After` (60 s without it); calls during the pause fail at once without a request.
 - Responses cached in `api_cache`; on failure serve last good data with `stale: true`.
-- Health tracked in `data_source_status` by `fetchJson`; from 3 consecutive failures → system notification (Telegram). Calls refused during a pause and calls aborted by the worker are not failures.
+- Health tracked in `data_source_status` by `fetchJson`; from 3 consecutive failures → system notification (Telegram), at most one per source and local day. Calls refused during a pause and calls aborted by the worker are not failures.
 
 ---
 

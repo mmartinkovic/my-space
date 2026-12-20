@@ -6,7 +6,7 @@ import { createTestDatabase } from '../../../test/db.ts';
 import type { App } from '../../app.ts';
 import { appSettings, telegramUpdate } from '../../db/schema/index.ts';
 import { createFetchJson } from '../../integrations/http/fetch-json.ts';
-import { createSourceStatus, discardSourceOutage } from '../../integrations/http/source-status.ts';
+import { createSourceStatus } from '../../integrations/http/source-status.ts';
 import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createLocaleReader } from '../settings/locale.ts';
 import { createTelegramRouter } from './router.ts';
@@ -30,7 +30,12 @@ const log = { info: record, warn: record, error: record };
 /** A real client against the fake Bot API; pauses have their own tests (limiter.test.ts). */
 const client = createTelegramClient({
   fetchJson: createFetchJson({
-    status: createSourceStatus({ db, clock: () => now, log, notifyOutage: discardSourceOutage }),
+    status: createSourceStatus({
+      db,
+      clock: () => now,
+      log,
+      notifyOutage: () => Promise.resolve(),
+    }),
     log,
     clock: () => now,
   }),

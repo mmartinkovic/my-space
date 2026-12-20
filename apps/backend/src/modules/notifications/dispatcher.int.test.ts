@@ -14,7 +14,7 @@ import {
   pushSubscription,
 } from '../../db/schema/index.ts';
 import { createFetchJson } from '../../integrations/http/fetch-json.ts';
-import { createSourceStatus, discardSourceOutage } from '../../integrations/http/source-status.ts';
+import { createSourceStatus } from '../../integrations/http/source-status.ts';
 import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createPushSubscriptionRepository } from '../push/repository.ts';
 import { createPushSender } from '../push/sender.ts';
@@ -631,7 +631,7 @@ describe('Telegram channel', () => {
             db,
             clock: () => now,
             log,
-            notifyOutage: discardSourceOutage,
+            notifyOutage: () => Promise.resolve(),
           }),
           log,
           clock: () => now,
