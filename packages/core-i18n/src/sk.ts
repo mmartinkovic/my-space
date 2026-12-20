@@ -12,6 +12,9 @@ type OnDate = { date: string };
 
 type Nickname = { nickname: string };
 
+/** A subject's code and name, already joined ("PRPR · Programovanie"). */
+type SubjectName = { name: string };
+
 type DeviceLabel = { label: string };
 
 type Host = { host: string };
@@ -104,6 +107,30 @@ export const sk = {
       broken: 'Túto časť sa nepodarilo zobraziť.',
       retry: 'Skúsiť znova',
       stale: ({ date }: OnDate) => `Neaktuálne · aktualizované ${date}`,
+    },
+  },
+  /** The School page (features/deadlines.md). */
+  school: {
+    views: {
+      label: 'Zobraziť',
+      open: 'Otvorené',
+      done: 'Hotové',
+    },
+    subjectFilter: 'Predmet',
+    allSubjects: 'Všetky predmety',
+    /** An archived subject in the filter. */
+    archivedSubject: ({ name }: SubjectName) => `${name} (archivovaný)`,
+    loading: 'Načítavam termíny…',
+    empty: {
+      open: 'Nemáš žiadne otvorené termíny.',
+      done: 'Za posledných 60 dní nie je nič dokončené.',
+    },
+    due: 'Termín',
+    completed: 'Dokončené',
+    priorities: {
+      low: 'Nízka priorita',
+      medium: 'Stredná priorita',
+      high: 'Vysoká priorita',
     },
   },
   auth: {

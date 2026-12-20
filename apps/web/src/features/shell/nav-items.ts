@@ -15,7 +15,7 @@ export type NavItem = {
 export const navItems: readonly NavItem[] = [
   { key: 'dashboard', href: '/', enabled: false },
   { key: 'calendar', href: '/calendar', enabled: false },
-  { key: 'school', href: '/school', enabled: false },
+  { key: 'school', href: '/school', enabled: true },
   { key: 'inbox', href: '/inbox', enabled: false },
   { key: 'budget', href: '/budget', enabled: false },
   { key: 'f1', href: '/f1', enabled: false },
