@@ -448,6 +448,22 @@ export const sk = {
         removeSubmit: 'Odstrániť zariadenie',
         removing: 'Odstraňujem…',
       },
+      telegram: {
+        title: 'Telegram',
+        intro:
+          'Testovacia správa od bota príde do tvojho chatu v Telegrame, aj počas tichých hodín.',
+        test: 'Poslať testovaciu správu',
+        testing: 'Posielam…',
+        delivered: 'Odoslané. Správa je v tvojom chate v Telegrame.',
+        /** One text per `reason` of `POST /api/telegram/test`. */
+        failures: {
+          rejected:
+            'Telegram správu odmietol. Skontroluj token bota a ID chatu na serveri a to, či bot nie je zablokovaný.',
+          'rate-limited': 'Telegram teraz obmedzuje správy od bota. Skús to neskôr.',
+          unreachable: 'Server nedostal od Telegramu použiteľnú odpoveď. Skús to neskôr.',
+        },
+        notConfigured: 'Bot nie je na serveri nastavený: chýba token bota alebo ID chatu.',
+      },
       matrix: {
         title: 'Kam chodia upozornenia',
         intro:

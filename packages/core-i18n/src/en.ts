@@ -331,6 +331,22 @@ export const en = {
         removeSubmit: 'Remove device',
         removing: 'Removing…',
       },
+      telegram: {
+        title: 'Telegram',
+        intro:
+          'A test message from the bot arrives in your Telegram chat, even during quiet hours.',
+        test: 'Send test message',
+        testing: 'Sending…',
+        delivered: 'Sent. The message is in your Telegram chat.',
+        failures: {
+          rejected:
+            'Telegram refused the message. Check the bot token and the chat ID on the server, and that the bot is not blocked.',
+          'rate-limited': 'Telegram is limiting messages from the bot right now. Try again later.',
+          unreachable: 'The server got no usable answer from Telegram. Try again later.',
+        },
+        notConfigured:
+          'The bot is not set up on the server: the bot token or the chat ID is missing.',
+      },
       matrix: {
         title: 'Where notifications go',
         intro:
