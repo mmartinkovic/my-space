@@ -31,7 +31,7 @@ Host security (SSH, firewall, OS updates) is managed by the owner outside this r
 1. Docker Engine + Compose plugin from Docker's official apt repository (not the Ubuntu `docker.io` package, not snap).
 2. `apt install age`; `rclone` **≥ 1.73 from rclone.org** (`.deb` from `https://downloads.rclone.org/v<version>/`, checked against the signed `SHA256SUMS` as described on rclone.org/release_signing). Ubuntu's `rclone` 1.60.1 cannot use the bucket-scoped B2 key of §7: authorisation fails with `This request is not currently supported on API version number 1 (400 bad_request)`.
 3. Inbound TCP 80 and 443 reachable from the internet (Let's Encrypt HTTP-01/TLS-ALPN-01, Telegram webhook, the PWA) and nothing else listening on them. If a host or provider firewall is enabled, it must allow both. Docker-published ports bypass `ufw`; only Caddy publishes ports, intentionally.
-4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). The first three come from `main` of the public repository (`curl -fsSLO https://raw.githubusercontent.com/<github-owner>/my-space/main/<file>`; `chmod +x ops/deploy.sh`) and are fetched again when they change. Generate `POSTGRES_PASSWORD` with `openssl rand -hex 32`: it is embedded in `DATABASE_URL`, where `/`, `+` or `=` from base64 would have to be percent-encoded, and Compose would interpolate a `$`. In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
+4. `mkdir -p /opt/projectu && cd /opt/projectu`; place `compose.yaml`, `Caddyfile`, `ops/`, `.env` (`chmod 600`). The first three come from `main` of the public repository (`curl -fsSLO https://raw.githubusercontent.com/<github-owner>/my-space/main/<file>`; `chmod +x ops/deploy.sh ops/update.sh`) and are fetched again when they change. Generate `POSTGRES_PASSWORD` with `openssl rand -hex 32`: it is embedded in `DATABASE_URL`, where `/`, `+` or `=` from base64 would have to be percent-encoded, and Compose would interpolate a `$`. In `.env` set `IMAGE_PREFIX=ghcr.io/<github-owner>/projectu` and `DATABASE_URL` with host `postgres`; `BACKEND_HOST`, `BACKEND_PORT` and `TRUST_PROXY_CIDRS` are not read there (compose.yaml and the image set them).
 5. After the first release run (§6), make both packages public once: GitHub → profile → Packages → `projectu-web` / `projectu-backend` → Package settings → Change visibility → Public. GHCR creates new packages as private, and `GITHUB_TOKEN` cannot change visibility. Public images need no `docker login` on the server. A package that existed before the workflow first pushed to it (e.g. pushed by hand) rejects the workflow's push with `denied` until `my-space` gets the Write role under its Package settings → Manage Actions access.
 
 ## 4. Compose services (`compose.yaml`)
@@ -93,6 +93,7 @@ cd /opt/projectu && ./ops/deploy.sh [tag]   # default: main
 2. `docker compose run --rm backend node src/cli.ts db:migrate` (starts `postgres` if needed; forward-only migrations; abort on failure)
 3. Write `IMAGE_TAG=<tag>` into `.env`, so later manual commands such as `docker compose up -d backend` keep the deployed images
 4. `docker compose up -d --remove-orphans --wait --wait-timeout 90` → every service running/healthy, print status; on failure print `docker compose ps` and the last 100 log lines per service and exit non-zero.
+Usual update after a merge: `cd /opt/projectu && ./ops/update.sh`. It resolves the newest commit on `main` (GitHub API, owner taken from `IMAGE_PREFIX`), fetches the stack files (`compose.yaml`, `Caddyfile`, `ops/*`, `ops/systemd/*`) of that exact commit (by commit id, because the raw CDN caches `/main/` for minutes) and replaces only the changed ones, waits up to 30 min until `web` and `backend` images tagged `sha-<short>` exist on GHCR (right after a merge CI + release are still running and the `main` tag still points to the previous commit), runs `./ops/deploy.sh sha-<short>`, then reloads Caddy if the `Caddyfile` changed (Compose does not restart it for a bind-mounted file) and prints the install command if the systemd units changed.
 Rollback: `./ops/deploy.sh sha-<previous>` (only safe if the migration was backward compatible — migrations follow expand/contract: never drop/rename a column in the same release that stops using it).
 
 Post-first-deploy one-offs (the first deploy, P0-10d, does only the setup step; the two CLI commands arrive with P1-04b3 and P1-01a2 and are run then):
@@ -143,7 +144,7 @@ Healthchecks ping (success)
 | Disk | System page shows DB size; cleanup job keeps tables bounded |
 
 ## 9. Updates
-- App: merge to `main` → images built → `./ops/deploy.sh`.
+- App: merge to `main` → images built → `./ops/update.sh` (or `./ops/deploy.sh [tag]` for a specific tag).
 - OS: managed by the owner outside this repository (D15); `unattended-upgrades` is already active on the server.
 - Base images: Renovate/Dependabot PRs; Postgres minor upgrades by pulling `postgres:18` (same major). Major upgrade = dump/restore, planned task.
 
