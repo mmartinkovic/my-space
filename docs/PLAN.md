@@ -742,10 +742,11 @@ Split on 2026-12-14 (size rule) into b1–b7: the bot token with the dispatcher 
 - **Notes (done 2026-12-20):** the owner's iPhone check follows the merge and deploy; its result goes to "Deployment records". `TelegramSection` stands between the subscribed devices and the channel matrix; `createSendTelegramTestMessage({ api })` in `test-message.ts` calls `POST /api/telegram/test`. Texts are in `core-i18n` `settings.notifications.telegram`, one per failure reason in `failures`. A 404 reads as a bot that is not set up (token or chat id missing). P1-04b5 adds the webhook status to this section. Also touched: features/notifications.md.
 - **Ctx:** features/settings-and-system.md "Settings", DESIGN.md, P1-01c notes. **Deps:** P1-03b5, P1-01c
 
-#### [ ] P1-03b7 Alert on a failed backup
+#### [x] P1-03b7 Alert on a failed backup
 - **Files:** `apps/backend/src/modules/system/{backup-record,backup-record.int.test}.ts`, `apps/backend/src/modules/notifications/{system,system.int.test}.ts`, `docs/ARCHITECTURE.md` §5 (dedupe key)
 - **Do:** recording a failed run of kind `backup` also stores a `system` notification with reason `backup_failed`, in the same transaction, at most one per local day (`system:backup:{date}`), due at once and expiring after 24 h. It waits for the end of quiet hours like every notification that is not a security event. A failed `restore_drill` creates none: the owner runs it by hand and sees the result.
 - **Done:** integration: a failed backup creates one notification, a second failure on the same day none, a success and a failed drill none.
+- **Notes (done 2026-12-20):** `recordBackupRun` runs in a transaction and calls `storeBackupFailureAlert({ db: transaction, at: now })` from `modules/notifications/system.ts`; if the alert cannot be stored, the run is not recorded either and `backup:record` fails. The "at most one per subject and local day" logic of P1-03b3 moved into the private `storeDailyAlert`, shared by both alerts. `ops/backup.sh` and the CLI are unchanged: the alert starts with the first backend image that contains this subtask. Also touched: DEPLOYMENT.md §8, features/notifications.md (assumptions).
 - **Ctx:** features/notifications.md "Default routing", DEPLOYMENT.md §7. **Deps:** P1-03b3
 
 ### P1-04 Telegram webhook & commands skeleton
