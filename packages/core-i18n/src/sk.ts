@@ -31,6 +31,9 @@ type AtTime = { time: string };
 /** Whole degrees Celsius. */
 type Temperatures = { temperature: number; min: number; max: number };
 
+/** A bot command as the owner typed it, without the `/`. */
+type CommandName = { name: string };
+
 const withNumber = (count: number, noun: string): string =>
   `${formatNumber({ value: count, locale: 'sk' })} ${noun}`;
 
@@ -408,6 +411,18 @@ export const sk = {
       title: 'Testovacie upozornenie',
       body: 'Upozornenia na tomto zariadení fungujú.',
     },
+  },
+  /** Replies of the Telegram bot (features/telegram-bot.md "Commands"), sent as plain text. */
+  telegram: {
+    /** One description per command of the core-domain catalogue, at most 256 characters. */
+    commands: {
+      start: 'Spustí bota a ukáže zoznam príkazov',
+      help: 'Ukáže zoznam príkazov',
+    },
+    commandList: 'Príkazy',
+    unknownCommand: ({ name }: CommandName) =>
+      `Príkaz /${name} nepoznám. Zoznam príkazov ukáže /help.`,
+    notACommand: 'Správy bez príkazu zatiaľ nespracúvam. Zoznam príkazov ukáže /help.',
   },
   /** Sport events in notifications (features/notifications.md, features/spoiler-mode.md). */
   sports: {

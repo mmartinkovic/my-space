@@ -30,8 +30,8 @@ import { createLocaleReader } from './modules/settings/locale.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
+import { createTelegramRouter } from './modules/telegram/router.ts';
 import { createTelegramUpdateRepository } from './modules/telegram/update.repository.ts';
-import { ignoreTelegramUpdate } from './modules/telegram/update.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -153,14 +153,18 @@ const app = buildApp({
           appOrigin: config.appOrigin,
         }
       : undefined,
-  // Without a webhook secret and an allowed chat the bot accepts no input.
+  // Without a webhook secret and an allowed chat the bot accepts no input; without a token it could
+  // not answer, so the webhook stays off as well.
   telegramWebhook:
-    isApi && config.telegramWebhook !== undefined
+    isApi && config.telegramWebhook !== undefined && telegram !== undefined
       ? {
           ...config.telegramWebhook,
           updates: createTelegramUpdateRepository({ db: database.db, clock }),
-          // The command router handles updates from P1-04b on.
-          handleUpdate: ignoreTelegramUpdate,
+          handleUpdate: createTelegramRouter({
+            client: telegram,
+            chatId: config.telegramWebhook.allowedChatId,
+            readLocale: createLocaleReader(database.db),
+          }),
         }
       : undefined,
 });

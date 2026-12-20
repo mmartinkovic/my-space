@@ -76,6 +76,3 @@ export type TelegramUpdateHandler = (input: {
   readonly update: SupportedTelegramUpdate;
   readonly tx: Transaction;
 }) => Promise<AfterCommit | undefined>;
-
-/** Handler for a bot without commands: updates are recorded and nothing is sent. */
-export const ignoreTelegramUpdate: TelegramUpdateHandler = () => Promise.resolve(undefined);

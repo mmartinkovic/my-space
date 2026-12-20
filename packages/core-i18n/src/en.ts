@@ -310,6 +310,15 @@ export const en = {
       body: 'Notifications work on this device.',
     },
   },
+  telegram: {
+    commands: {
+      start: 'Starts the bot and shows the command list',
+      help: 'Shows the command list',
+    },
+    commandList: 'Commands',
+    unknownCommand: ({ name }) => `I don't know the command /${name}. Send /help for the list.`,
+    notACommand: "I don't handle messages without a command yet. Send /help for the list.",
+  },
   sports: {
     f1Sessions: {
       fp1: 'Practice 1',
