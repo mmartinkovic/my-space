@@ -28,6 +28,7 @@ import { createNotificationSettingsRepository } from './modules/notifications/se
 import { createPushSubscriptionRepository } from './modules/push/repository.ts';
 import { createPushSender } from './modules/push/sender.ts';
 import { createLocaleReader } from './modules/settings/locale.ts';
+import { createSpoilerService } from './modules/sports/spoiler.service.ts';
 import { createCleanupJob } from './modules/system/cleanup.job.ts';
 import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
@@ -146,6 +147,7 @@ const app = buildApp({
   notificationList: isApi
     ? { notifications: createNotificationListReader(database.db) }
     : undefined,
+  spoilers: isApi ? { spoilers: createSpoilerService({ db: database.db, clock }) } : undefined,
   // Without VAPID keys Web Push is disabled: no subscriptions, and the public key route answers 404.
   push:
     isApi && config.vapid !== undefined && sendPush !== undefined
