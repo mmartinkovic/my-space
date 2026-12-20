@@ -10,6 +10,7 @@ import { AppError } from '../../errors.ts';
 import { writeSessionCookie } from '../../plugins/auth.ts';
 import type { AuthEventWriter } from './auth-event.ts';
 import { generateRecoveryCodes } from './recovery-codes.ts';
+import { sendSecurityAlert, type SecurityAlertSender } from './security-alert.ts';
 import type { SessionService } from './session.service.ts';
 import type { SetupAccess, SetupRepository, SetupTokenCheck } from './setup.repository.ts';
 import type { WebAuthnService } from './webauthn.service.ts';
@@ -24,6 +25,7 @@ export type SetupOptions =
       readonly repository: SetupRepository;
       readonly webauthn: WebAuthnService;
       readonly authEvents: AuthEventWriter;
+      readonly securityAlerts: SecurityAlertSender;
       readonly clock: () => Date;
     };
 
@@ -111,7 +113,7 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
     async (request, reply) => {
       const { setupToken, nickname, response } = request.body;
       const {
-        setup: { repository, webauthn, authEvents },
+        setup: { repository, webauthn, authEvents, securityAlerts },
         token,
       } = await assertSetupOpen(setup, setupToken);
       const verified = await webauthn.verifyRegistration({ response, nickname, now: token.now });
@@ -148,6 +150,11 @@ export const setupRoutes: FastifyPluginCallbackZod<SetupRoutesOptions> = (
         detail: verified.credential.nickname,
       });
       request.log.info('setup completed: first passkey registered');
+      await sendSecurityAlert({
+        send: securityAlerts,
+        alert: { kind: 'setup_completed', at: token.now },
+        log: request.log,
+      });
       writeSessionCookie(reply, sessionToken);
       return { recoveryCodes: [...displayCodes] };
     },

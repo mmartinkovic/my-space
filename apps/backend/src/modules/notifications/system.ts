@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { localDateOf } from '@projectu/core-domain';
 import { notificationParamsSchema } from '@projectu/core-schemas';
 import type { Database } from '../../db/client.ts';
 import { appSettings } from '../../db/schema/index.ts';
 import type { SourceOutageNotifier } from '../../integrations/http/source-status.ts';
+import type { SecurityAlertSender } from '../auth/security-alert.ts';
 import { createNotificationRepository } from './repository.ts';
 
 /** News about an outage is of no use a day later; a source that still fails gets a new alert. */
@@ -37,6 +39,31 @@ export const createSourceOutageNotifier =
         dedupeKey: `system:${source}:${localDate}`,
         scheduledFor: at,
         expiresAt: new Date(at.getTime() + outageLifetimeMs),
+        sportEventId: null,
+      },
+      now: at,
+    });
+  };
+
+/**
+ * Stores one `system` notification per security event, due at once. It never expires: the owner
+ * has to learn about the event however late the message gets through. Quiet hours do not defer it
+ * (`isQuietHoursExempt`).
+ */
+export const createSecurityAlertSender =
+  (db: Database): SecurityAlertSender =>
+  async ({ kind, at }) => {
+    const { type, params } = notificationParamsSchema.parse({
+      type: 'system',
+      params: { reason: 'security_event', authEvent: kind },
+    });
+    await createNotificationRepository(db).insertPending({
+      notification: {
+        type,
+        params,
+        dedupeKey: `system:security:${randomUUID()}`,
+        scheduledFor: at,
+        expiresAt: null,
         sportEventId: null,
       },
       now: at,

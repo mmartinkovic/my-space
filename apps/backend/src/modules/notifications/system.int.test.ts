@@ -9,7 +9,7 @@ import { createTelegramClient } from '../../integrations/telegram/client.ts';
 import { createTelegramChannel } from './channels/telegram.ts';
 import { createDispatcher } from './dispatcher.ts';
 import { renderNotification } from './render.ts';
-import { createSourceOutageNotifier } from './system.ts';
+import { createSecurityAlertSender, createSourceOutageNotifier } from './system.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
@@ -204,5 +204,48 @@ describe('alert on a failing source', () => {
       { dedupeKey: 'system:telegram:2026-12-13', status: 'failed', attempts: 4 },
     ]);
     expect(botApi.received).toHaveLength(8);
+  });
+});
+
+describe('alert on a security event', () => {
+  const sendAlert = createSecurityAlertSender(db);
+
+  it.each([
+    'setup_completed',
+    'passkey_added',
+    'recovery_code_used',
+    'recovery_codes_regenerated',
+  ] as const)('creates one notification for %s, due at once and without expiry', async (kind) => {
+    await sendAlert({ kind, at: noon });
+
+    expect(await storedNotifications()).toMatchObject([
+      {
+        type: 'system',
+        status: 'pending',
+        params: { reason: 'security_event', authEvent: kind },
+        scheduledFor: noon,
+        expiresAt: null,
+        createdAt: noon,
+      },
+    ]);
+    expect(await storedKeys()).toEqual([expect.stringMatching(/^system:security:[0-9a-f-]{36}$/)]);
+  });
+
+  it('reports the same event again when it happens twice', async () => {
+    await sendAlert({ kind: 'passkey_added', at: noon });
+    await sendAlert({ kind: 'passkey_added', at: noon });
+
+    expect(await storedNotifications()).toHaveLength(2);
+  });
+
+  it('is sent by the next dispatcher run during quiet hours', async () => {
+    await sendAlert({ kind: 'recovery_code_used', at: night });
+
+    await tickAt(after(night, 1));
+
+    expect(await storedNotifications()).toMatchObject([
+      { status: 'sent', sentAt: after(night, 1) },
+    ]);
+    expect(botApi.received).toHaveLength(1);
   });
 });
