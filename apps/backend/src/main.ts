@@ -189,6 +189,14 @@ const app = buildApp({
     isApi && telegram !== undefined && config.telegramAllowedChatId !== undefined
       ? { client: telegram, chatId: config.telegramAllowedChatId, readLocale }
       : undefined,
+  // Always there, so that the app can say that the bot is not set up. Without the webhook secret or
+  // the chat the webhook route above is off, so there is no state to ask Telegram for.
+  telegramStatus: isApi
+    ? {
+        client: config.telegramWebhook === undefined ? undefined : telegram,
+        appOrigin: config.appOrigin,
+      }
+    : undefined,
 });
 
 const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });

@@ -98,6 +98,59 @@ beforeEach(() => {
   });
 });
 
+describe('getWebhookInfo', () => {
+  it.each([
+    [
+      'a webhook with a failed delivery',
+      {
+        url: 'https://app.example.test/api/telegram/webhook',
+        has_custom_certificate: false,
+        pending_update_count: 3,
+        last_error_date: 1_772_366_400,
+        last_error_message: 'Wrong response from the webhook: 502 Bad Gateway',
+        max_connections: 40,
+        ip_address: '192.0.2.1',
+        allowed_updates: ['message', 'callback_query'],
+      },
+      {
+        url: 'https://app.example.test/api/telegram/webhook',
+        pendingUpdateCount: 3,
+        lastError: {
+          at: new Date('2026-03-01T12:00:00Z'),
+          message: 'Wrong response from the webhook: 502 Bad Gateway',
+        },
+      },
+    ],
+    [
+      'no webhook',
+      { url: '', has_custom_certificate: false, pending_update_count: 0 },
+      { url: null, pendingUpdateCount: 0, lastError: null },
+    ],
+  ])('reads %s', async (_case, webhookInfo, expected) => {
+    handler = reply(200, { ok: true, result: webhookInfo });
+
+    const result = await client.getWebhookInfo({});
+
+    expect(result).toEqual({ ok: true, data: expected });
+    expect(received).toEqual([
+      {
+        method: 'POST',
+        path: `/bot${token}/getWebhookInfo`,
+        contentType: 'application/json',
+        body: {},
+      },
+    ]);
+  });
+
+  it('gives up after the given time', async () => {
+    handler = () => undefined;
+
+    const result = await client.getWebhookInfo({ timeoutMs: 50 });
+
+    expect(result).toEqual({ ok: false, error: { kind: 'timeout', timeoutMs: 50 } });
+  });
+});
+
 describe('sendMessage', () => {
   it('posts escaped HTML to the chat and returns the message id', async () => {
     const result = await client.sendMessage({

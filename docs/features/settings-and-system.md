@@ -17,6 +17,25 @@
 - A subject name has 1–100 characters.
 - A code stays taken while its subject is archived: reusing it means activating or renaming the archived subject.
 
+## Telegram status (P1-04b4)
+`GET /api/telegram/status` (full session) → one `status`:
+
+| `status` | Meaning | Also returns |
+|---|---|---|
+| `not-configured` | The server lacks the bot token, the webhook secret or the allowed chat id; Telegram is not asked | — |
+| `unreachable` | No usable answer from Telegram within 5 s | — |
+| `registered` | Telegram delivers to this app | `pendingUpdateCount`, `lastDeliveryError` (`{ at, message }` or `null`) |
+| `other-url` | Telegram delivers to another address | `pendingUpdateCount` |
+| `not-registered` | The bot has no webhook | `pendingUpdateCount` |
+
+Assumptions (2026-12-20):
+- `not-configured` covers every case in which the server does not accept the webhook, also a token without the secret or the chat id.
+- `unreachable` also covers a token Telegram refused and a request to wait (429). The test message tells these apart.
+- For `other-url` the last delivery error is left out: it belongs to the other address and its text could name it.
+- `lastDeliveryError` can be older than the last successful delivery, so the UI shows its time.
+- The 5 s limit covers the request. Before it, the call can wait for other calls to Telegram in the shared limiter (1.1 s each).
+- A failed check counts as a failure of the `telegram` source on the System page, like any other call.
+
 ## System page
 - Data sources: last success/failure, consecutive failures, last error.
 - Jobs: failed jobs in the last 7 days (name, error, time), next scheduled runs.

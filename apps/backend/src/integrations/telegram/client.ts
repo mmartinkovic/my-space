@@ -7,6 +7,7 @@ import {
   telegramMessageSchema,
   telegramReceivedUpdateSchema,
   telegramResponseSchema,
+  telegramWebhookInfoSchema,
 } from './schemas.ts';
 
 export const telegramApiUrl = new URL('https://api.telegram.org');
@@ -29,6 +30,22 @@ export type InlineButton = { readonly text: string; readonly callbackData: strin
 export type InlineKeyboard = readonly (readonly InlineButton[])[];
 
 export type SentMessage = { readonly messageId: number; readonly chatId: number };
+
+/** Where Telegram delivers the bot's updates, and how that goes. */
+export type WebhookInfo = {
+  /** `null` when no webhook is set. */
+  readonly url: string | null;
+  /** Updates waiting at Telegram. */
+  readonly pendingUpdateCount: number;
+  /** The most recent failed delivery since the webhook was set, with Telegram's wording. */
+  readonly lastError: { readonly at: Date; readonly message: string } | null;
+};
+
+export type GetWebhookInfoRequest = {
+  /** Covers the request, not the wait for the limiter; by default the one of `fetchJson`. */
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
+};
 
 export type SendMessageRequest = {
   readonly chatId: number;
@@ -87,6 +104,9 @@ export type SetMyCommandsRequest = {
 
 /** Outbound Bot API calls. Every message is sent with `parse_mode: "HTML"`. */
 export type TelegramClient = {
+  readonly getWebhookInfo: (
+    request: GetWebhookInfoRequest,
+  ) => Promise<IntegrationResult<WebhookInfo>>;
   readonly sendMessage: (request: SendMessageRequest) => Promise<IntegrationResult<SentMessage>>;
   readonly editMessageText: (
     request: EditMessageTextRequest,
@@ -112,6 +132,16 @@ export type TelegramClientOptions = {
   readonly limiter?: Limiter;
 };
 
+const webhookInfoSchema = telegramResponseSchema(telegramWebhookInfoSchema).transform(
+  ({ result }): WebhookInfo => ({
+    url: result.url === '' ? null : result.url,
+    pendingUpdateCount: result.pending_update_count,
+    lastError:
+      result.last_error_date === undefined || result.last_error_message === undefined
+        ? null
+        : { at: new Date(result.last_error_date * 1_000), message: result.last_error_message },
+  }),
+);
 const sentMessageSchema = telegramResponseSchema(telegramMessageSchema).transform(
   ({ result }): SentMessage => ({ messageId: result.message_id, chatId: result.chat.id }),
 );
@@ -158,11 +188,13 @@ export const createTelegramClient = ({
     method,
     body,
     schema,
+    timeoutMs,
     signal,
   }: {
     readonly method: string;
     readonly body: Readonly<Record<string, unknown>>;
     readonly schema: Schema;
+    readonly timeoutMs?: number | undefined;
     readonly signal: AbortSignal | undefined;
   }) =>
     fetchJson({
@@ -173,10 +205,13 @@ export const createTelegramClient = ({
       limiter,
       body,
       readRetryAfterSeconds: readTelegramRetryAfter,
+      ...(timeoutMs !== undefined && { timeoutMs }),
       ...(signal !== undefined && { signal }),
     });
 
   return {
+    getWebhookInfo: ({ timeoutMs, signal }) =>
+      call({ method: 'getWebhookInfo', body: {}, schema: webhookInfoSchema, timeoutMs, signal }),
     sendMessage: ({ chatId, text, keyboard, signal }) =>
       call({
         method: 'sendMessage',

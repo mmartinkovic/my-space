@@ -190,11 +190,18 @@ export type {
   SystemSummaryResponse,
 } from './system.ts';
 export {
+  telegramDeliveryErrorSchema,
+  telegramStatusResponseSchema,
   telegramTestFailureReasonSchema,
   telegramTestFailureReasons,
   telegramTestResponseSchema,
 } from './telegram.ts';
-export type { TelegramTestFailureReason, TelegramTestResponse } from './telegram.ts';
+export type {
+  TelegramDeliveryError,
+  TelegramStatusResponse,
+  TelegramTestFailureReason,
+  TelegramTestResponse,
+} from './telegram.ts';
 export { requestHeaderSchema, whoamiResponseSchema } from './tools.ts';
 export type { RequestHeader, WhoamiResponse } from './tools.ts';
 
