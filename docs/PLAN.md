@@ -54,8 +54,8 @@ Test instructions always name the exact branch: before the PR is merged they sta
 | Server: `age` + `rclone` installed (DEPLOYMENT.md §3) | P0-11b | done 2026-12-09; `rclone` replaced by v1.76.0 from rclone.org 2026-12-10 |
 | Backblaze B2 bucket + bucket-scoped key without delete permission | P0-11b | done 2026-12-10 |
 | `age` key pair generated on the PC (private key in password manager) | P0-11b | done 2026-12-10 (X25519, `-pq=false`) |
-| Telegram bot via @BotFather | P1-03b6 | — |
-| football-data.org API token (free registration) | P3-01b | — |
+| Telegram bot via @BotFather | P1-03b6 | done 2026-12-20 |
+| football-data.org API token (free registration) | P3-01b | done 2026-12-20 (`FOOTBALL_DATA_API_TOKEN` in the local `.env`) |
 
 ---
 
@@ -897,7 +897,7 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 
 #### [ ] P3-01b football-data client & mapper (recorded fixtures)
 - **Files:** `apps/backend/src/integrations/football-data/{client.ts,schemas.ts,mapper.ts,__fixtures__/*}`, `apps/backend/src/integrations/http/fetch-json.ts` (quota headers), `docs/DATA-SOURCES.md` §2
-- **Do:** record real responses (needs the API token); status mapping; limiter ≤ 8 req/min honouring `X-RequestsAvailable`; confirm team ids 64/81; record field semantics (`SCHEDULED` vs `TIMED`).
+- **Do:** record real responses (token: `FOOTBALL_DATA_API_TOKEN` from the local `.env`); status mapping; limiter ≤ 8 req/min honouring `X-RequestsAvailable`; confirm team ids 64/81; record field semantics (`SCHEDULED` vs `TIMED`).
 - **Done:** mapper unit tests on the fixtures.
 - **Ctx:** DATA-SOURCES.md §2. **Deps:** P0-09c
 
