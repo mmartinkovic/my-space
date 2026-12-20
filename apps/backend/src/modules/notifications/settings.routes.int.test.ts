@@ -251,7 +251,11 @@ describe('PATCH /api/notifications/settings', () => {
       };
     const dispatch = createDispatcher({
       db,
-      render: () => Promise.resolve({ webPush: { title: 'Brief', body: 'Text', path: '/' } }),
+      render: () =>
+        Promise.resolve({
+          webPush: { title: 'Brief', body: 'Text', path: '/' },
+          telegram: { title: 'Brief', body: 'Text' },
+        }),
       channels: { web_push: recordAs('web_push'), telegram: recordAs('telegram') },
       clock: () => now,
     });
