@@ -17,6 +17,7 @@ import { createSessionRepository } from './modules/auth/session.repository.ts';
 import { createSessionService } from './modules/auth/session.service.ts';
 import { createSetupRepository } from './modules/auth/setup.repository.ts';
 import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
+import { createDeadlineRepository } from './modules/deadlines/repository.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
 import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
@@ -141,6 +142,7 @@ const app = buildApp({
         }),
       }
     : undefined,
+  deadlines: isApi ? { deadlines: createDeadlineRepository(database.db), clock } : undefined,
   subjects: isApi ? { subjects: createSubjectRepository(database.db) } : undefined,
   notificationSettings: isApi
     ? { settings: createNotificationSettingsRepository(database.db), clock }
