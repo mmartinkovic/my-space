@@ -332,6 +332,36 @@ export const sk = {
       size: 'Veľkosť',
       message: 'Správa',
     },
+    /** The notification types and channels are named in `notificationNames`. */
+    notifications: {
+      title: 'Upozornenia',
+      intro: 'Čo server plánuje poslať a ako dopadli posledné upozornenia.',
+      loading: 'Načítavam upozornenia…',
+      upcoming: {
+        title: 'Plánované',
+        empty: 'Žiadne upozornenie nie je naplánované.',
+      },
+      recent: {
+        title: 'Posledné',
+        empty: 'Zatiaľ nebolo odoslané žiadne upozornenie.',
+      },
+      /** One name per `notification_status` value. */
+      status: {
+        pending: 'Čaká',
+        sending: 'Odosiela sa',
+        sent: 'Odoslané',
+        failed: 'Zlyhalo',
+        cancelled: 'Zrušené',
+        expired: 'Vypršalo',
+      },
+      scheduledFor: 'Naplánované na',
+      sentAt: 'Odoslané o',
+      error: 'Chyba',
+      delivered: 'Doručené',
+      undelivered: 'Nedoručené',
+      noPushSubscription: 'Upozornenia nie sú povolené na žiadnom zariadení.',
+      enablePush: 'Povoliť v nastaveniach',
+    },
     server: {
       title: 'Server',
       appVersion: 'Verzia aplikácie',
