@@ -97,16 +97,23 @@ export {
   deliveryStatusSchema,
   deliveryStatuses,
   notificationParamsSchema,
+  notificationPreferenceSchema,
+  notificationSettingsSchema,
+  notificationSettingsUpdateRequestSchema,
   notificationStatusSchema,
   notificationStatuses,
   notificationTypeSchema,
   notificationTypes,
+  quietHoursSchema,
   reminderMinutesBeforeSchema,
 } from './notifications.ts';
 export type {
   Channel,
   DeliveryStatus,
   NotificationParams,
+  NotificationPreference,
+  NotificationSettings,
+  NotificationSettingsUpdateRequest,
   NotificationStatus,
   NotificationType,
 } from './notifications.ts';
