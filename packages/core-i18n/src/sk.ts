@@ -737,6 +737,31 @@ export const sk = {
         data: 'Údaje',
       },
     },
+    encoders: {
+      title: 'Kódovanie textu',
+      encodingLabel: 'Kódovanie',
+      /** One label per `TextEncoding` of core-nettools. */
+      encodings: {
+        base64: 'Base64',
+        base64url: 'Base64 pre URL',
+        hex: 'Hex',
+        url: 'URL kódovanie',
+      },
+      plainLabel: 'Text',
+      plainHint: 'Kóduje sa ako UTF-8.',
+      encodedLabel: 'Zakódovaný text',
+      encodedHint: 'Pri Base64 a hex sa medzery a nové riadky ignorujú.',
+      /** One message per `EncodingError` of core-nettools. */
+      errors: {
+        invalidCharacter: 'Text obsahuje znak, ktorý do tohto kódovania nepatrí.',
+        invalidLength:
+          'Dĺžka nesedí: Base64 nemôže končiť jediným znakom a hex potrebuje párny počet číslic.',
+        invalidPadding: 'Doplnenie znakmi = nie je platné.',
+        malformedPercent: 'Za každým % musia nasledovať dve šestnástkové číslice.',
+        invalidUtf8: 'Dekódované bajty nie sú platný text v UTF-8.',
+        loneSurrogate: 'Text obsahuje neúplný znak (osamotený surrogate), ktorý sa nedá zakódovať.',
+      },
+    },
   },
 };
 
