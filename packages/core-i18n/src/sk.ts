@@ -13,6 +13,10 @@ type DeviceLabel = { label: string };
 
 type Host = { host: string };
 
+type OnChannel = { channel: string };
+
+type TypeOnChannel = OnChannel & { type: string };
+
 type IpAddress = { ip: string };
 
 /** Place in a list, counted from 1. */
@@ -326,6 +330,7 @@ export const sk = {
   settings: {
     notifications: {
       title: 'Upozornenia',
+      loadingSettings: 'Načítavam nastavenia upozornení…',
       push: {
         title: 'Upozornenia na tomto zariadení',
         intro: 'Prídu, aj keď je aplikácia zatvorená.',
@@ -400,6 +405,46 @@ export const sk = {
         removeSubmit: 'Odstrániť zariadenie',
         removing: 'Odstraňujem…',
       },
+      matrix: {
+        title: 'Kam chodia upozornenia',
+        intro:
+          'Pri každom druhu upozornenia vyber, či príde ako push na zariadenia, do Telegramu, oboma cestami alebo nikam. Zmena sa uloží hneď.',
+        switchLabel: ({ type, channel }: TypeOnChannel) => `${type}: ${channel}`,
+        nowhere: 'Neposiela sa nikam.',
+        notSaved: ({ channel }: OnChannel) => `Zmena pre ${channel} sa neuložila.`,
+      },
+      quietHours: {
+        title: 'Tiché hodiny',
+        intro: 'Upozornenia, ktoré pripadnú do tohto času, počkajú do jeho konca.',
+        start: 'Začiatok',
+        end: 'Koniec',
+        sameTimeOff: 'Rovnaký čas začiatku a konca tiché hodiny vypne.',
+        exempt: 'Ranný prehľad a bezpečnostné udalosti prídu aj počas tichých hodín.',
+        off: 'Tiché hodiny sú vypnuté.',
+        timeRequired: 'Zadaj čas v tvare HH:mm.',
+        save: 'Uložiť',
+        saving: 'Ukladám…',
+        saved: 'Uložené.',
+      },
+    },
+  },
+  /** Names of notification types and channels, shared by Settings and the System page. */
+  notificationNames: {
+    /** One name per `notification_type` value. */
+    types: {
+      morning_brief: 'Ranný prehľad',
+      deadline_reminder: 'Pripomienka termínu',
+      football_kickoff: 'Začiatok futbalového zápasu',
+      football_result: 'Výsledok futbalového zápasu',
+      f1_session_start: 'Začiatok jazdy F1',
+      f1_result: 'Výsledky F1',
+      budget_limit: 'Limit rozpočtu',
+      system: 'Systém',
+    },
+    /** One name per `channel` value. */
+    channels: {
+      web_push: 'Web Push',
+      telegram: 'Telegram',
     },
   },
   /** Texts of the notifications themselves, rendered by the backend when it sends them. */

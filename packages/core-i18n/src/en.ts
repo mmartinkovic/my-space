@@ -253,6 +253,7 @@ export const en = {
   settings: {
     notifications: {
       title: 'Notifications',
+      loadingSettings: 'Loading the notification settings…',
       push: {
         title: 'Notifications on this device',
         intro: 'They arrive even when the app is closed.',
@@ -302,6 +303,43 @@ export const en = {
         removeSubmit: 'Remove device',
         removing: 'Removing…',
       },
+      matrix: {
+        title: 'Where notifications go',
+        intro:
+          'For each kind of notification, choose whether it arrives as a push on your devices, in Telegram, both or nowhere. A change is saved right away.',
+        switchLabel: ({ type, channel }) => `${type}: ${channel}`,
+        nowhere: 'Not sent anywhere.',
+        notSaved: ({ channel }) => `The change for ${channel} was not saved.`,
+      },
+      quietHours: {
+        title: 'Quiet hours',
+        intro: 'Notifications due in this window wait until it ends.',
+        start: 'Start',
+        end: 'End',
+        sameTimeOff: 'The same time for start and end switches quiet hours off.',
+        exempt: 'The morning brief and security events are sent even during quiet hours.',
+        off: 'Quiet hours are off.',
+        timeRequired: 'Enter a time as HH:mm.',
+        save: 'Save',
+        saving: 'Saving…',
+        saved: 'Saved.',
+      },
+    },
+  },
+  notificationNames: {
+    types: {
+      morning_brief: 'Morning brief',
+      deadline_reminder: 'Deadline reminder',
+      football_kickoff: 'Football kick-off',
+      football_result: 'Football result',
+      f1_session_start: 'F1 session start',
+      f1_result: 'F1 results',
+      budget_limit: 'Budget limit',
+      system: 'System',
+    },
+    channels: {
+      web_push: 'Web Push',
+      telegram: 'Telegram',
     },
   },
   notifications: {
