@@ -1,4 +1,5 @@
 import { inspect } from 'node:util';
+import type { NotificationParams } from '@projectu/core-schemas';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { botApiErrorReply, sentMessageReply, startFakeBotApi } from '../../../test/bot-api.ts';
@@ -25,9 +26,10 @@ import { createDispatchJob } from './dispatch.job.ts';
 import {
   createDispatcher,
   type DispatcherOptions,
+  type NotificationContent,
   type NotificationRenderer,
-  renderNoNotification,
 } from './dispatcher.ts';
+import { renderNotification } from './render.ts';
 
 const database = await createTestDatabase();
 const { db } = database;
@@ -84,7 +86,7 @@ afterAll(async () => {
 });
 
 const setChannels = async (
-  type: 'deadline_reminder' | 'morning_brief',
+  type: 'deadline_reminder' | 'morning_brief' | 'system',
   enabled: readonly ('web_push' | 'telegram')[],
 ) => {
   for (const channel of enabled) {
@@ -508,7 +510,7 @@ describe('failures', () => {
     },
     {
       name: 'a type nothing renders',
-      options: { render: renderNoNotification },
+      options: { render: renderNotification },
       lastError: 'No renderer for "deadline_reminder"',
     },
   ])('retries after $name', async ({ options, lastError }) => {
@@ -676,6 +678,108 @@ describe('Telegram channel', () => {
     expect(sources).toMatchObject([{ source: 'telegram', lastError: 'Connection failed' }]);
     expect(logged.length).toBeGreaterThan(0);
     expect(inspect([logged, sources], { depth: null })).not.toContain(botToken);
+  });
+});
+
+describe('system notifications', () => {
+  /** 23:30 in Bratislava; quiet hours end at 07:00, which is 06:00 UTC. */
+  const night = new Date('2026-12-13T22:30:00Z');
+  const morning = new Date('2026-12-14T06:00:00Z');
+
+  let telegramContent: NotificationContent['telegram'][] = [];
+  const tickSystem = async (at: Date) => {
+    now = at;
+    await tick({
+      render: renderNotification,
+      channels: {
+        web_push: pushChannel,
+        telegram: ({ content }) => {
+          telegramContent.push(content.telegram);
+          return Promise.resolve(telegramReply);
+        },
+      },
+    });
+  };
+
+  beforeEach(async () => {
+    telegramContent = [];
+    await setChannels('system', ['web_push', 'telegram']);
+  });
+
+  /** The push as the fake push service received it. */
+  const pushedNotifications = () =>
+    pushService.received.map(({ body }) => {
+      const json: unknown = JSON.parse(receiver.decrypt(body));
+      return json;
+    });
+
+  const insertSystem = ({
+    params,
+    dedupeKey,
+    scheduledFor,
+  }: {
+    readonly params: Extract<NotificationParams, { type: 'system' }>['params'];
+    readonly dedupeKey: string;
+    readonly scheduledFor: Date;
+  }) => insert({ dedupeKey, type: 'system', params, scheduledFor });
+
+  it('sends the rendered texts through both channels', async () => {
+    const id = await insertSystem({
+      params: { reason: 'source_failing', source: 'football_data' },
+      dedupeKey: 'system:football_data:2026-12-13',
+      scheduledFor: noon,
+    });
+
+    await tickSystem(noon);
+
+    const body = 'football-data.org opakovane zlyháva. Podrobnosti sú na stránke Systém.';
+    expect(await stored(id)).toMatchObject({ status: 'sent', attempts: 1 });
+    expect(await deliveriesOf(id)).toMatchObject([
+      { channel: 'web_push', status: 'sent' },
+      { channel: 'telegram', status: 'sent' },
+    ]);
+    expect(telegramContent).toStrictEqual([{ title: 'Zdroj dát nefunguje', body }]);
+    expect(pushedNotifications()).toMatchObject([
+      {
+        notification: {
+          title: 'Zdroj dát nefunguje',
+          body,
+          navigate: 'https://app.example.test/system',
+        },
+      },
+    ]);
+  });
+
+  it('sends a security event at once inside quiet hours', async () => {
+    const id = await insertSystem({
+      params: { reason: 'security_event', authEvent: 'login_failed' },
+      dedupeKey: 'system:security:1',
+      scheduledFor: night,
+    });
+
+    await tickSystem(night);
+
+    expect(await stored(id)).toMatchObject({ status: 'sent', sentAt: night });
+    expect(telegramContent).toMatchObject([{ title: 'Bezpečnostná udalosť' }]);
+    expect(pushedNotifications()).toMatchObject([
+      { notification: { navigate: 'https://app.example.test/settings/security' } },
+    ]);
+  });
+
+  it('sends a failing source only after quiet hours end', async () => {
+    const id = await insertSystem({
+      params: { reason: 'source_failing', source: 'openf1' },
+      dedupeKey: 'system:openf1:2026-12-13',
+      scheduledFor: night,
+    });
+
+    await tickSystem(night);
+    expect(await stored(id)).toMatchObject({ status: 'pending', scheduledFor: morning });
+    expect(telegramContent).toEqual([]);
+
+    await tickSystem(morning);
+    expect(await stored(id)).toMatchObject({ status: 'sent', sentAt: morning });
+    expect(telegramContent).toMatchObject([{ title: 'Zdroj dát nefunguje' }]);
   });
 });
 

@@ -32,6 +32,10 @@ type Teams = { home: string; away: string };
 type FootballResult = Teams & { homeScore: number; awayScore: number };
 
 type AtTime = { time: string };
+
+/** Display name of a data source. */
+type SourceName = { source: string };
+
 /** Whole degrees Celsius. */
 type Temperatures = { temperature: number; min: number; max: number };
 
@@ -455,6 +459,18 @@ export const sk = {
     test: {
       title: 'Testovacie upozornenie',
       body: 'Upozornenia na tomto zariadení fungujú.',
+    },
+    /** `system` notifications (features/notifications.md "Default routing"). */
+    system: {
+      sourceFailingTitle: 'Zdroj dát nefunguje',
+      sourceFailing: ({ source }: SourceName) =>
+        `${source} opakovane zlyháva. Podrobnosti sú na stránke Systém.`,
+      backupFailedTitle: 'Záloha zlyhala',
+      backupFailed: 'Posledná záloha servera sa nepodarila. Podrobnosti sú na stránke Systém.',
+      securityEventTitle: 'Bezpečnostná udalosť',
+      /** Follows the event name of the security log. */
+      notYou:
+        'Ak to nebolo od teba, otvor Nastavenia → Zabezpečenie, odstráň neznáme passkey a ukonči neznáme prihlásenia.',
     },
   },
   /** Replies of the Telegram bot (features/telegram-bot.md "Commands"), sent as plain text. */

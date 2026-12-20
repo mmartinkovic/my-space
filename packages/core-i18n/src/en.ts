@@ -347,6 +347,15 @@ export const en = {
       title: 'Test notification',
       body: 'Notifications work on this device.',
     },
+    system: {
+      sourceFailingTitle: 'Data source down',
+      sourceFailing: ({ source }) => `${source} keeps failing. See the System page for details.`,
+      backupFailedTitle: 'Backup failed',
+      backupFailed: 'The last server backup did not succeed. See the System page for details.',
+      securityEventTitle: 'Security event',
+      notYou:
+        'If this was not you, open Settings → Security, remove unknown passkeys and end unknown sessions.',
+    },
   },
   telegram: {
     commands: {

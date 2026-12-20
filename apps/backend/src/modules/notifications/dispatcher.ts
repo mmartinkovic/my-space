@@ -61,9 +61,6 @@ export type NotificationRenderer = (input: {
   readonly now: Date;
 }) => Promise<NotificationContent | undefined>;
 
-/** Nothing plans notifications yet; every planner brings the renderer of its types. */
-export const renderNoNotification: NotificationRenderer = () => Promise.resolve(undefined);
-
 /** Sends one rendered notification; a delivery that fails is a result, not an exception. */
 export type NotificationChannel = (message: {
   readonly content: NotificationContent;
