@@ -7,7 +7,8 @@ export const testAppOrigin = 'https://app.example.test';
 /**
  * The production app with test defaults: no logging, no proxy, no readiness checks, no setup,
  * no login/logout, passkey, recovery, security log, system summary, deadline, subject,
- * notification settings, notification list, spoiler, push or Telegram webhook routes.
+ * notification settings, notification list, spoiler, push, Telegram webhook or Telegram test
+ * message routes.
  */
 export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
   buildApp({
@@ -29,5 +30,6 @@ export const buildTestApp = (options: Partial<BuildAppOptions> = {}) =>
     spoilers: undefined,
     push: undefined,
     telegramWebhook: undefined,
+    telegramTestMessage: undefined,
     ...options,
   });

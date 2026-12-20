@@ -99,6 +99,8 @@ const telegram =
     ? undefined
     : createTelegramClient({ fetchJson, token: config.telegramBotToken });
 
+const readLocale = createLocaleReader(database.db);
+
 const app = buildApp({
   logger: createLoggerOptions(config),
   trustProxyCidrs: config.trustProxyCidrs,
@@ -158,7 +160,7 @@ const app = buildApp({
           subscriptions: pushSubscriptions,
           vapidPublicKey: config.vapid.publicKey,
           sendPush,
-          readLocale: createLocaleReader(database.db),
+          readLocale,
           appOrigin: config.appOrigin,
         }
       : undefined,
@@ -175,6 +177,11 @@ const app = buildApp({
             readLocale: createLocaleReader(database.db),
           }),
         }
+      : undefined,
+  // Sending needs the bot token and the chat; the webhook secret is not needed.
+  telegramTestMessage:
+    isApi && telegram !== undefined && config.telegramAllowedChatId !== undefined
+      ? { client: telegram, chatId: config.telegramAllowedChatId, readLocale }
       : undefined,
 });
 

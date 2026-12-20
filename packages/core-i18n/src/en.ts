@@ -356,6 +356,10 @@ export const en = {
       notYou:
         'If this was not you, open Settings → Security, remove unknown passkeys and end unknown sessions.',
     },
+    telegramTest: {
+      title: 'Test message',
+      body: 'Notifications reach this Telegram chat.',
+    },
   },
   telegram: {
     commands: {

@@ -189,6 +189,12 @@ export type {
   FailedJob,
   SystemSummaryResponse,
 } from './system.ts';
+export {
+  telegramTestFailureReasonSchema,
+  telegramTestFailureReasons,
+  telegramTestResponseSchema,
+} from './telegram.ts';
+export type { TelegramTestFailureReason, TelegramTestResponse } from './telegram.ts';
 export { requestHeaderSchema, whoamiResponseSchema } from './tools.ts';
 export type { RequestHeader, WhoamiResponse } from './tools.ts';
 
