@@ -840,10 +840,11 @@ Split on 2026-12-20 (size rule) into b1–b3: the countdown formatter, the page 
 - **Notes (done 2026-12-20):** `formatCountdown` lives in its own `core-i18n/src/countdown.ts` (with `countdown.test.ts`) instead of `format.ts`: it reads the dictionary, which imports `format.ts`, so it would have been an import cycle. The texts are in `countdown.*` of the dictionary; Slovak says "o 2 d 4 h" and "1 d po termíne" (assumptions in features/deadlines.md). "now" covers the last minute before and the first minute after the instant. An invalid date throws a `RangeError`. `localTimeOf` cuts off the seconds. Also touched: ADR 0008.
 - **Ctx:** features/deadlines.md "Rules". **Deps:** P0-05b
 
-#### [ ] P2-01b2 Deadline list & filters
+#### [x] P2-01b2 Deadline list & filters
 - **Files:** `apps/web/src/features/school/{school-api.ts,school-view.tsx,school-view.test.tsx,deadline-row.tsx}`, `apps/web/src/app/school/page.tsx`, `apps/web/src/features/shell/{nav-items,nav-items.test}.ts`, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** page `/school` and its navigation entry. Views "Open" and "Done" and a subject filter (all subjects, or one from `GET /api/subjects`), both sent to `GET /api/deadlines`, which already sorts. A row shows the title, the subject code chip in `subject.color`, the due date and time in Europe/Bratislava and the priority; an open one also the countdown, overdue in `accent`, a done one when it was completed. The countdown refreshes every minute while the page is open. Loading, empty and error states. Read-only.
 - **Done:** component tests: switching the view and the subject asks the API for the right list, overdue is said in words as well as in colour, empty list, failed load, Slovak texts.
+- **Notes (done 2026-12-20):** `school-api.ts` holds `createSchoolSource({ api })` with `loadDeadlines(filter)` and `loadSubjects()`; `school-view.tsx` exports `deadlineListQueryKey` (`['deadlines', 'list']`, the prefix b3 invalidates after a change) and `subjectListQueryKey`. "Open" / "Done" are two buttons with `aria-pressed`; the subject filter is a `<select>` that also offers archived subjects. If the subjects cannot be loaded, the list still shows, without chips, under an alert. A minute clock (`setInterval`) in the list renews `now` for every countdown. Texts are in `core-i18n` `school`. Assumptions in features/deadlines.md. Also touched: features/deadlines.md.
 - **Ctx:** features/deadlines.md, DESIGN.md §2. **Deps:** P2-01b1, P2-01a3, P2-01a4, P0-07a
 
 #### [ ] P2-01b3 Deadline form & status
