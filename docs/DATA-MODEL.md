@@ -257,9 +257,12 @@ Indexes: `(status, due_at)`, `(subject_id)`.
 ## Inbox
 
 ### `inbox_item`
-`id` uuid PK · `body text CHECK (length 1..4000)` · `url text NULL` (NULL = no link detected; `CHECK (url ~ '^https?://')`) · `source capture_source` · `status inbox_status` default `open` · `converted_deadline_id` FK `deadline` SET NULL, NULL · `converted_transaction_id` FK `budget_transaction` SET NULL, NULL · `triaged_at timestamptz NULL` · `created_at`.
-Checks: `(status = 'open') = (triaged_at IS NULL)`; `num_nonnulls(converted_deadline_id, converted_transaction_id) <= 1`; `status <> 'converted' OR triaged_at IS NOT NULL`. (A converted item whose target is later deleted keeps `status='converted'` with both FKs NULL — acceptable history.)
-Index: partial `(created_at) WHERE status = 'open'`.
+`id` uuid PK · `body text CHECK (length 1..4000)` · `url text NULL` (NULL = no link detected; `CHECK (url ~ '^https?://')`) · `source capture_source` · `status inbox_status` default `open` · `converted_deadline_id` FK `deadline` SET NULL, NULL · `converted_transaction_id` FK `budget_transaction` SET NULL, NULL (added with `budget_transaction`, P5-01b) · `triaged_at timestamptz NULL` · `created_at`.
+Checks: `(status = 'open') = (triaged_at IS NULL)`; `converted_deadline_id IS NULL OR status = 'converted'` (P5-01b extends it to `converted_transaction_id`); `num_nonnulls(converted_deadline_id, converted_transaction_id) <= 1` (P5-01b). (A converted item whose target is later deleted keeps `status='converted'` with both FKs NULL — acceptable history.)
+Indexes: partial `(created_at) WHERE status = 'open'`; `(converted_deadline_id)`.
+
+### Assumptions (P2-03a1, 2026-12-20)
+- Only a `converted` item can reference a target. This check replaces the planned `status <> 'converted' OR triaged_at IS NOT NULL`, which `(status = 'open') = (triaged_at IS NULL)` already implies.
 
 ---
 

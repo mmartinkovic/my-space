@@ -854,10 +854,11 @@ P2-01a (deadlines backend) was split by the size rule into a1–a4 (proposed by 
 ### P2-03 Inbox
 P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the table with its migration, the link detection, the API contract, the repository and the routes with their wiring, each with tests, were ~20 files.
 
-#### [ ] P2-03a1 Inbox table
+#### [x] P2-03a1 Inbox table
 - **Files:** `apps/backend/src/db/schema/{inbox,enums,index}.ts`, migration, `packages/core-schemas/src/{inbox,index}.ts` (enums only), `apps/backend/src/db/schema/inbox.int.test.ts`, `docs/DATA-MODEL.md`
 - **Do:** `inbox_item` per DATA-MODEL.md "Inbox"; enums `capture_source` and `inbox_status` derive from `core-schemas`. Without `converted_transaction_id`: `budget_transaction` does not exist yet, so P5-01b adds the column, its FK and the `num_nonnulls` check.
 - **Done:** constraint tests: body length bounds, `url` without `http(s)://` rejected, `open` ⇔ `triaged_at` NULL, deleting the target deadline keeps the item `converted` with a NULL reference.
+- **Notes (done 2026-12-20):** migration `0016_inbox`. `core-schemas/inbox.ts` holds `captureSources` / `inboxStatuses` with their zod enums. `inbox_item_converted_check` (only a `converted` item references a deadline) replaces a planned check that `inbox_item_triaged_at_check` already implies (DATA-MODEL.md assumptions); P5-01b extends it to `converted_transaction_id` (its Files updated).
 - **Ctx:** DATA-MODEL.md "Inbox". **Deps:** P2-01a1
 
 #### [ ] P2-03a2 Link detection, API contract & repository
@@ -1095,7 +1096,7 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Ctx:** features/budget.md "Rules". **Deps:** P0-01c
 
 #### [ ] P5-01b Budget backend
-- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), `notification.category_id` in `apps/backend/src/db/schema/notifications.ts` (FK ON DELETE CASCADE, index, `budget_limit` ⇒ NOT NULL, `num_nonnulls` check), `inbox_item.converted_transaction_id` in `apps/backend/src/db/schema/inbox.ts` (FK ON DELETE SET NULL, `num_nonnulls` check, see P2-03a1), migration, `apps/backend/src/modules/budget/**`, tests
+- **Files:** schema (`budget_category` + seed, `budget_limit_override`, `budget_transaction`), `notification.category_id` in `apps/backend/src/db/schema/notifications.ts` (FK ON DELETE CASCADE, index, `budget_limit` ⇒ NOT NULL, `num_nonnulls` check), `inbox_item.converted_transaction_id` in `apps/backend/src/db/schema/inbox.ts` (FK ON DELETE SET NULL, index, `num_nonnulls` check, `inbox_item_converted_check` extended, see P2-03a1), migration, `apps/backend/src/modules/budget/**`, tests
 - **Done:** integration CRUD, idempotent create, alias uniqueness, monthly overview endpoint.
 - **Ctx:** features/budget.md, DATA-MODEL.md "Budget", "Inbox", `notification`. **Deps:** P5-01a, P0-06a, P1-02a, P2-03a1
 
