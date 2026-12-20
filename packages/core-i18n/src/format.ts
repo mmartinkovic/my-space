@@ -55,8 +55,14 @@ export const formatRelativeTime = ({
   );
 };
 
-export const formatNumber = ({ value, locale }: { value: number; locale: Locale }): string =>
-  new Intl.NumberFormat(intlTags[locale]).format(value);
+/** A `bigint` keeps every digit of counts beyond 2^53, such as the /64 subnets of an IPv6 network. */
+export const formatNumber = ({
+  value,
+  locale,
+}: {
+  value: number | bigint;
+  locale: Locale;
+}): string => new Intl.NumberFormat(intlTags[locale]).format(value);
 
 /** Money is stored as integer cents; the only currency is EUR. */
 export const formatEuro = ({ cents, locale }: { cents: number; locale: Locale }): string =>

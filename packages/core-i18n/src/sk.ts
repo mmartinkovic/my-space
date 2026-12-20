@@ -579,6 +579,40 @@ export const sk = {
         waste: 'Nevyužitých',
       },
     },
+    ipv6: {
+      title: 'Kalkulačka IPv6',
+      inputLabel: 'Adresa s prefixom',
+      inputHint: 'Napríklad 2001:db8::1/64. Platí akýkoľvek skrátený zápis.',
+      /** One message per `Ipv6ParseError` of core-nettools; an empty field shows the hint. */
+      errors: {
+        missingPrefix: 'Doplň prefix, napríklad /64.',
+        invalidFormat: 'Zadaj jednu adresu a za ňu jeden prefix.',
+        invalidAddress:
+          'Adresa nie je platná. Má najviac osem skupín šestnástkových číslic oddelených dvojbodkami, :: môže nahradiť nulové skupiny.',
+        invalidPrefix: 'Prefix nie je platný. Je to číslo od 0 do 128 bez núl na začiatku.',
+      },
+      results: {
+        title: 'Výsledok',
+        compressed: 'Skrátená adresa',
+        full: 'Úplná adresa',
+        network: 'Sieť',
+        firstAddress: 'Prvá adresa',
+        lastAddress: 'Posledná adresa',
+        subnet64Count: 'Podsiete /64',
+        addressType: 'Typ adresy',
+      },
+      addressTypes: {
+        unspecified: 'Nešpecifikovaná (::)',
+        loopback: 'Loopback (::1)',
+        ipv4Mapped: 'Mapovaná IPv4 (::ffff:0:0/96)',
+        documentation: 'Na dokumentáciu (2001:db8::/32, 3fff::/20)',
+        uniqueLocal: 'Unikátna lokálna (fc00::/7)',
+        linkLocal: 'Link-local (fe80::/10)',
+        multicast: 'Multicast (ff00::/8)',
+        globalUnicast: 'Globálna unicast (2000::/3)',
+        reserved: 'Rezervovaná',
+      },
+    },
   },
 };
 
