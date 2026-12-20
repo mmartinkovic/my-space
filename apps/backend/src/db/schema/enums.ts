@@ -1,9 +1,11 @@
 import {
+  captureSources,
   channels,
   dataSources,
   deadlinePriorities,
   deadlineStatuses,
   deliveryStatuses,
+  inboxStatuses,
   localeSchema,
   notificationStatuses,
   notificationTypes,
@@ -81,3 +83,7 @@ export const subjectStatusEnum = pgEnum('subject_status', subjectStatuses);
 export const deadlinePriorityEnum = pgEnum('deadline_priority', deadlinePriorities);
 
 export const deadlineStatusEnum = pgEnum('deadline_status', deadlineStatuses);
+
+export const captureSourceEnum = pgEnum('capture_source', captureSources);
+
+export const inboxStatusEnum = pgEnum('inbox_status', inboxStatuses);
