@@ -299,6 +299,56 @@ describe('429', () => {
   });
 });
 
+describe('quota reported in the headers', () => {
+  const readQuotaPauseSeconds = (headers: Headers): number | undefined => {
+    const pause = headers.get('x-quota-pause');
+    return pause === null ? undefined : Number(pause);
+  };
+  const fetchWithQuota = () =>
+    fetchJson({ source: 'football_data', url, schema, limiter, readQuotaPauseSeconds });
+  const data = { id: 1, name: 'first' };
+
+  it('pauses the source after a success, which is still returned', async () => {
+    handler = reply(200, JSON.stringify(data), { 'x-quota-pause': '30' });
+
+    expect(await fetchWithQuota()).toEqual({ ok: true, data });
+    expect(await fetchWithQuota()).toMatchObject({ ok: false, error: { kind: 'rate-limited' } });
+    expect(requests).toHaveLength(1);
+    expect(recorded).toEqual(['football_data: ok']);
+  });
+
+  it('pauses the source after an error status', async () => {
+    handler = reply(503, 'maintenance', { 'x-quota-pause': '30' });
+
+    expect(await fetchWithQuota()).toMatchObject({ error: { kind: 'http-status' } });
+    expect(await fetchWithQuota()).toMatchObject({ error: { kind: 'rate-limited' } });
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['the quota is not used up', {}],
+    ['the value is unreadable', { 'x-quota-pause': 'soon' }],
+  ])('does not pause when %s', async (_case, headers) => {
+    handler = reply(200, JSON.stringify(data), headers);
+
+    await fetchWithQuota();
+
+    expect(await fetchWithQuota()).toEqual({ ok: true, data });
+  });
+
+  it.each<[string, Record<string, string>, number]>([
+    ['the quota headers without Retry-After', { 'x-quota-pause': '30' }, 30_000],
+    ['Retry-After over the quota headers', { 'x-quota-pause': '30', 'retry-after': '5' }, 5_000],
+  ])('takes the wait after a 429 from %s', async (_case, headers, retryAfterMs) => {
+    handler = reply(429, '', headers);
+
+    expect(await fetchWithQuota()).toEqual({
+      ok: false,
+      error: { kind: 'rate-limited', retryAfterMs },
+    });
+  });
+});
+
 describe('abort by the caller', () => {
   it('rejects and is not counted against the source', async () => {
     const controller = new AbortController();

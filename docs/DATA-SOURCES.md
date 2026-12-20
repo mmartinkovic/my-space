@@ -41,22 +41,22 @@ Fallback: last cached forecast with "stale" badge; brief omits weather section w
 |---|---|
 | Docs | <https://docs.football-data.org/general/v4/index.html>, coverage <https://www.football-data.org/coverage>, pricing <https://www.football-data.org/pricing>, policies <https://docs.football-data.org/general/v4/policies.html> |
 | Auth | Header `X-Auth-Token: <token>` (free registration) |
-| Limits | Free: **10 requests/min**. Quota headers: `X-RequestsAvailable`, `X-RequestCounter-Reset` (seconds) |
+| Limits | Free: **10 requests/min**. Quota headers on every response (recorded 2026-12-20): `X-Requests-Available-Minute` and `X-RequestCounter-Reset` (seconds). The docs call the first one `X-RequestsAvailable`, which is not sent. The remainder can be one too high (the 1st and 2nd request of a minute both reported 9) |
 | Free tier | 12 competitions: **PL, PD (La Liga), CL**, BL1, SA, FL1, DED, PPL, ELC, BSA, WC, EC. "Scores delayed", "Schedules delayed" (delay not documented). No line-ups/scorers/bookings (that is "Free + Deep Data", €29/mo) |
 | Not covered | FA Cup (FAC), League Cup (FLC), Copa del Rey (CDR) — paid tiers only (exact tier unverified). **Out of scope** by user decision |
 | Terms | No terms/attribution page found (unverified). Personal use, cache aggressively, show "Football data provided by football-data.org" as courtesy |
 
-IDs: Liverpool FC = **64** (TLA `LIV`), FC Barcelona = **81** (TLA `FCB`) — from doc examples; confirm via `/v4/teams/64` in P3-01b.
+IDs: Liverpool FC = **64** (TLA `LIV`), FC Barcelona = **81** (TLA `FCB`) — confirmed 2026-12-20 via `/v4/teams/64` and `/v4/teams/81`.
 Competition ids (verified 2026-12-11 in the lookup tables <https://docs.football-data.org/general/v4/lookup_tables.html>): PL = **2021**, PD = **2014**, CL = **2001**; the codes can be used wherever an id is accepted. Seeded into `competition` (P3-01a).
 Big-list teams (PL): IDs resolved at runtime from `/v4/competitions/PL/teams` by TLA (`LIV, MUN, MCI, CHE, TOT, ARS`) and stored in `team`.
 
 Endpoints (base `https://api.football-data.org/v4`):
 | Purpose | Endpoint | Cadence |
 |---|---|---|
-| Fixtures + results window | `GET /competitions/{PL\|PD\|CL}/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (`dateTo` exclusive) | daily 04:00 UTC, window −7 d … +60 d → 3 requests |
-| Matchday polling | `GET /matches?competitions=PL,PD,CL&dateFrom=<today>&dateTo=<tomorrow>` | every 5 min while a followed match is in `[kickoff, kickoff+3h]`, then every 15 min until `FINISHED` (max +8 h) |
+| Fixtures + results window | `GET /competitions/{PL\|PD\|CL}/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (`dateTo` **inclusive**) | daily 04:00 UTC, window −7 d … +60 d → 3 requests |
+| Matchday polling | `GET /matches?competitions=PL,PD,CL&dateFrom=<today>&dateTo=<tomorrow>` (`dateTo` **exclusive**, period at most 10 days, otherwise `400`) | every 5 min while a followed match is in `[kickoff, kickoff+3h]`, then every 15 min until `FINISHED` (max +8 h) |
 | Standings | `GET /competitions/{PL\|PD}/standings` (current); `?matchday=N` for snapshots; `?season=YYYY` for previous season | daily + after last match of a matchday |
-| Teams | `GET /competitions/PL/teams` | weekly |
+| Teams | `GET /competitions/{PL\|PD\|CL}/teams` (current season) | weekly |
 | Single match | `GET /matches/{id}` | on demand (rare) |
 
 Matchday polling rule: `matchdayPollingCadence` / `isMatchdayPollDue` in `core-domain` (`football/polling.ts`). Assumptions:
@@ -64,7 +64,22 @@ Matchday polling rule: `matchdayPollingCadence` / `isMatchdayPollDue` in `core-d
 - A match stops counting once our status is `finished` (incl. `AWARDED`), `postponed` or `cancelled`; `scheduled` and `live` keep it in the window (scores are delayed, so the status may still read `scheduled` after kickoff).
 - The job ticks every 5 min and polls once per interval slot aligned to the Unix epoch (15-min slots at :00, :15, :30, :45), so a poll that started a few seconds late never makes the next tick skip.
 
-Match `status` enum: `SCHEDULED, TIMED, IN_PLAY, PAUSED, EXTRA_TIME, PENALTY_SHOOTOUT, FINISHED, SUSPENDED, POSTPONED, CANCELLED, AWARDED` → mapped to our `event_status` (see DATA-MODEL.md). Fields used: `id, utcDate, status, matchday, stage, homeTeam{id,name,shortName,tla}, awayTeam{…}, score.fullTime{home,away}, score.duration, competition{code}`.
+Match `status` enum: `SCHEDULED, TIMED, IN_PLAY, PAUSED, EXTRA_TIME, PENALTY_SHOOTOUT, FINISHED, SUSPENDED, POSTPONED, CANCELLED, AWARDED` → mapped to our `event_status` (`football-data/mapper.ts`). Fields used: `id, utcDate, status, matchday, stage, homeTeam{id,name,shortName,tla}, awayTeam{…}, score{duration,fullTime,regularTime,extraTime,penalties}, competition{code}, season{startDate}`.
+
+Field semantics (responses recorded 2026-12-20, docs pages `match.html` and `overtime.html`):
+- `SCHEDULED` = only the date is set: `utcDate` is then a placeholder, midnight UTC (all 48 such La Liga matches). `TIMED` = date and time are final. The mapper returns `isKickoffTimeKnown: false` for `SCHEDULED`.
+- `score.fullTime` is also the running score and `null` before kickoff. After a shootout it **includes the shootout goals** (CL final 2026: `5:4` for 1:1 and 4:3 on penalties), so the mapper adds up `regularTime` + `extraTime` and returns `penalties` separately. `regularTime`, `extraTime` and `penalties` are missing in matches of 90 minutes.
+- `matchday` is the round only for the stages `REGULAR_SEASON` and `LEAGUE_STAGE`. In CL two-legged ties it is the leg (1 / 2), in the final `null`; the mapper returns `null` for all knockout stages. `LEAGUE_STAGE` is missing in the documented list of stages, so `stage` is read as free text.
+- The season is the year of `season.startDate`; `filters.season` is sometimes text and sometimes a number.
+- `tla` can be shorter than 3 letters (Bodø/Glimt: `FK`).
+- `lastUpdated` also changes days or months after a match, so it is not the time of full time.
+- CL knockout matches of 2026/27 are not listed before their draw.
+
+Client (`apps/backend/src/integrations/football-data/`): day ranges include both ends for both endpoints. The limiter lets through 3 requests at once and 8 per minute; it also pauses until the reset when at most 1 request remains, because the quota belongs to the token and a development PC may share it. Fixtures are real responses cut down to a few matches, without referees, squads and coaches.
+
+Assumptions (P3-01b):
+- `SUSPENDED` (an interrupted match) maps to `live`, so it stays in the polling window until the source finishes, postpones or cancels it.
+- A match whose team has no `id` yet is left out. No such match was recorded; the docs only say that unknown values are `null`.
 
 Budget: ≈ 5 req/day baseline + ≈ 40 per match-day window → well under 10/min with limiter at 8/min.
 Fallback: cached data, "stale" badge. If delay is unacceptable: "Free w/ Livescores" €12/mo (same API, 20 req/min) — config change only.

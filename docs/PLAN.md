@@ -917,15 +917,16 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Notes (done 2026-12-11):** migrations `0008_sports` (enums `event_kind`, `event_status`, `big_match_reason`, the four tables, `notification.sport_event_id` with its FK, index, `notification_reference_check` = `num_nonnulls(sport_event_id) <= 1` and `notification_sport_event_check` for the four sport types) and the custom `0009_seed_competitions` (PL / PD / CL with `provider = 'football_data'` and football-data ids 2021 / 2014 / 2001, verified in the provider's lookup tables and recorded in DATA-SOURCES.md §2, all `followed`). The new enums stay backend-only until the sports API contract (P3-06a) needs them. `provider` uses `data_source` values; `football_match.score_duration` is checked against `REGULAR` / `EXTRA_TIME` / `PENALTY_SHOOTOUT` (both recorded in DATA-MODEL.md assumptions). Also touched: `db/schema/{enums,index}.ts`, `db/schema/notifications.int.test.ts` (sport-event reference tests), DATA-MODEL.md, DATA-SOURCES.md §2.
 - **Ctx:** DATA-MODEL.md "Sports" (`competition` … `football_match`), `notification`. **Deps:** P0-04c, P1-02a
 
-#### [ ] P3-01b football-data client & mapper (recorded fixtures)
+#### [x] P3-01b football-data client & mapper (recorded fixtures)
 - **Files:** `apps/backend/src/integrations/football-data/{client.ts,schemas.ts,mapper.ts,__fixtures__/*}`, `apps/backend/src/integrations/http/fetch-json.ts` (quota headers), `docs/DATA-SOURCES.md` §2
-- **Do:** record real responses (token: `FOOTBALL_DATA_API_TOKEN` from the local `.env`); status mapping; limiter ≤ 8 req/min honouring `X-RequestsAvailable`; confirm team ids 64/81; record field semantics (`SCHEDULED` vs `TIMED`).
+- **Do:** record real responses (token: `FOOTBALL_DATA_API_TOKEN` from the local `.env`); status mapping; limiter ≤ 8 req/min honouring the quota headers; confirm team ids 64/81; record field semantics (`SCHEDULED` vs `TIMED`).
 - **Done:** mapper unit tests on the fixtures.
+- **Notes (done 2026-12-20):** `createFootballDataClient({ fetchJson, limiter, token })` → `fetchCompetitionMatches({ competition, from, to })`, `fetchAllMatches({ from, to })` (≤ 10 days) and `fetchCompetitionTeams({ competition })`; days are `YYYY-MM-DD` with both ends included. Create one `createFootballDataLimiter()` per process. `fetchJson` got the optional `readQuotaPauseSeconds(headers)`. Field semantics that differ from the docs are in DATA-SOURCES.md §2. Nothing is wired yet and `FOOTBALL_DATA_API_TOKEN` is not in `config.ts`: P3-01c does both.
 - **Ctx:** DATA-SOURCES.md §2. **Deps:** P0-09c
 
 #### [ ] P3-01c Fixtures sync job
-- **Files:** `apps/backend/src/modules/football/{sync.job.ts,repository.ts}`, tests
-- **Do:** idempotent upserts by `(provider, external_id)`; `is_followed` for favourites; teams refreshed weekly.
+- **Files:** `apps/backend/src/modules/football/{sync.job.ts,repository.ts}`, `config.ts` + `compose.yaml` (`FOOTBALL_DATA_API_TOKEN`), wiring, tests; `db/schema/sports.ts` + migration if the decisions below need it
+- **Do:** idempotent upserts by `(provider, external_id)`; `is_followed` for favourites; teams refreshed weekly. Decide first (found in P3-01b): `sport_event` cannot store `isKickoffTimeKnown: false` (a placeholder at midnight UTC must not trigger a kickoff reminder); `football_match` has no columns for `score.penalties`; `team.tla char(3)` pads the two-letter `FK`; a match already finished at the first sync needs a `finished_at`, which the source does not have.
 - **Done:** integration: sync twice → no duplicates; kickoff time change updates the row.
 - **Ctx:** features/football.md "Favourites & followed events", "Sync & polling". **Deps:** P3-01a, P3-01b
 

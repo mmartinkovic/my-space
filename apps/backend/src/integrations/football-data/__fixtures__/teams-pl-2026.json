@@ -1,0 +1,382 @@
+{
+  "count": 20,
+  "filters": {
+    "season": "2026"
+  },
+  "competition": {
+    "id": 2021,
+    "name": "Premier League",
+    "code": "PL",
+    "type": "LEAGUE",
+    "emblem": "https://crests.football-data.org/PL.png"
+  },
+  "season": {
+    "id": 2502,
+    "startDate": "2026-08-21",
+    "endDate": "2027-05-30",
+    "currentMatchday": 16,
+    "winner": null
+  },
+  "teams": [
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 57,
+      "name": "Arsenal FC",
+      "shortName": "Arsenal",
+      "tla": "ARS",
+      "crest": "https://crests.football-data.org/57.png",
+      "website": "http://www.arsenal.com",
+      "founded": 1886,
+      "clubColors": "Red / White",
+      "venue": "Emirates Stadium",
+      "lastUpdated": "2022-02-10T19:48:56Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 58,
+      "name": "Aston Villa FC",
+      "shortName": "Aston Villa",
+      "tla": "AVL",
+      "crest": "https://crests.football-data.org/58.png",
+      "website": "http://www.avfc.co.uk",
+      "founded": 1872,
+      "clubColors": "Claret / Sky Blue",
+      "venue": "Villa Park",
+      "lastUpdated": "2022-04-03T16:22:14Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 61,
+      "name": "Chelsea FC",
+      "shortName": "Chelsea",
+      "tla": "CHE",
+      "crest": "https://crests.football-data.org/61.png",
+      "website": "http://www.chelseafc.com",
+      "founded": 1905,
+      "clubColors": "Royal Blue / White",
+      "venue": "Stamford Bridge",
+      "lastUpdated": "2022-02-10T19:24:40Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 62,
+      "name": "Everton FC",
+      "shortName": "Everton",
+      "tla": "EVE",
+      "crest": "https://crests.football-data.org/62.png",
+      "website": "http://www.evertonfc.com",
+      "founded": 1878,
+      "clubColors": "Blue / White",
+      "venue": "Goodison Park",
+      "lastUpdated": "2022-02-10T19:47:42Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 63,
+      "name": "Fulham FC",
+      "shortName": "Fulham",
+      "tla": "FUL",
+      "crest": "https://crests.football-data.org/63.png",
+      "website": "http://www.fulhamfc.com",
+      "founded": 1879,
+      "clubColors": "White / Black",
+      "venue": "Craven Cottage",
+      "lastUpdated": "2024-07-29T17:16:11Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 64,
+      "name": "Liverpool FC",
+      "shortName": "Liverpool",
+      "tla": "LIV",
+      "crest": "https://crests.football-data.org/64.png",
+      "website": "http://www.liverpoolfc.tv",
+      "founded": 1892,
+      "clubColors": "Red / White",
+      "venue": "Anfield",
+      "lastUpdated": "2022-02-10T19:30:22Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 65,
+      "name": "Manchester City FC",
+      "shortName": "Man City",
+      "tla": "MCI",
+      "crest": "https://crests.football-data.org/65.png",
+      "website": "https://www.mancity.com",
+      "founded": 1880,
+      "clubColors": "Sky Blue / White",
+      "venue": "Etihad Stadium",
+      "lastUpdated": "2022-02-10T19:48:37Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 66,
+      "name": "Manchester United FC",
+      "shortName": "Man United",
+      "tla": "MUN",
+      "crest": "https://crests.football-data.org/66.png",
+      "website": "http://www.manutd.com",
+      "founded": 1878,
+      "clubColors": "Red / White",
+      "venue": "Old Trafford",
+      "lastUpdated": "2022-02-10T19:27:46Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 67,
+      "name": "Newcastle United FC",
+      "shortName": "Newcastle",
+      "tla": "NEW",
+      "crest": "https://crests.football-data.org/67.png",
+      "website": "http://www.nufc.co.uk",
+      "founded": 1881,
+      "clubColors": "Black / White",
+      "venue": "St. James' Park",
+      "lastUpdated": "2022-09-28T18:51:07Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 71,
+      "name": "Sunderland AFC",
+      "shortName": "Sunderland",
+      "tla": "SUN",
+      "crest": "https://crests.football-data.org/71.png",
+      "website": "http://www.safc.com",
+      "founded": 1879,
+      "clubColors": "Red / White",
+      "venue": "Stadium of Light",
+      "lastUpdated": "2022-02-19T09:12:07Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 73,
+      "name": "Tottenham Hotspur FC",
+      "shortName": "Tottenham",
+      "tla": "TOT",
+      "crest": "https://crests.football-data.org/73.png",
+      "website": "http://www.tottenhamhotspur.com",
+      "founded": 1882,
+      "clubColors": "Navy Blue / White",
+      "venue": "Tottenham Hotspur Stadium",
+      "lastUpdated": "2024-05-11T21:39:03Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 322,
+      "name": "Hull City AFC",
+      "shortName": "Hull City",
+      "tla": "HUL",
+      "crest": "https://crests.football-data.org/322.png",
+      "website": "http://www.hullcitytigers.com",
+      "founded": 1904,
+      "clubColors": "Orange / Black",
+      "venue": "Kingston Communications Stadium",
+      "lastUpdated": "2022-02-22T14:19:00Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 341,
+      "name": "Leeds United FC",
+      "shortName": "Leeds United",
+      "tla": "LEE",
+      "crest": "https://crests.football-data.org/341.png",
+      "website": "http://www.leedsunited.com",
+      "founded": 1904,
+      "clubColors": "White / Blue",
+      "venue": "Elland Road",
+      "lastUpdated": "2022-02-10T19:27:14Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 349,
+      "name": "Ipswich Town FC",
+      "shortName": "Ipswich Town",
+      "tla": "IPS",
+      "crest": "https://crests.football-data.org/349.png",
+      "website": "http://www.itfc.co.uk",
+      "founded": 1887,
+      "clubColors": "Blue / White",
+      "venue": "Portman Road Stadium",
+      "lastUpdated": "2022-10-28T10:50:05Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 351,
+      "name": "Nottingham Forest FC",
+      "shortName": "Nottingham",
+      "tla": "NOT",
+      "crest": "https://crests.football-data.org/351.png",
+      "website": "http://www.nottinghamforest.co.uk",
+      "founded": 1865,
+      "clubColors": "Red / White",
+      "venue": "The City Ground",
+      "lastUpdated": "2022-07-26T17:53:21Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 354,
+      "name": "Crystal Palace FC",
+      "shortName": "Crystal Palace",
+      "tla": "CRY",
+      "crest": "https://crests.football-data.org/354.png",
+      "website": "http://www.cpfc.co.uk",
+      "founded": 1905,
+      "clubColors": "Red / Blue",
+      "venue": "Selhurst Park",
+      "lastUpdated": "2022-02-10T19:22:36Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 397,
+      "name": "Brighton & Hove Albion FC",
+      "shortName": "Brighton Hove",
+      "tla": "BHA",
+      "crest": "https://crests.football-data.org/397.png",
+      "website": "http://www.seagulls.co.uk",
+      "founded": 1898,
+      "clubColors": "Blue / White",
+      "venue": "The American Express Community Stadium",
+      "lastUpdated": "2024-07-29T17:18:23Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 402,
+      "name": "Brentford FC",
+      "shortName": "Brentford",
+      "tla": "BRE",
+      "crest": "https://crests.football-data.org/402.png",
+      "website": "http://www.brentfordfc.co.uk",
+      "founded": 1889,
+      "clubColors": "Red / White / Black",
+      "venue": "Griffin Park",
+      "lastUpdated": "2022-04-03T16:24:00Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 1044,
+      "name": "AFC Bournemouth",
+      "shortName": "Bournemouth",
+      "tla": "BOU",
+      "crest": "https://crests.football-data.org/bournemouth.png",
+      "website": "http://www.afcb.co.uk",
+      "founded": 1890,
+      "clubColors": "Red / Black",
+      "venue": "Vitality Stadium",
+      "lastUpdated": "2024-08-29T08:54:34Z"
+    },
+    {
+      "area": {
+        "id": 2072,
+        "name": "England",
+        "code": "ENG",
+        "flag": "https://crests.football-data.org/770.svg"
+      },
+      "id": 1076,
+      "name": "Coventry City FC",
+      "shortName": "Coventry City",
+      "tla": "COV",
+      "crest": "https://crests.football-data.org/1076.png",
+      "website": "http://www.ccfc.co.uk",
+      "founded": 1883,
+      "clubColors": "Sky Blue / White",
+      "venue": "Coventry Building Society Arena",
+      "lastUpdated": "2026-09-30T17:18:48Z"
+    }
+  ]
+}
