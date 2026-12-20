@@ -587,5 +587,29 @@ export const en = {
         data: 'Data',
       },
     },
+    encoders: {
+      title: 'Text encoders',
+      encodingLabel: 'Encoding',
+      encodings: {
+        base64: 'Base64',
+        base64url: 'Base64 URL-safe',
+        hex: 'Hex',
+        url: 'URL encoding',
+      },
+      plainLabel: 'Text',
+      plainHint: 'Encoded as UTF-8.',
+      encodedLabel: 'Encoded text',
+      encodedHint: 'Spaces and line breaks are ignored in Base64 and hex.',
+      errors: {
+        invalidCharacter: 'The text contains a character that does not belong to this encoding.',
+        invalidLength:
+          'The length is wrong: Base64 cannot end with a single character and hex needs an even number of digits.',
+        invalidPadding: 'The padding with = is not valid.',
+        malformedPercent: 'Every % must be followed by two hexadecimal digits.',
+        invalidUtf8: 'The decoded bytes are not valid UTF-8 text.',
+        loneSurrogate:
+          'The text contains an incomplete character (a lone surrogate) that cannot be encoded.',
+      },
+    },
   },
 } satisfies Dictionary;

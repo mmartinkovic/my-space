@@ -1299,11 +1299,12 @@ Split on 2026-12-13 (size rule) into a1–a3: the encoding library, the encoders
 - **Ctx:** features/network-tools.md. **Deps:** P0-01c
 - **Notes (done 2026-12-13):** `encoding/bytes.ts` has `bytesToBase64(bytes, variant?)` and `base64ToBytes(text, variant?)` (`base64` by default, or `base64url`), `bytesToHex` and `hexToBytes`; `encoding/text.ts` has `textEncodings` (`base64`, `base64url`, `hex`, `url`) with `encodeText(text, encoding)` and `decodeText(encoded, encoding)`; `encoding/utf8.ts` (not exported) is a strict UTF-8 codec. Byte results are `Uint8Array<ArrayBuffer>`, which `crypto.subtle.digest` accepts. Everything that can fail returns `{ ok: true, value } | { ok: false, error }` with a code for P8-04a2 to localise: `invalidCharacter`, `invalidLength`, `invalidPadding`, `malformedPercent`, `invalidUtf8`, `loneSurrogate`; `encodeText` can only fail with `loneSurrogate`. Decoding is lenient about whitespace, missing Base64 padding and hex case (assumptions in the feature doc). Also touched: features/network-tools.md (assumptions).
 
-#### [ ] P8-04a2 Encoders UI
+#### [x] P8-04a2 Encoders UI
 - **Files:** `apps/web/src/features/tools/encoders/**` + tests, `apps/web/src/app/tools/encoders/page.tsx`, `packages/core-i18n/src/{sk,en}.ts`, the tools page of P8-01c (link)
 - **Do:** encoding picker (Base64, Base64 URL-safe, hex, URL) with a plain and an encoded field converted live in both directions; invalid input shows the localised message of its error code and leaves the other field alone; linked from the tools page of P8-01c.
 - **Done:** component tests: typing in either field updates the other, switching the encoding re-encodes the plain text, invalid encoded input shows its message.
 - **Assumption:** only the chosen encoding is kept in the URL params, not the entered text: it may be a token or password, and URLs end up in the browser history and server logs.
+- **Notes (done 2026-12-20):** `EncodersForm` (`features/tools/encoders/encoders-form.tsx`) on `/tools/encoders`, linked from the tools page as the third entry. The encoding is a radio group; the URL param `encoding` holds it, and a missing or unknown value means Base64. Both fields are `CodeArea` text areas (`code-area.tsx`, monospace, no spell check or auto-capitalisation), because `TextField` of the auth forms is a single-line input. Only the field being edited can show a message; switching the encoding encodes the text field again and clears a message of the encoded field. Texts under `tools.encoders` in sk/en, one message per `EncodingError`. Also touched: features/network-tools.md (assumptions).
 - **Ctx:** features/network-tools.md. **Deps:** P8-04a1, P8-01c, P0-07a
 
 #### [ ] P8-04a3 Hashes UI
