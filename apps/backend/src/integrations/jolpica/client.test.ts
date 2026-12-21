@@ -7,8 +7,11 @@ import { createJolpicaClient } from './client.ts';
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
 
-const schedule2026 = await readFile(new URL('./__fixtures__/races-2026.json', import.meta.url));
-const winnersMiami = await readFile(new URL('./__fixtures__/winners-miami.json', import.meta.url));
+const loadFixture = (name: string) => readFile(new URL(`./__fixtures__/${name}`, import.meta.url));
+
+const schedule2026 = await loadFixture('races-2026.json');
+const winnersMiami = await loadFixture('winners-miami.json');
+const emptyResult = await loadFixture('results-2027-1-empty.json');
 
 const reply =
   (status: number, body: string | Buffer): Handler =>
@@ -138,4 +141,106 @@ describe('fetchCircuitWinners', () => {
       expect(requests).toEqual([]);
     },
   );
+});
+
+const { signal } = new AbortController();
+
+describe.each([
+  {
+    call: 'fetchRaceResult' as const,
+    path: 'results',
+    fixture: 'results-2026-1.json',
+    round: 1,
+    rows: 22,
+  },
+  {
+    call: 'fetchSprintResult' as const,
+    path: 'sprint',
+    fixture: 'sprint-2026-4.json',
+    round: 4,
+    rows: 22,
+  },
+  {
+    call: 'fetchQualifyingResult' as const,
+    path: 'qualifying',
+    fixture: 'qualifying-2026-1.json',
+    round: 1,
+    rows: 19,
+  },
+])('$call', ({ call, path, fixture, round, rows }) => {
+  it('requests one round and maps its rows', async () => {
+    handler = reply(200, await loadFixture(fixture));
+
+    const result = await client[call]({ season: 2026, round, signal });
+
+    expect(requests.map(({ method, url }) => `${String(method)} ${String(url)}`)).toEqual([
+      `GET /ergast/f1/2026/${String(round)}/${path}/?limit=100`,
+    ]);
+    expect(recorded).toEqual(['jolpica: ok']);
+    expect(result.ok && result.data.length).toBe(rows);
+  });
+
+  it('returns no rows while there is no result', async () => {
+    handler = reply(200, emptyResult);
+
+    expect(await client[call]({ season: 2027, round: 1 })).toEqual({ ok: true, data: [] });
+    expect(recorded).toEqual(['jolpica: ok']);
+  });
+
+  it('returns a source failure for an error status', async () => {
+    handler = reply(503, 'unavailable');
+
+    expect(await client[call]({ season: 2026, round })).toMatchObject({
+      ok: false,
+      error: { kind: 'http-status', status: 503 },
+    });
+  });
+
+  it.each([
+    { season: 1949, round: 1 },
+    { season: 2026.5, round: 1 },
+    { season: 2026, round: 0 },
+    { season: 2026, round: 100 },
+    { season: 2026, round: 1.5 },
+    { season: 2026, round: Number.NaN },
+  ])('refuses round $round of season $season without a request', async (request) => {
+    await expect(client[call](request)).rejects.toThrow(RangeError);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe.each([
+  { call: 'fetchSeasonDrivers' as const, path: 'drivers', fixture: 'drivers-2026.json', rows: 37 },
+  {
+    call: 'fetchSeasonConstructors' as const,
+    path: 'constructors',
+    fixture: 'constructors-2026.json',
+    rows: 11,
+  },
+])('$call', ({ call, path, fixture, rows }) => {
+  it('requests the whole season and maps its entries', async () => {
+    handler = reply(200, await loadFixture(fixture));
+
+    const result = await client[call]({ season: 2026 });
+
+    expect(requests.map(({ method, url }) => `${String(method)} ${String(url)}`)).toEqual([
+      `GET /ergast/f1/2026/${path}/?limit=100`,
+    ]);
+    expect(recorded).toEqual(['jolpica: ok']);
+    expect(result.ok && result.data.length).toBe(rows);
+  });
+
+  it('returns a source failure for an error status', async () => {
+    handler = reply(503, 'unavailable');
+
+    expect(await client[call]({ season: 2026 })).toMatchObject({
+      ok: false,
+      error: { kind: 'http-status', status: 503 },
+    });
+  });
+
+  it.each([1949, 2026.5, Number.NaN])('refuses season %s without a request', async (season) => {
+    await expect(client[call]({ season })).rejects.toThrow(RangeError);
+    expect(requests).toEqual([]);
+  });
 });

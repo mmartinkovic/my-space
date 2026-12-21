@@ -115,3 +115,133 @@ export const circuitWinnersSchema = z
   );
 
 export type JolpicaCircuitWinners = z.output<typeof circuitWinnersSchema>;
+
+const decimalString = z
+  .string()
+  .regex(/^\d+(\.\d+)?$/)
+  .transform(Number);
+
+/** A time as text. Jolpica sends an empty one or none at all when there is no time. */
+const timeText = z
+  .string()
+  .optional()
+  .transform((text) => (text === undefined || text === '' ? null : text));
+
+const driverSchema = z.object({
+  driverId: z.string().min(1),
+  code: z.string().length(3).optional(),
+  permanentNumber: integerString.optional(),
+  givenName: z.string().min(1),
+  familyName: z.string().min(1),
+  nationality: z.string().min(1),
+});
+
+export type JolpicaDriver = z.output<typeof driverSchema>;
+
+const constructorSchema = z.object({
+  constructorId: z.string().min(1),
+  name: z.string().min(1),
+  nationality: z.string().min(1),
+});
+
+export type JolpicaConstructor = z.output<typeof constructorSchema>;
+
+/** One driver in a race or sprint. */
+const raceResultRowSchema = z.object({
+  /** A number for every driver, also for one who is not classified. */
+  position: integerString.pipe(z.number().positive()),
+  /** The position again, or a letter (`R`, `W`, `D`) for a driver who is not classified. */
+  positionText: z.string().min(1),
+  points: decimalString,
+  grid: integerString,
+  laps: integerString,
+  status: z.string().min(1),
+  Time: z.object({ time: timeText }).optional(),
+  Driver: driverSchema,
+  Constructor: constructorSchema,
+});
+
+export type JolpicaRaceResultRow = z.output<typeof raceResultRowSchema>;
+
+/** One driver in a qualifying. Eliminated drivers have no `Q2` or `Q3`. */
+const qualifyingResultRowSchema = z.object({
+  position: integerString.pipe(z.number().positive()),
+  Q1: timeText,
+  Q2: timeText,
+  Q3: timeText,
+  Driver: driverSchema,
+  Constructor: constructorSchema,
+});
+
+export type JolpicaQualifyingResultRow = z.output<typeof qualifyingResultRowSchema>;
+
+/**
+ * The result of one session as a list of its rows. `Races` has one race, or none while there is no
+ * result; `total` counts the rows.
+ */
+const sessionResultSchema = <Row>(raceSchema: z.ZodType<readonly Row[]>) =>
+  z
+    .object({
+      MRData: z.object({
+        total: integerString,
+        RaceTable: z.object({ Races: z.array(raceSchema).max(1) }),
+      }),
+    })
+    .transform(({ MRData }) => ({
+      total: MRData.total,
+      rows: MRData.RaceTable.Races.flatMap((rows) => rows),
+    }))
+    .refine(({ total, rows }) => total <= rows.length, {
+      error: 'result is cut off by pagination',
+    })
+    .transform(({ rows }) => rows);
+
+/** `GET /{season}/{round}/results/` (DATA-SOURCES.md §3). */
+export const raceResultSchema = sessionResultSchema(
+  z.object({ Results: z.array(raceResultRowSchema) }).transform(({ Results }) => Results),
+);
+
+/** `GET /{season}/{round}/sprint/` (DATA-SOURCES.md §3). */
+export const sprintResultSchema = sessionResultSchema(
+  z
+    .object({ SprintResults: z.array(raceResultRowSchema) })
+    .transform(({ SprintResults }) => SprintResults),
+);
+
+/** `GET /{season}/{round}/qualifying/` (DATA-SOURCES.md §3). */
+export const qualifyingResultSchema = sessionResultSchema(
+  z
+    .object({ QualifyingResults: z.array(qualifyingResultRowSchema) })
+    .transform(({ QualifyingResults }) => QualifyingResults),
+);
+
+/** Jolpica lists some reserve drivers with an id and a name only (7 of 36 in 2025). */
+const seasonDriverSchema = driverSchema.extend({ nationality: z.string().min(1).optional() });
+
+/** `GET /{season}/drivers/` (DATA-SOURCES.md §3). */
+export const seasonDriversSchema = z
+  .object({
+    MRData: z.object({
+      total: integerString,
+      DriverTable: z.object({ Drivers: z.array(seasonDriverSchema) }),
+    }),
+  })
+  .refine(({ MRData }) => MRData.total <= MRData.DriverTable.Drivers.length, {
+    error: 'drivers are cut off by pagination',
+  });
+
+export type JolpicaSeasonDrivers = z.output<typeof seasonDriversSchema>;
+
+/** `GET /{season}/constructors/` (DATA-SOURCES.md §3). */
+export const seasonConstructorsSchema = z
+  .object({
+    MRData: z.object({
+      total: integerString,
+      ConstructorTable: z.object({ Constructors: z.array(constructorSchema) }),
+    }),
+  })
+  .refine(({ MRData }) => MRData.total <= MRData.ConstructorTable.Constructors.length, {
+    error: 'constructors are cut off by pagination',
+  });
+
+export type JolpicaSeasonConstructors = z.output<typeof seasonConstructorsSchema>;

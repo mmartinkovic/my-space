@@ -2,11 +2,24 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   mapCircuitWinners,
+  mapQualifyingResult,
+  mapRaceResult,
+  mapSeasonConstructors,
+  mapSeasonDrivers,
   mapSeasonSchedule,
   type ScheduledWeekend,
   type WonRace,
 } from './mapper.ts';
-import { circuitWinnersSchema, seasonScheduleSchema } from './schemas.ts';
+import {
+  circuitWinnersSchema,
+  type JolpicaRaceResultRow,
+  qualifyingResultSchema,
+  raceResultSchema,
+  seasonConstructorsSchema,
+  seasonDriversSchema,
+  seasonScheduleSchema,
+  sprintResultSchema,
+} from './schemas.ts';
 
 const loadFixture = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8'));
@@ -222,5 +235,213 @@ describe('mapCircuitWinners', () => {
     const empty = circuitWinnersSchema.parse({ MRData: { total: '0', RaceTable: { Races: [] } } });
 
     expect(mapCircuitWinners(empty)).toEqual([]);
+  });
+});
+
+const race = mapRaceResult(raceResultSchema.parse(await loadFixture('results-2026-1.json')));
+const sprint = mapRaceResult(sprintResultSchema.parse(await loadFixture('sprint-2026-4.json')));
+const qualifying = mapQualifyingResult(
+  qualifyingResultSchema.parse(await loadFixture('qualifying-2026-1.json')),
+);
+
+describe('mapRaceResult', () => {
+  it('maps every column of the winner of the recorded race', () => {
+    expect(race).toHaveLength(22);
+    expect(race[0]).toEqual({
+      driver: {
+        jolpicaDriverId: 'russell',
+        code: 'RUS',
+        permanentNumber: 63,
+        givenName: 'George',
+        familyName: 'Russell',
+        nationality: 'British',
+      },
+      team: { jolpicaConstructorId: 'mercedes', name: 'Mercedes', nationality: 'German' },
+      position: 1,
+      grid: 1,
+      points: 25,
+      status: 'Finished',
+      laps: 58,
+      timeText: '1:23:06.801',
+      q1: null,
+      q2: null,
+      q3: null,
+    });
+  });
+
+  it.each([
+    {
+      driver: 'antonelli',
+      kind: 'on the lead lap',
+      expected: { position: 2, status: 'Finished', laps: 58, timeText: '+2.974' },
+    },
+    {
+      driver: 'bearman',
+      kind: 'one lap down',
+      expected: { position: 7, status: 'Lapped', laps: 57, timeText: '+1 LAP' },
+    },
+    {
+      driver: 'perez',
+      kind: 'three laps down',
+      expected: { position: 16, status: 'Lapped', laps: 55, timeText: '+3 LAPS' },
+    },
+    {
+      driver: 'stroll',
+      kind: 'lapped but not classified',
+      expected: { position: null, status: 'Lapped', laps: 43, timeText: null },
+    },
+    {
+      driver: 'alonso',
+      kind: 'retired',
+      expected: { position: null, status: 'Retired', laps: 21, timeText: null },
+    },
+    {
+      driver: 'piastri',
+      kind: 'not started',
+      expected: { position: null, status: 'Did not start', laps: 0, timeText: null },
+    },
+  ])('maps a driver who is $kind', ({ driver, expected }) => {
+    expect(race.find((row) => row.driver.jolpicaDriverId === driver)).toMatchObject(expected);
+  });
+
+  it('maps a sprint with a disqualified driver', () => {
+    expect(sprint).toHaveLength(22);
+    expect(sprint[0]).toMatchObject({ position: 1, points: 8, laps: 19, timeText: '29:15.045' });
+    expect(sprint.find(({ status }) => status === 'Disqualified')).toMatchObject({
+      driver: { jolpicaDriverId: 'bortoleto' },
+      position: null,
+      laps: 19,
+      timeText: null,
+    });
+  });
+
+  it('gives no time to a classified driver who retired near the end', async () => {
+    const [winner, second] = raceResultSchema.parse(await loadFixture('results-2026-1.json'));
+    if (winner === undefined || second === undefined) {
+      throw new Error('the fixture has no rows');
+    }
+    // As recorded for round 12 of 2026: classified, status `Retired`, an empty time.
+    const retired: JolpicaRaceResultRow = {
+      ...second,
+      laps: 55,
+      status: 'Retired',
+      Time: { time: null },
+    };
+
+    expect(mapRaceResult([winner, retired])[1]).toMatchObject({
+      position: 2,
+      status: 'Retired',
+      timeText: null,
+    });
+  });
+
+  it('gives no gap to a lapped driver when the winner is unknown', async () => {
+    const rows = raceResultSchema.parse(await loadFixture('results-2026-1.json'));
+    const lapped = rows.filter(({ positionText }) => positionText === '7');
+
+    expect(mapRaceResult(lapped)).toMatchObject([{ position: 7, timeText: null }]);
+  });
+});
+
+describe('mapQualifyingResult', () => {
+  it('maps the recorded qualifying without points, laps and grid', () => {
+    expect(qualifying).toHaveLength(19);
+    expect(qualifying[0]).toMatchObject({
+      driver: { jolpicaDriverId: 'russell' },
+      team: { jolpicaConstructorId: 'mercedes' },
+      position: 1,
+      grid: null,
+      points: 0,
+      status: 'Finished',
+      laps: null,
+      timeText: null,
+    });
+  });
+
+  it.each([
+    { kind: 'reached Q3', position: 1, times: ['1:19.507', '1:18.934', '1:18.518'] },
+    { kind: 'set no time in Q3', position: 10, times: ['1:20.495', '1:20.221', null] },
+    { kind: 'was eliminated in Q2', position: 11, times: ['1:21.024', '1:20.303', null] },
+    { kind: 'was eliminated in Q1', position: 17, times: ['1:21.969', null, null] },
+  ])('maps the times of a driver who $kind', ({ position, times }) => {
+    const row = qualifying.find((candidate) => candidate.position === position);
+
+    expect([row?.q1, row?.q2, row?.q3]).toEqual(times);
+  });
+});
+
+describe('season lists', () => {
+  it('maps the recorded drivers, reserve drivers without a number included', async () => {
+    const drivers = mapSeasonDrivers(
+      seasonDriversSchema.parse(await loadFixture('drivers-2026.json')),
+    );
+
+    expect(drivers).toHaveLength(37);
+    expect(drivers.filter(({ permanentNumber }) => permanentNumber === null)).toEqual([
+      {
+        jolpicaDriverId: 'paul_aron',
+        code: 'ARO',
+        permanentNumber: null,
+        givenName: 'Paul',
+        familyName: 'Aron',
+        nationality: 'Estonian',
+      },
+      {
+        jolpicaDriverId: 'colton_herta',
+        code: 'HER',
+        permanentNumber: null,
+        givenName: 'Colton',
+        familyName: 'Herta',
+        nationality: 'American',
+      },
+    ]);
+  });
+
+  it('leaves out a driver listed with a name only', () => {
+    // Two entries as recorded in the 2025 list.
+    const Drivers = [
+      { driverId: 'felipe_drugovich', givenName: 'Felipe', familyName: 'Drugovich' },
+      {
+        driverId: 'paul_aron',
+        code: 'ARO',
+        givenName: 'Paul',
+        familyName: 'Aron',
+        nationality: 'Estonian',
+      },
+    ];
+    const response = seasonDriversSchema.parse({
+      MRData: { total: '2', DriverTable: { Drivers } },
+    });
+
+    expect(mapSeasonDrivers(response).map(({ jolpicaDriverId }) => jolpicaDriverId)).toEqual([
+      'paul_aron',
+    ]);
+  });
+
+  it('maps the recorded constructors', async () => {
+    const constructors = mapSeasonConstructors(
+      seasonConstructorsSchema.parse(await loadFixture('constructors-2026.json')),
+    );
+
+    expect(constructors).toHaveLength(11);
+    expect(constructors[0]).toEqual({
+      jolpicaConstructorId: 'alpine',
+      name: 'Alpine F1 Team',
+      nationality: 'French',
+    });
+  });
+
+  it('knows every driver and constructor of the recorded results', async () => {
+    const drivers = mapSeasonDrivers(
+      seasonDriversSchema.parse(await loadFixture('drivers-2026.json')),
+    );
+    const constructors = mapSeasonConstructors(
+      seasonConstructorsSchema.parse(await loadFixture('constructors-2026.json')),
+    );
+
+    for (const { driver, team } of [...race, ...sprint, ...qualifying]) {
+      expect(drivers).toContainEqual(driver);
+      expect(constructors).toContainEqual(team);
+    }
   });
 });

@@ -1,7 +1,13 @@
 import type { f1SessionTypeEnum } from '../../db/schema/index.ts';
 import type {
   JolpicaCircuitWinners,
+  JolpicaConstructor,
+  JolpicaDriver,
+  JolpicaQualifyingResultRow,
   JolpicaRace,
+  JolpicaRaceResultRow,
+  JolpicaSeasonConstructors,
+  JolpicaSeasonDrivers,
   JolpicaSeasonSchedule,
   JolpicaSessionStart,
   JolpicaWonRace,
@@ -55,6 +61,49 @@ export type WonRace = {
   readonly laps: number;
   /** One driver, or two who shared the winning car (1951, 1956 and 1957). */
   readonly winners: readonly [RaceWinner, ...RaceWinner[]];
+};
+
+export type F1Driver = {
+  readonly jolpicaDriverId: string;
+  /** Three letters, e.g. `VER`; `null` = the source has none. */
+  readonly code: string | null;
+  /** `null` = the source has none, e.g. for some reserve drivers. */
+  readonly permanentNumber: number | null;
+  readonly givenName: string;
+  readonly familyName: string;
+  readonly nationality: string;
+};
+
+export type F1Constructor = {
+  readonly jolpicaConstructorId: string;
+  readonly name: string;
+  readonly nationality: string;
+};
+
+/**
+ * One driver in the classification of a session, with the columns of `f1_session_result`. It is a
+ * result: apply the spoiler rule before showing it.
+ */
+export type F1ResultRow = {
+  readonly driver: F1Driver;
+  /** The constructor the driver drove for in this session. */
+  readonly team: F1Constructor;
+  /** `null` = not classified. A classified driver can still have the status `Retired`. */
+  readonly position: number | null;
+  /** `null` = no starting grid known, e.g. in qualifying. */
+  readonly grid: number | null;
+  /** 0 in sessions that award no points. */
+  readonly points: number;
+  /** In the words of Jolpica: `Finished`, `Lapped`, `Retired`, `Did not start`, `Disqualified`. */
+  readonly status: string;
+  /** `null` = not reported, e.g. in qualifying. */
+  readonly laps: number | null;
+  /** Time of the winner, or the gap to the winner in time or laps; `null` = none. */
+  readonly timeText: string | null;
+  /** Best lap in each qualifying segment; `null` = no time or not a qualifying. */
+  readonly q1: string | null;
+  readonly q2: string | null;
+  readonly q3: string | null;
 };
 
 /** Estimated session lengths for `ends_at` (features/f1.md §1). */
@@ -142,3 +191,89 @@ export const mapCircuitWinners = (response: JolpicaCircuitWinners): readonly Won
   response.MRData.RaceTable.Races.map(toWonRace).sort(
     (a, b) => b.season - a.season || b.round - a.round,
   );
+
+const toDriver = (driver: JolpicaDriver): F1Driver => ({
+  jolpicaDriverId: driver.driverId,
+  code: driver.code ?? null,
+  permanentNumber: driver.permanentNumber ?? null,
+  givenName: driver.givenName,
+  familyName: driver.familyName,
+  nationality: driver.nationality,
+});
+
+const toConstructor = (constructor: JolpicaConstructor): F1Constructor => ({
+  jolpicaConstructorId: constructor.constructorId,
+  name: constructor.name,
+  nationality: constructor.nationality,
+});
+
+/**
+ * Maps the driver list of a season, which includes the reserve drivers of practice sessions. A
+ * driver without a nationality is left out: `f1_driver` needs one, and such an entry has no code
+ * either, so no result could be matched to it.
+ */
+export const mapSeasonDrivers = (response: JolpicaSeasonDrivers): readonly F1Driver[] =>
+  response.MRData.DriverTable.Drivers.flatMap(({ nationality, ...driver }) =>
+    nationality === undefined ? [] : [toDriver({ ...driver, nationality })],
+  );
+
+export const mapSeasonConstructors = (
+  response: JolpicaSeasonConstructors,
+): readonly F1Constructor[] => response.MRData.ConstructorTable.Constructors.map(toConstructor);
+
+const isClassified = ({ positionText }: JolpicaRaceResultRow): boolean =>
+  /^\d+$/.test(positionText);
+
+/**
+ * The time of a lapped driver is the gap at the finish line without the missing laps (`+4.593` one
+ * lap down), so the laps behind the winner are shown instead.
+ */
+const toTimeText = (row: JolpicaRaceResultRow, winnerLaps: number | undefined): string | null => {
+  if (!isClassified(row)) {
+    return null;
+  }
+  if (row.status !== 'Lapped') {
+    return row.Time?.time ?? null;
+  }
+  const lapsBehind = winnerLaps === undefined ? 0 : winnerLaps - row.laps;
+  if (lapsBehind < 1) {
+    return null;
+  }
+  return lapsBehind === 1 ? '+1 LAP' : `+${String(lapsBehind)} LAPS`;
+};
+
+/** Maps the rows of a race or sprint, in the order of the source. */
+export const mapRaceResult = (rows: readonly JolpicaRaceResultRow[]): readonly F1ResultRow[] => {
+  const winnerLaps = rows.find(({ position }) => position === 1)?.laps;
+  return rows.map((row) => ({
+    driver: toDriver(row.Driver),
+    team: toConstructor(row.Constructor),
+    position: isClassified(row) ? row.position : null,
+    grid: row.grid,
+    points: row.points,
+    status: row.status,
+    laps: row.laps,
+    timeText: toTimeText(row, winnerLaps),
+    q1: null,
+    q2: null,
+    q3: null,
+  }));
+};
+
+/** Maps the rows of a qualifying, in the order of the source, which sends no status for them. */
+export const mapQualifyingResult = (
+  rows: readonly JolpicaQualifyingResultRow[],
+): readonly F1ResultRow[] =>
+  rows.map((row) => ({
+    driver: toDriver(row.Driver),
+    team: toConstructor(row.Constructor),
+    position: row.position,
+    grid: null,
+    points: 0,
+    status: 'Finished',
+    laps: null,
+    timeText: null,
+    q1: row.Q1,
+    q2: row.Q2,
+    q3: row.Q3,
+  }));
