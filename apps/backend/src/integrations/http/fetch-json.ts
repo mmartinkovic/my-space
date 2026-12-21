@@ -51,6 +51,10 @@ export type FetchJsonRequest<Schema extends z.ZodType> = {
    * neither `Retry-After` nor the body has the wait.
    */
   readonly readQuotaPauseSeconds?: (headers: Headers) => number | undefined;
+  /** Sees the headers of any response, for providers that report the cost of a call (Open-Meteo). */
+  readonly onResponseHeaders?: (headers: Headers) => void;
+  /** Keeps the response body out of the log, for bodies that repeat personal data (coordinates). */
+  readonly isBodyPrivate?: boolean;
   /** Covers the request including its body, not the wait for the limiter. */
   readonly timeoutMs?: number;
   /** Aborts the call, e.g. when the worker stops. */
@@ -162,6 +166,7 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
     body: requestBody,
     readRetryAfterSeconds,
     readQuotaPauseSeconds,
+    onResponseHeaders,
     timeoutMs = defaultTimeoutMs,
     signal,
   }: FetchJsonRequest<Schema>): Promise<IntegrationResult<z.output<Schema>>> => {
@@ -191,6 +196,7 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
         error: timeout.aborted ? { kind: 'timeout', timeoutMs } : { kind: 'network', cause: error },
       };
     }
+    onResponseHeaders?.(response.headers);
     const quotaPauseMs = toWaitMs(readQuotaPauseSeconds?.(response.headers));
     if (response.status === 429) {
       const retryAfterMs =
@@ -218,7 +224,7 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
   };
 
   return async (request) => {
-    const { source, limiter, signal } = request;
+    const { source, limiter, signal, isBodyPrivate = false } = request;
     const permit = await limiter.acquire(signal);
     if (!permit.granted) {
       // Nothing was sent, so this is no new failure: the `429` behind the pause is already counted.
@@ -235,7 +241,8 @@ export const createFetchJson = ({ status, log, clock }: FetchJsonOptions): Fetch
         source,
         reason: description,
         ...('cause' in result.error && { err: result.error.cause }),
-        ...('bodySample' in result.error && { bodySample: result.error.bodySample }),
+        ...(!isBodyPrivate &&
+          'bodySample' in result.error && { bodySample: result.error.bodySample }),
       },
       'data source request failed',
     );
