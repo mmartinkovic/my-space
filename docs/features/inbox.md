@@ -26,6 +26,9 @@
 - `GET /api/inbox` takes `view` = `open` (default) or `history`.
 - Only an open item can be archived or converted; an item in any status can be deleted. Deleting a converted item keeps its deadline.
 
+## Assumptions (P2-03a3, 2026-12-20)
+- `POST /api/inbox/:id/archive` answers 200 with the item, `POST /api/inbox/:id/convert-to-deadline` 200 with `{ item, deadline }`: both change an existing item. An item that is no longer open gets 409 `inbox-item-not-open`, a missing one 404 `inbox-item-not-found`.
+
 ## Acceptance criteria
 - [ ] Capture from app and Telegram both appear in the inbox.
 - [x] Conversion is atomic (integration test: failing deadline insert leaves item open).
