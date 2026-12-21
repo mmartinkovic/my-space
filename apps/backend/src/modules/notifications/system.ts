@@ -2,21 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { localDateOf, type SystemNotificationParams } from '@projectu/core-domain';
 import { notificationParamsSchema } from '@projectu/core-schemas';
 import type { Database, Transaction } from '../../db/client.ts';
-import { appSettings } from '../../db/schema/index.ts';
 import type { SourceOutageNotifier } from '../../integrations/http/source-status.ts';
 import type { SecurityAlertSender } from '../auth/security-alert.ts';
+import { readTimezone } from '../settings/timezone.ts';
 import { createNotificationRepository } from './repository.ts';
 
 /** News about a failure is of no use a day later; one that lasts gets a new alert. */
 const dailyAlertLifetimeMs = 24 * 60 * 60 * 1000;
-
-const readTimezone = async (db: Database | Transaction): Promise<string> => {
-  const [settings] = await db.select({ timezone: appSettings.timezone }).from(appSettings);
-  if (settings === undefined) {
-    throw new Error('app_settings has no row');
-  }
-  return settings.timezone;
-};
 
 /**
  * Stores at most one `system` notification per subject and local day. It only inserts a missing
