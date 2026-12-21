@@ -10,7 +10,7 @@ type ZonedInput = {
 
 const formatZoned = (
   { instant, locale, timeZone }: ZonedInput,
-  style: Pick<Intl.DateTimeFormatOptions, 'dateStyle' | 'timeStyle'>,
+  style: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
 ): string => new Intl.DateTimeFormat(intlTags[locale], { ...style, timeZone }).format(instant);
 
 export const formatDate = (input: ZonedInput): string =>
@@ -20,6 +20,21 @@ export const formatTime = (input: ZonedInput): string => formatZoned(input, { ti
 
 export const formatDateTime = (input: ZonedInput): string =>
   formatZoned(input, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The month and hour as `dateStyle: 'medium'` and `timeStyle: 'short'` write them. */
+const monthAndHour = {
+  sk: { month: 'numeric', hour: 'numeric' },
+  en: { month: 'short', hour: '2-digit' },
+} as const satisfies Record<Locale, Intl.DateTimeFormatOptions>;
+
+/** Short weekday, date without the year, and time, for dates close to now ("pi 28. 11. 23:59"). */
+export const formatWeekdayDateTime = (input: ZonedInput): string =>
+  formatZoned(input, {
+    weekday: 'short',
+    day: 'numeric',
+    minute: '2-digit',
+    ...monthAndHour[input.locale],
+  });
 
 const relativeUnits = [
   { unit: 'day', seconds: 86_400 },

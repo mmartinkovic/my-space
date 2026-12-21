@@ -8,6 +8,7 @@ export {
   formatNumber,
   formatRelativeTime,
   formatTime,
+  formatWeekdayDateTime,
 } from './format.ts';
 export { defaultLocale } from './locale.ts';
 export type { Dictionary } from './sk.ts';

@@ -558,6 +558,14 @@ export const sk = {
       notYou:
         'Ak to nebolo od teba, otvor Nastavenia → Zabezpečenie, odstráň neznáme passkey a ukonči neznáme prihlásenia.',
     },
+    /** `deadline_reminder` (features/deadlines.md "Rules"): calendar days left at send time. */
+    deadline: {
+      today: 'Dnes',
+      tomorrow: 'Zajtra',
+      /** `amount` is a number of days, e.g. "3 dni". */
+      inDays: ({ amount }: Amount) => `O ${amount}`,
+      overdue: 'Po termíne',
+    },
     /** Sent by `POST /api/telegram/test` to the allowed chat. */
     telegramTest: {
       title: 'Testovacia správa',

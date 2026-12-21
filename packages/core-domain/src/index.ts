@@ -65,6 +65,12 @@ export type {
 } from './notifications/dispatch-decision.ts';
 export { buildPushPayload, pushTtlSeconds } from './notifications/push-payload.ts';
 export type { PushContent, PushTtlQuery } from './notifications/push-payload.ts';
+export { renderDeadlineReminder } from './notifications/render/deadline.ts';
+export type {
+  ReminderDeadline,
+  RenderDeadlineReminderQuery,
+  RenderedDeadlineReminder,
+} from './notifications/render/deadline.ts';
 export { renderSportsNotification } from './notifications/render/sports.ts';
 export { renderSystemNotification } from './notifications/render/system.ts';
 export type {
