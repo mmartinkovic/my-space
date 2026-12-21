@@ -47,3 +47,4 @@ export {
 } from './sports.ts';
 export { apiCache, backupRun, dataSourceStatus } from './system.ts';
 export { telegramUpdate } from './telegram.ts';
+export { weatherLocation } from './weather.ts';

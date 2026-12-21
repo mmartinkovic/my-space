@@ -14,12 +14,9 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { primaryId } from './columns.ts';
+import { coordinate, primaryId } from './columns.ts';
 import { f1SessionTypeEnum } from './enums.ts';
 import { sportEvent } from './sports.ts';
-
-/** Degrees with 5 decimals (about 1 m). */
-const coordinate = () => numeric({ precision: 8, scale: 5, mode: 'number' });
 
 /** A race track. Jolpica provides everything except the curated length. */
 export const f1Circuit = pgTable(
