@@ -206,7 +206,7 @@ Indexes: `(home_team_id)`, `(away_team_id)`; partial unique `(season, matchday) 
 - `team.is_favourite` is set when a team is stored for the first time (football-data ids 64 and 81); later syncs never change it, so a later setting wins.
 - A football match is followed when one of its teams is a favourite or it is a big match; a sync never unfollows a big match.
 - `sport_event.ends_at` of a football match stays kickoff + 2 h, also after it finished: the source has no end time.
-- `finished_at` of a match is the time of the sync that first saw it finished. A match already finished when it is stored for the first time gets kickoff + 3 h, or the sync time if that is earlier, so a result from before the first sync is not hidden for another 24 hours and a fresh one is never revealed early. A match the source takes back from finished loses its `finished_at`.
+- `finished_at` of a match is the time of the sync or live poll (P3-02b) that first saw it finished. A match already finished when it is stored for the first time gets kickoff + 3 h, or the sync time if that is earlier, so a result from before the first sync is not hidden for another 24 hours and a fresh one is never revealed early. A match the source takes back from finished loses its `finished_at`.
 
 ### `football_standing` (snapshots)
 PK `(competition_id, season smallint, matchday smallint, team_id)` · `position smallint` · `played, won, draw, lost, goals_for, goals_against, points smallint` (all `>= 0`) · `fetched_at`. Latest = max matchday.

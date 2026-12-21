@@ -107,7 +107,7 @@ on failure: retry with backoff (pg-boss), data_source_status.consecutive_failure
 | `football.sync-teams` | Mondays 03:50 | teams of PL, PD, CL |
 | `football.sync-fixtures` | daily 04:00 | PL, PD, CL window −7 d…+60 d |
 | `football.sync-standings` | daily 04:10 + triggered after matchday ends | stores matchday snapshots |
-| `football.poll-live` | every 5 min, self-gating | only runs work if a followed match is in its live/result window |
+| `football.poll-live` | every 5 min, self-gating | only runs work if a followed match is in its live/result window; without pg-boss retries |
 | `f1.sync-schedule` | daily 04:20 | current season |
 | `f1.poll-results` | every 10 min, self-gating | from session end +35 min until results stored (max +12 h) |
 | `weather.refresh` | every 30 min | all locations in one call |

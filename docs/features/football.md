@@ -45,7 +45,7 @@ headline   = argmin over pool of (position(home) + position(away))
 
 ## Sync & polling
 - See DATA-SOURCES.md for endpoints/cadence. Live polling only for followed matches; free-tier scores are delayed, so "full-time" notifications may lag (UI notes "results may be delayed").
-- Result notification fires when status first becomes `FINISHED` (`dedupe_key football:result:<id>`).
+- Result notification fires when status first becomes `FINISHED` or `AWARDED` (`dedupe_key football:result:<id>`), seen by the live polling or, after an outage, by the daily sync. A match already finished when it is first stored gets none.
 
 ## Edge cases
 - Postponed (`POSTPONED`) → cancel pending notifications, keep in calendar marked postponed.

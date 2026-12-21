@@ -75,6 +75,7 @@ const secondSync = new Date('2026-12-21T04:00:00Z');
 let now = firstSync;
 
 const ignore = () => undefined;
+const finishedEvents: string[] = [];
 const logged: { readonly fields: object; readonly message: string }[] = [];
 const footballData = createFootballDataClient({
   fetchJson: createFetchJson({
@@ -94,6 +95,10 @@ const jobs = createFootballSyncJobs({
     info: (fields, message) => logged.push({ fields, message }),
     warn: ignore,
     error: ignore,
+  },
+  onMatchFinished: ({ eventId }) => {
+    finishedEvents.push(eventId);
+    return Promise.resolve();
   },
 });
 
@@ -173,6 +178,7 @@ beforeEach(async () => {
   replyMatches('CL', championsLeague);
   requestedUrls.length = 0;
   logged.length = 0;
+  finishedEvents.length = 0;
 });
 
 describe('football.sync-fixtures', () => {
@@ -331,6 +337,8 @@ describe('football.sync-fixtures', () => {
 
   it('finishes a match when the source does and keeps that time on later syncs', async () => {
     await syncFixtures(firstSync);
+    // Matches that were already over when they were first stored are not reported.
+    expect(finishedEvents).toEqual([]);
     const running = pick(laLiga, 564_789);
     const finished = {
       ...running,
@@ -355,6 +363,7 @@ describe('football.sync-fixtures', () => {
       finishedAt: secondSync,
       awayScore: 1,
     });
+    expect(finishedEvents).toEqual([(await storedMatch(564_789)).id]);
   });
 
   it('postpones a scheduled match the source no longer lists and schedules it when it is back', async () => {

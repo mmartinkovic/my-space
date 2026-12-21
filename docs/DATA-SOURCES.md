@@ -54,7 +54,7 @@ Endpoints (base `https://api.football-data.org/v4`):
 | Purpose | Endpoint | Cadence |
 |---|---|---|
 | Fixtures + results window | `GET /competitions/{PL\|PD\|CL}/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` (`dateTo` **inclusive**) | daily 04:00 UTC, window −7 d … +60 d → 3 requests |
-| Matchday polling | `GET /matches?competitions=PL,PD,CL&dateFrom=<today>&dateTo=<tomorrow>` (`dateTo` **exclusive**, period at most 10 days, otherwise `400`) | every 5 min while a followed match is in `[kickoff, kickoff+3h]`, then every 15 min until `FINISHED` (max +8 h) |
+| Matchday polling | `GET /matches?competitions=PL,PD,CL&dateFrom=<UTC day of the earliest polled kickoff>&dateTo=<tomorrow>` (`dateTo` **exclusive**, period at most 10 days, otherwise `400`) | every 5 min while a followed match is in `[kickoff, kickoff+3h]`, then every 15 min until `FINISHED` (max +8 h) |
 | Standings | `GET /competitions/{PL\|PD}/standings` (current); `?matchday=N` for snapshots; `?season=YYYY` for previous season | daily + after last match of a matchday |
 | Teams | `GET /competitions/{PL\|PD\|CL}/teams` (current season) | weekly |
 | Single match | `GET /matches/{id}` | on demand (rare) |
@@ -84,6 +84,12 @@ Assumptions (P3-01b):
 Sync (P3-01c, `apps/backend/src/modules/football/`): `football.sync-fixtures` (daily 04:00 UTC) stores the matches of PL, PD and CL from 7 days before to 60 days after today (UTC days), each competition in its own transaction; `football.sync-teams` (Mondays 03:50 UTC) stores the teams of the three competitions, which matches also bring along. Without `FOOTBALL_DATA_API_TOKEN` neither job exists. Assumptions:
 - A `scheduled` match that the source no longer lists in the synced period has been moved out of it or dropped; it becomes `postponed`, so it gets no kickoff reminder, and returns to `scheduled` when it is listed again. An empty answer postpones nothing (normal between seasons).
 - An unusable response concerns one competition, so the others are still synced; any other failure (network, timeout, HTTP status, rate limit) stops the run, and pg-boss retries it. The run fails when any competition was not synced.
+
+Polling (P3-02b, `football.poll-live`, every 5 min): one request per due poll; all matches of the answer are stored, not only the followed ones that opened the window. Assumptions:
+- A match without a known kickoff time never opens the window, because its `starts_at` is a placeholder.
+- `dateFrom` is yesterday while an evening match is still polled after midnight UTC.
+- A failed poll is not retried by pg-boss; it does not count as the poll of its slot, so the next 5-min tick polls again.
+- A match missing from the answer is left as it is; only the daily sync postpones unlisted matches.
 
 Budget: ≈ 5 req/day baseline + ≈ 40 per match-day window → well under 10/min with limiter at 8/min.
 Fallback: cached data, "stale" badge. If delay is unacceptable: "Free w/ Livescores" €12/mo (same API, 20 req/min) — config change only.
