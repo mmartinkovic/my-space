@@ -23,6 +23,7 @@ import { createWebAuthnService } from './modules/auth/webauthn.service.ts';
 import { createDeadlineRepository } from './modules/deadlines/repository.ts';
 import { createSubjectRepository } from './modules/deadlines/subjects.repository.ts';
 import { createF1ScheduleSyncJob } from './modules/f1/sync.job.ts';
+import { createFootballPollLiveJob } from './modules/football/poll-live.job.ts';
 import { createFootballSyncJobs } from './modules/football/sync.job.ts';
 import { createPushChannel } from './modules/notifications/channels/push.ts';
 import { createTelegramChannel } from './modules/notifications/channels/telegram.ts';
@@ -244,6 +245,9 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
         }),
         createF1ScheduleSyncJob({ db: database.db, jolpica, clock, log: app.log }),
         ...createFootballSyncJobs({ db: database.db, footballData, clock, log: app.log }),
+        ...(footballData === undefined
+          ? []
+          : [createFootballPollLiveJob({ db: database.db, footballData, clock, log: app.log })]),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,
