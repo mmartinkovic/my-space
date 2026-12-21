@@ -941,10 +941,11 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Notes (done 2026-12-11):** two exports: `matchdayPollingCadence({ now, matches })` → `{ kind: 'idle' } | { kind: 'poll', everyMinutes: 5 | 15 }` and the self-gating check `isMatchdayPollDue({ now, matches, lastPolledAt })` for P3-02b (polls once per epoch-aligned interval slot, so tick jitter never skips a poll). Matches carry our `event_status` (`EventStatus` type, local to `core-domain` until a shared one exists); `finished`, `postponed` and `cancelled` leave the window. Also touched `core-domain/src/index.ts` (exports) and `polling.test.ts`. Assumptions in DATA-SOURCES.md §2.
 - **Ctx:** DATA-SOURCES.md §2 (Matchday polling row). **Deps:** P0-05b
 
-#### [ ] P3-02b `football.poll-live` job
+#### [x] P3-02b `football.poll-live` job
 - **Files:** `apps/backend/src/modules/football/poll-live.job.ts`, tests
 - **Do:** self-gating; sets `finished_at` on first `FINISHED`/`AWARDED`; emits a result domain event.
 - **Done:** integration with fake provider responses TIMED → IN_PLAY → FINISHED.
+- **Notes (done 2026-12-21):** `createFootballPollLiveJob({ db, footballData, clock, log, onMatchFinished? })`, every 5 min, no pg-boss retries (the next tick follows), registered in `main.ts` only with `FOOTBALL_DATA_API_TOKEN`. The gate is P3-02a over the followed matches with a known kickoff time; the time of the last successful poll is kept in memory. The result event is the option `onMatchFinished({ tx, eventId })`, called in the transaction that stores the result (same shape of hook as planned for P3-04b4); nothing listens yet, P3-08b passes the planner. It fires for every known match that goes from unfinished to finished, followed or not, and not for a match already finished when first stored. The daily sync can be the first to see a result (backend down after full time), so `createFootballSyncJobs` takes the same option. The storing step moved from `sync.job.ts` to `store-fixtures.ts` for both jobs; `upsertMatches` now returns `{ changedMatches, finishedEventIds }` and locks the known matches, so parallel runs report an end once. Also touched: `repository.ts`, `sync.job.ts` + test, DATA-SOURCES.md §2, DATA-MODEL.md, ARCHITECTURE.md §4, features/football.md, P3-08b (*Files* / *Do*).
 - **Ctx:** features/football.md "Sync & polling". **Deps:** P3-02a, P3-01c
 
 ### P3-03 F1 schedule sync (Jolpica)
@@ -1063,8 +1064,8 @@ Split on 2026-12-20 (size rule) into b1–b4: the Jolpica calls with recorded fi
 - **Ctx:** features/notifications.md, features/spoiler-mode.md. **Deps:** P3-05a, P0-05a
 
 #### [ ] P3-08b Football notification planner
-- **Files:** `apps/backend/src/modules/football/notifications.planner.ts`, tests
-- **Do:** no kickoff reminder while `sport_event.is_start_time_known` is `false` (P3-01c).
+- **Files:** `apps/backend/src/modules/football/notifications.planner.ts`, tests, `apps/backend/src/main.ts` (passes the planner as `onMatchFinished` of P3-02b to the poll job and the sync jobs)
+- **Do:** no kickoff reminder while `sport_event.is_start_time_known` is `false` (P3-01c). `onMatchFinished` also reports matches that are not followed, and a match again if the source took its result back: plan only followed ones, once per `dedupe_key`.
 - **Done:** integration: kickoff moved → rescheduled; postponed/cancelled → notifications cancelled; result notification once.
 - **Ctx:** features/notifications.md "Default routing". **Deps:** P3-08a, P3-02b, P1-02c, P1-03b2
 
