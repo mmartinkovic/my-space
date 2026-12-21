@@ -430,6 +430,12 @@ export const en = {
       notYou:
         'If this was not you, open Settings → Security, remove unknown passkeys and end unknown sessions.',
     },
+    deadline: {
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      inDays: ({ amount }) => `In ${amount}`,
+      overdue: 'Overdue',
+    },
     telegramTest: {
       title: 'Test message',
       body: 'Notifications reach this Telegram chat.',

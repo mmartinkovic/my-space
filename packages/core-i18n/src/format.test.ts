@@ -7,6 +7,7 @@ import {
   formatNumber,
   formatRelativeTime,
   formatTime,
+  formatWeekdayDateTime,
 } from './index.ts';
 
 const timeZone = 'Europe/Bratislava';
@@ -44,6 +45,19 @@ describe('date and time formatting', () => {
     { utc: '2027-10-31T01:30:00Z', local: '2:30' },
   ])('follows daylight saving time at $utc', ({ utc, local }) => {
     expect(formatTime({ instant: new Date(utc), locale: 'sk', timeZone })).toBe(local);
+  });
+});
+
+describe('formatWeekdayDateTime', () => {
+  it.each([
+    { utc: '2026-11-27T22:59:00Z', sk: 'pi 27. 11. 23:59', en: 'Fri 27 Nov, 23:59' },
+    { utc: '2026-07-15T06:05:00Z', sk: 'st 15. 7. 8:05', en: 'Wed 15 Jul, 08:05' },
+    { utc: '2026-12-31T23:30:00Z', sk: 'pi 1. 1. 0:30', en: 'Fri 1 Jan, 00:30' },
+  ])('gives the weekday, date and time in the zone at $utc', ({ utc, sk, en }) => {
+    const instant = new Date(utc);
+
+    expect(formatWeekdayDateTime({ instant, locale: 'sk', timeZone })).toBe(sk);
+    expect(formatWeekdayDateTime({ instant, locale: 'en', timeZone })).toBe(en);
   });
 });
 
