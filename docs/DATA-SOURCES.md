@@ -109,6 +109,8 @@ Endpoints:
 | Race results | `GET /{season}/{round}/results/` | after race, poll every 30 min up to +12 h |
 | Qualifying | `GET /{season}/{round}/qualifying/` (`Q1,Q2,Q3`) | after qualifying |
 | Sprint | `GET /{season}/{round}/sprint/` | after sprint |
+| Drivers of a season | `GET /{season}/drivers/` → `driverId, code, permanentNumber, givenName, familyName, nationality` | with the fast result (P3-04b) |
+| Constructors of a season | `GET /{season}/constructors/` → `constructorId, name, nationality` | with the fast result (P3-04b) |
 | Driver standings | `GET /{season}/driverstandings/`, snapshot `GET /{season}/{round}/driverstandings/` | after race |
 | Constructor standings | `GET /{season}/constructorstandings/`, `/{season}/{round}/constructorstandings/` | after race |
 | Circuits | `GET /{season}/circuits/` → `circuitId, circuitName, url, Location{lat,long,locality,country}` | weekly |
@@ -132,6 +134,17 @@ Past winners response, observed on 2026-12-13 (fixtures `winners-miami.json`, `w
 - An unknown `circuitId` answers `200` with `total: "0"` and `Races: []`.
 - A `circuitId` consists of `a-z`, `0-9`, `_` and `-` (all 78 circuits).
 - A manual run over 30 circuits at about one request per second got some `429` answers near its end; they succeeded a few minutes later. A job that walks many circuits has to expect that.
+
+Result and season list responses, observed on 2026-12-21 (fixtures `results-2026-1.json`, `sprint-2026-4.json`, `qualifying-2026-1.json`, `drivers-2026.json`, `constructors-2026.json`, `results-2027-1-empty.json`; every 2026 result, 9 rounds of 2025 and the lists of 2024–2026 match the schemas):
+- The rows are in `Races[0].Results`, `SprintResults` or `QualifyingResults`; `MRData.total` counts rows. No result yet, or a round without a sprint, is `200` with `total: "0"` and `Races: []`.
+- `position` is a number for every driver. In races and sprints `positionText` repeats it, or is a letter for a driver who is not classified (`R`, `W`, `D` seen). Qualifying rows have no `positionText`, `status`, `points`, `grid` or `laps`.
+- `status` is `Finished`, `Lapped`, `Retired`, `Did not start` or `Disqualified`. It does not say whether a driver is classified: `Lapped` also occurs with `positionText: "R"`, and a driver who retired near the end is `Retired` with a position.
+- `Time.time` is the total time of the winner and the gap of the others (`+2.974`, `+1:16.067`). For `Lapped` it leaves out the missing laps (`+4.593` one lap down), so the mapper shows `+1 LAP` / `+N LAPS` from the lap counts instead. It is an empty string for a classified driver who retired, and `Time` is missing for drivers who are not classified.
+- `Q2` and `Q3` are missing for eliminated drivers; a driver without a time in a segment has an empty string there.
+- `permanentNumber` is missing for some drivers (2026: Aron, Herta). The driver list includes the reserve drivers of practice sessions, and 7 of the 36 entries of 2025 have only `driverId`, `givenName` and `familyName`.
+- A manual run at one request every 3 seconds still got a `429` about every 25 requests; the retry 20 seconds later succeeded.
+
+Assumptions (P3-04b1, 2026-12-21): a qualifying row gets the status `Finished`, 0 points and no lap count, grid or time text (its times are Q1–Q3). A driver listed without a nationality is left out of the season list, because `f1_driver` needs one and the entry has no code to match a result by.
 
 ---
 
