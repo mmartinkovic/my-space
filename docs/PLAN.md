@@ -863,11 +863,26 @@ Split on 2026-12-20 (size rule) into b1–b3: the countdown formatter, the page 
 - **Done:** unit tests: offsets, past skip, DST, override, empty array.
 - **Ctx:** features/deadlines.md "Rules", "Edge cases". **Deps:** P0-05b
 
-#### [ ] P2-02b Reminder planner wiring
-- **Files:** `apps/backend/src/modules/deadlines/reminders.planner.ts`, `apps/backend/src/modules/notifications/{planner,repository}.ts` (`deadlineId`), `apps/backend/src/modules/inbox/repository.ts` (conversion), tests
-- **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired`; add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`). A deadline created by converting an inbox item (P2-03a2) gets its reminders too, in the same transaction.
-- **Done:** integration: update reschedules, done cancels, reopen re-plans.
-- **Ctx:** ARCHITECTURE.md §5. **Deps:** P2-02a, P2-01a3, P2-03a2, P1-02c, P1-03b2
+#### P2-02b Reminder planner wiring
+Split on 2026-12-20 (size rule) into b1–b3 (proposed by autopilot): the notes of P1-02d and P1-03b2 make the subtask that plans a type add its renderer too, and no subtask wrote the `deadline_reminder` texts. Texts, rendering in the dispatcher (which has to load the deadline), the planner, the hooks into create, update and the inbox conversion, and their tests were about 20 files. Order b1 → b2 → b3, so no planned reminder ever fails with `No renderer for "deadline_reminder"`. "Deps: P2-02b" elsewhere means all three are merged.
+
+#### [ ] P2-02b1 Deadline reminder texts
+- **Files:** `packages/core-domain/src/notifications/render/{deadline,deadline.test}.ts`, `packages/core-domain/src/index.ts`, `packages/core-i18n/src/{sk,en}.ts`
+- **Do:** pure `renderDeadlineReminder({ deadline: { title, dueAt, subjectCode }, locale, zone, now })` → `{ title, body, path }`, the same text for Web Push and Telegram, as `renderSystemNotification` does. Text per features/deadlines.md "Rules" ("📚 [PRPR] Zadanie 3 — o 3 dni (pi 28. 11. 23:59)"): the subject code in brackets only when the deadline has a subject, the time left counted from `now` (the send time, which quiet hours may delay, so not from `params.offsetDays`), the due weekday, date and time in `zone`. The push opens `/school`. Record the exact wording (whole days or `formatCountdown` of P2-01b1) under the assumptions of features/deadlines.md.
+- **Done:** table-driven tests: sk and en, with and without a subject, due in 3 days, tomorrow and later today, a DST change between `now` and `dueAt`.
+- **Ctx:** features/deadlines.md "Rules", features/notifications.md "Rules". **Deps:** P2-01b1, P1-03b2
+
+#### [ ] P2-02b2 Deadline reminders in the dispatcher
+- **Files:** `apps/backend/src/modules/notifications/{render,render.test,dispatcher,dispatcher.int.test}.ts`, `apps/backend/src/main.ts`
+- **Do:** `DispatchedNotification` carries `deadlineId` next to `sportEventId`. The `deadline_reminder` case loads the deadline with its subject code at send time and renders it with `renderDeadlineReminder`, so the renderer needs the database: `render.ts` exports a factory over `db`, which `main.ts` passes to the dispatcher. `webPush.appBadge` = the number of open deadlines due within 3 days (features/notifications.md "Rules"). Decide what a reminder of a deadline that is already done does (the planner of b3 cancels those, so only a race reaches it) and record it under the assumptions of features/notifications.md.
+- **Done:** integration (a `deadline_reminder` row inserted directly): sent through both channels with the deadline's title, subject code and due time in sk; the badge count; the done case as decided.
+- **Ctx:** ARCHITECTURE.md §5, features/notifications.md "Rules", P1-02d and P1-03b2 notes. **Deps:** P2-02b1
+
+#### [ ] P2-02b3 Reminder planner wiring
+- **Files:** `apps/backend/src/modules/deadlines/{reminders.planner,reminders.planner.int.test,repository}.ts`, `apps/backend/src/modules/notifications/{planner,repository,planner.test,planner.int.test}.ts` (`deadlineId`), `apps/backend/src/modules/inbox/repository.ts` (conversion)
+- **Do:** plan `deadline:{id}:{offsetDays}` reminders with `upsertDesired` (scope `deadline:{id}`) from `planDeadlineReminders` of `core-domain`, with `timezone`, `deadline_reminder_offsets_days` and `deadline_reminder_time` read from `app_settings`; a deadline that is done has no desired reminders. Add `deadlineId` to `DesiredNotification` and the planned values like `sportEventId` (required by `notification_deadline_check`). Creating a deadline and every update (due date, offsets, status) plan in the same transaction as the write, and so does a deadline created by converting an inbox item (P2-03a2). Export the planning of one deadline: P2-02c re-plans every open deadline with it when the defaults change.
+- **Done:** integration: create plans, update reschedules, done cancels, reopen re-plans, the inbox conversion plans, a write that fails (`unknown-subject`) plans nothing.
+- **Ctx:** ARCHITECTURE.md §5, features/deadlines.md "Rules". **Deps:** P2-02b2, P2-02a, P2-01a3, P2-03a2, P1-02c
 
 #### [ ] P2-02c Reminder settings UI
 - **Files:** settings defaults + per-deadline override in `apps/web/src/features/school/**`
