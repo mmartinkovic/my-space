@@ -1,6 +1,5 @@
 import type { Database } from '../../db/client.ts';
 import type { FootballDataClient } from '../../integrations/football-data/client.ts';
-import type { FootballFixture } from '../../integrations/football-data/mapper.ts';
 import {
   footballCompetitions,
   type FootballCompetition,
@@ -12,17 +11,12 @@ import {
 import type { JobLogger } from '../../jobs/boss.ts';
 import type { JobDefinition } from '../../jobs/registry.ts';
 import { createFootballRepository } from './repository.ts';
+import { storeFixtures, toUtcDay, type OnMatchFinished } from './store-fixtures.ts';
 
-const hourMs = 3_600_000;
-const dayMs = 24 * hourMs;
+const dayMs = 86_400_000;
 /** The synced period in UTC days around today (DATA-SOURCES.md §2). */
 const pastDays = 7;
 const futureDays = 60;
-
-/** A match of 90 minutes with its break, rounded up (DATA-MODEL.md `sport_event.ends_at`). */
-const estimatedDurationMs = 2 * hourMs;
-/** Longer than a match with extra time and a shootout, so a result is never revealed too early. */
-const longestDurationMs = 3 * hourMs;
 
 export type FootballSyncJobsOptions = {
   readonly db: Database;
@@ -31,72 +25,9 @@ export type FootballSyncJobsOptions = {
     Pick<FootballDataClient, 'fetchCompetitionMatches' | 'fetchCompetitionTeams'> | undefined;
   readonly clock: () => Date;
   readonly log: JobLogger;
+  /** A match can also be seen finishing here, e.g. when the backend was down after full time. */
+  readonly onMatchFinished?: OnMatchFinished;
 };
-
-const toUtcDay = (instant: Date): string => instant.toISOString().slice(0, 10);
-
-/**
- * The source does not report when a match ended. For one that had already finished when we first saw
- * it, this is the latest plausible time, so that old results are not hidden for another 24 hours.
- */
-const estimateFinishedAt = ({ status, kickoffAt }: FootballFixture, now: Date): Date | null =>
-  status === 'finished'
-    ? new Date(Math.min(kickoffAt.getTime() + longestDurationMs, now.getTime()))
-    : null;
-
-const storeFixtures = ({
-  db,
-  competition,
-  fixtures,
-  startsFrom,
-  startsBefore,
-  now,
-}: {
-  readonly db: Database;
-  readonly competition: FootballCompetition;
-  readonly fixtures: readonly FootballFixture[];
-  readonly startsFrom: Date;
-  readonly startsBefore: Date;
-  readonly now: Date;
-}): Promise<{ readonly changedMatches: number; readonly postponedMatches: number }> =>
-  db.transaction(async (tx) => {
-    const repository = createFootballRepository(tx);
-    const competitionId = await repository.findCompetitionId(competition);
-    const teams = await repository.upsertTeams(
-      fixtures.flatMap(({ homeTeam, awayTeam }) => [homeTeam, awayTeam]),
-    );
-    const storedTeam = (footballDataId: number) => {
-      const stored = teams.get(footballDataId);
-      if (stored === undefined) {
-        throw new Error(`Team ${String(footballDataId)} was not stored`);
-      }
-      return stored;
-    };
-
-    const changedMatches = await repository.upsertMatches({
-      competitionId,
-      matches: fixtures.map((fixture) => ({
-        fixture,
-        homeTeam: storedTeam(fixture.homeTeam.footballDataId),
-        awayTeam: storedTeam(fixture.awayTeam.footballDataId),
-        endsAt: new Date(fixture.kickoffAt.getTime() + estimatedDurationMs),
-        finishedAt: estimateFinishedAt(fixture, now),
-      })),
-      now,
-    });
-    // An empty answer is normal between seasons and never a reason to postpone stored matches.
-    const postponedMatches =
-      fixtures.length === 0
-        ? 0
-        : await repository.postponeUnlisted({
-            competitionId,
-            startsFrom,
-            startsBefore,
-            listedFootballDataIds: fixtures.map(({ footballDataId }) => footballDataId),
-            now,
-          });
-    return { changedMatches, postponedMatches };
-  });
 
 /**
  * Fetches and stores one competition after the other, each on its own, and fails at the end if any
@@ -138,6 +69,7 @@ export const createFootballSyncJobs = ({
   footballData,
   clock,
   log,
+  onMatchFinished,
 }: FootballSyncJobsOptions): readonly JobDefinition[] => {
   if (footballData === undefined) {
     return [];
@@ -162,13 +94,27 @@ export const createFootballSyncJobs = ({
               signal,
             }),
           store: async (competition, fixtures) => {
-            const summary = await storeFixtures({
-              db,
-              competition,
-              fixtures,
-              startsFrom,
-              startsBefore,
-              now,
+            const summary = await db.transaction(async (tx) => {
+              const { changedMatches } = await storeFixtures({
+                tx,
+                competition,
+                fixtures,
+                now,
+                onMatchFinished,
+              });
+              // An empty answer is normal between seasons, never a reason to postpone matches.
+              if (fixtures.length === 0) {
+                return { changedMatches, postponedMatches: 0 };
+              }
+              const repository = createFootballRepository(tx);
+              const postponedMatches = await repository.postponeUnlisted({
+                competitionId: await repository.findCompetitionId(competition),
+                startsFrom,
+                startsBefore,
+                listedFootballDataIds: fixtures.map(({ footballDataId }) => footballDataId),
+                now,
+              });
+              return { changedMatches, postponedMatches };
             });
             log.info(
               { competition, matches: fixtures.length, ...summary },

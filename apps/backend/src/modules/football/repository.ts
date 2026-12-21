@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import type { PolledMatch } from '@projectu/core-domain';
+import { and, eq, gte, inArray, lt, lte, notInArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../db/client.ts';
 import { competition, footballMatch, sportEvent, team } from '../../db/schema/index.ts';
 import type { FootballFixture, FootballTeam } from '../../integrations/football-data/mapper.ts';
@@ -26,8 +27,20 @@ export type MatchToStore = {
   readonly finishedAt: Date | null;
 };
 
+export type StoredMatches = {
+  /** How many matches are new or changed. */
+  readonly changedMatches: number;
+  /**
+   * `sport_event` ids of the matches that were stored as unfinished and have now finished. A match
+   * that had already finished when it was stored for the first time is not one of them.
+   */
+  readonly finishedEventIds: readonly string[];
+};
+
 /** Persistence of teams and matches. Create it on a transaction, so readers never see half a sync. */
 export type FootballRepository = {
+  /** Followed matches that have kicked off by `now` and are not decided yet. */
+  readonly findRunningFollowedMatches: (now: Date) => Promise<readonly PolledMatch[]>;
   readonly findCompetitionId: (code: FootballCompetition) => Promise<string>;
   /** Stores new teams and renames known ones; returns all of them by football-data.org id. */
   readonly upsertTeams: (
@@ -36,13 +49,14 @@ export type FootballRepository = {
   /**
    * Stores new matches and updates known ones to what the source reports. The first run that sees a
    * known match finished sets its `finished_at` to `now`, and later runs keep it. Big-match flags
-   * are left alone. Returns how many matches are new or changed.
+   * are left alone. The known matches stay locked until the transaction ends, so of two parallel
+   * runs only one reports a match as finished.
    */
   readonly upsertMatches: (input: {
     readonly competitionId: string;
     readonly matches: readonly MatchToStore[];
     readonly now: Date;
-  }) => Promise<number>;
+  }) => Promise<StoredMatches>;
   /**
    * Marks the scheduled matches of a period that the source no longer lists there as postponed.
    * Returns how many there were.
@@ -57,6 +71,20 @@ export type FootballRepository = {
 };
 
 export const createFootballRepository = (db: Database | Transaction): FootballRepository => ({
+  findRunningFollowedMatches: (now) =>
+    db
+      .select({ kickoffAt: sportEvent.startsAt, status: sportEvent.status })
+      .from(sportEvent)
+      .where(
+        and(
+          eq(sportEvent.provider, provider),
+          eq(sportEvent.isFollowed, true),
+          eq(sportEvent.isStartTimeKnown, true),
+          inArray(sportEvent.status, ['scheduled', 'live']),
+          lte(sportEvent.startsAt, now),
+        ),
+      ),
+
   findCompetitionId: async (code) => {
     const [row] = await db
       .select({ id: competition.id })
@@ -70,7 +98,10 @@ export const createFootballRepository = (db: Database | Transaction): FootballRe
 
   upsertTeams: async (teams) => {
     // A team plays several matches, but one upsert may touch a row only once.
-    const uniqueTeams = [...new Map(teams.map((entry) => [entry.footballDataId, entry])).values()];
+    // In one order, so that two parallel runs lock the rows one after the other.
+    const uniqueTeams = [
+      ...new Map(teams.map((entry) => [entry.footballDataId, entry])).values(),
+    ].sort((a, b) => a.footballDataId - b.footballDataId);
     if (uniqueTeams.length === 0) {
       return new Map();
     }
@@ -117,8 +148,25 @@ export const createFootballRepository = (db: Database | Transaction): FootballRe
 
   upsertMatches: async ({ competitionId, matches, now }) => {
     if (matches.length === 0) {
-      return 0;
+      return { changedMatches: 0, finishedEventIds: [] };
     }
+    const isListed = and(
+      eq(sportEvent.provider, provider),
+      inArray(
+        sportEvent.externalId,
+        matches.map(({ fixture }) => String(fixture.footballDataId)),
+      ),
+    );
+    const knownEvents = await db
+      .select({ externalId: sportEvent.externalId, status: sportEvent.status })
+      .from(sportEvent)
+      .where(isListed)
+      .orderBy(sportEvent.externalId)
+      .for('no key update');
+    const unfinishedIds = new Set(
+      knownEvents.filter(({ status }) => status !== 'finished').map(({ externalId }) => externalId),
+    );
+
     // A headline match stays followed although no favourite team plays in it.
     const isFollowed = sql`(excluded.is_followed OR EXISTS (
       SELECT 1 FROM ${footballMatch}
@@ -169,29 +217,22 @@ export const createFootballRepository = (db: Database | Transaction): FootballRe
     const events = await db
       .select({ id: sportEvent.id, externalId: sportEvent.externalId })
       .from(sportEvent)
-      .where(
-        and(
-          eq(sportEvent.provider, provider),
-          inArray(
-            sportEvent.externalId,
-            matches.map(({ fixture }) => String(fixture.footballDataId)),
-          ),
-        ),
-      );
+      .where(isListed);
     const eventIds = new Map(events.map(({ id, externalId }) => [externalId, id]));
+    const storedEventId = ({ footballDataId }: FootballFixture): string => {
+      const eventId = eventIds.get(String(footballDataId));
+      if (eventId === undefined) {
+        throw new Error(`The sport_event of match ${String(footballDataId)} was not stored`);
+      }
+      return eventId;
+    };
     const changedMatches = await db
       .insert(footballMatch)
       .values(
         matches.map(({ fixture, homeTeam, awayTeam }) => {
-          const eventId = eventIds.get(String(fixture.footballDataId));
-          if (eventId === undefined) {
-            throw new Error(
-              `The sport_event of match ${String(fixture.footballDataId)} was not stored`,
-            );
-          }
           const { season, matchday, stage, score } = fixture;
           return {
-            eventId,
+            eventId: storedEventId(fixture),
             homeTeamId: homeTeam.id,
             awayTeamId: awayTeam.id,
             season,
@@ -233,7 +274,16 @@ export const createFootballRepository = (db: Database | Transaction): FootballRe
           )`,
       })
       .returning({ id: footballMatch.eventId });
-    return new Set([...changedEvents, ...changedMatches].map(({ id }) => id)).size;
+    return {
+      changedMatches: new Set([...changedEvents, ...changedMatches].map(({ id }) => id)).size,
+      finishedEventIds: matches
+        .map(({ fixture }) => fixture)
+        .filter(
+          ({ footballDataId, status }) =>
+            status === 'finished' && unfinishedIds.has(String(footballDataId)),
+        )
+        .map(storedEventId),
+    };
   },
 
   postponeUnlisted: async ({
