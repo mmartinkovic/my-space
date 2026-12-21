@@ -7,9 +7,9 @@ Source: Open-Meteo ([DATA-SOURCES.md §1](../DATA-SOURCES.md#1-open-meteo-weathe
 - As the owner, I can add, remove and reorder locations in Settings, mark one as **primary** and toggle **show in brief** per location.
 
 ## Rules
-- One Open-Meteo request for all locations every 30 min (`weather.refresh`), stored in `api_cache`; API reads only from cache.
+- One Open-Meteo request for all locations every 30 min (`weather.refresh`), stored in `api_cache` (one entry per location); API reads only from cache.
 - Locations added via Open-Meteo geocoding search (backend proxy endpoint, results limited to 5).
-- Max 6 locations (keeps one request ≤ 10 variables × locations within "one call" rule as far as practical; exact call cost logged via `x-ratelimit-cost`).
+- Max 6 locations (one request counts as one call per location; the exact cost is logged from `x-ratelimit-cost`).
 - No seeded locations (personal data stays out of the repository). The first added location becomes primary; deleting the primary promotes the next one by `sort_order`.
 - Primary location is always shown first on the dashboard and always included in the morning brief; other locations appear in the brief only when `show_in_brief` is on (default off).
 - WMO code → icon + localised label (`core-i18n`).
@@ -23,4 +23,8 @@ Source: Open-Meteo ([DATA-SOURCES.md §1](../DATA-SOURCES.md#1-open-meteo-weathe
 ## Acceptance criteria
 - [ ] Widget shows all configured locations, primary first, then by `sort_order`, with stale indicator when applicable.
 - [ ] Exactly one primary location whenever at least one location exists (DB constraint + service test).
-- [ ] Mapper unit test against a recorded multi-location response fixture.
+- [x] Mapper unit test against a recorded multi-location response fixture.
+
+## Assumptions
+- Days are calendar days in the app's time zone (`app_settings.timezone`) for every location, also for one in another zone (P4-01a).
+- A new location has no forecast until the next `weather.refresh`, unless the code that adds it starts one (P4-01a).
