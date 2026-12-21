@@ -9,6 +9,7 @@ import {
 import { createFetchJson } from './integrations/http/fetch-json.ts';
 import { createSourceStatus } from './integrations/http/source-status.ts';
 import { createJolpicaClient, createJolpicaLimiter } from './integrations/jolpica/client.ts';
+import { createOpenMeteoClient, createOpenMeteoLimiter } from './integrations/open-meteo/client.ts';
 import { createTelegramClient } from './integrations/telegram/client.ts';
 import { createJobRunner, type JobLogger, type JobRunner } from './jobs/boss.ts';
 import { createLoggerOptions } from './logger.ts';
@@ -44,6 +45,7 @@ import { createHeartbeatJobs } from './modules/system/heartbeat.job.ts';
 import { createSystemSummaryReader } from './modules/system/summary.service.ts';
 import { createTelegramRouter } from './modules/telegram/router.ts';
 import { createTelegramUpdateRepository } from './modules/telegram/update.repository.ts';
+import { createWeatherRefreshJob } from './modules/weather/refresh.job.ts';
 import { createShutdownHandler } from './shutdown.ts';
 
 const shutdownTimeoutMs = 10_000;
@@ -208,6 +210,7 @@ const app = buildApp({
 });
 
 const jolpica = createJolpicaClient({ fetchJson, limiter: createJolpicaLimiter() });
+const openMeteo = createOpenMeteoClient({ fetchJson, limiter: createOpenMeteoLimiter() });
 const footballData =
   config.footballDataApiToken === undefined
     ? undefined
@@ -244,6 +247,7 @@ const jobs: JobRunner | undefined = config.backendRoles.includes('worker')
         }),
         createF1ScheduleSyncJob({ db: database.db, jolpica, clock, log: app.log }),
         ...createFootballSyncJobs({ db: database.db, footballData, clock, log: app.log }),
+        createWeatherRefreshJob({ db: database.db, openMeteo, clock, log: app.log }),
         ...createHeartbeatJobs({ pingUrl: config.healthchecksHeartbeatUrl }),
       ],
       log: app.log,

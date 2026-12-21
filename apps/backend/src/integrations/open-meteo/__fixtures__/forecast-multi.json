@@ -1,0 +1,127 @@
+[
+  {
+    "latitude": 52.512604,
+    "longitude": 13.419517,
+    "generationtime_ms": 0.3472566604614258,
+    "utc_offset_seconds": 3600,
+    "timezone": "Europe/Bratislava",
+    "timezone_abbreviation": "GMT+1",
+    "elevation": 37.0,
+    "current_units": {
+      "time": "unixtime",
+      "interval": "seconds",
+      "temperature_2m": "°C",
+      "weather_code": "wmo code",
+      "wind_speed_10m": "km/h"
+    },
+    "current": {
+      "time": 1797842700,
+      "interval": 900,
+      "temperature_2m": 4.4,
+      "weather_code": 2,
+      "wind_speed_10m": 7.0
+    },
+    "daily_units": {
+      "time": "unixtime",
+      "weather_code": "wmo code",
+      "temperature_2m_max": "°C",
+      "temperature_2m_min": "°C",
+      "precipitation_probability_max": "%",
+      "sunrise": "unixtime",
+      "sunset": "unixtime"
+    },
+    "daily": {
+      "time": [1797807600, 1797894000, 1797980400],
+      "weather_code": [3, 3, 61],
+      "temperature_2m_max": [6.3, 5.2, 4.9],
+      "temperature_2m_min": [2.8, 1.3, 1.5],
+      "precipitation_probability_max": [0, 3, 49],
+      "sunrise": [1797837285, 1797923716, 1798010144],
+      "sunset": [1797864843, 1797951274, 1798037707]
+    }
+  },
+  {
+    "latitude": 48.853382,
+    "longitude": 2.355208,
+    "generationtime_ms": 0.26869773864746094,
+    "utc_offset_seconds": 3600,
+    "timezone": "Europe/Bratislava",
+    "timezone_abbreviation": "GMT+1",
+    "elevation": 36.0,
+    "location_id": 1,
+    "current_units": {
+      "time": "unixtime",
+      "interval": "seconds",
+      "temperature_2m": "°C",
+      "weather_code": "wmo code",
+      "wind_speed_10m": "km/h"
+    },
+    "current": {
+      "time": 1797842700,
+      "interval": 900,
+      "temperature_2m": 7.9,
+      "weather_code": 2,
+      "wind_speed_10m": 9.4
+    },
+    "daily_units": {
+      "time": "unixtime",
+      "weather_code": "wmo code",
+      "temperature_2m_max": "°C",
+      "temperature_2m_min": "°C",
+      "precipitation_probability_max": "%",
+      "sunrise": "unixtime",
+      "sunset": "unixtime"
+    },
+    "daily": {
+      "time": [1797807600, 1797894000, 1797980400],
+      "weather_code": [80, 61, 61],
+      "temperature_2m_max": [9.5, 9.7, 9.4],
+      "temperature_2m_min": [7.2, 5.6, 4.9],
+      "precipitation_probability_max": [100, 78, 13],
+      "sunrise": [1797838871, 1797925302, 1798011730],
+      "sunset": [1797868570, 1797955000, 1798041433]
+    }
+  },
+  {
+    "latitude": 64.139565,
+    "longitude": -21.971603,
+    "generationtime_ms": 0.3619194030761719,
+    "utc_offset_seconds": 3600,
+    "timezone": "Europe/Bratislava",
+    "timezone_abbreviation": "GMT+1",
+    "elevation": 7.0,
+    "location_id": 2,
+    "current_units": {
+      "time": "unixtime",
+      "interval": "seconds",
+      "temperature_2m": "°C",
+      "weather_code": "wmo code",
+      "wind_speed_10m": "km/h"
+    },
+    "current": {
+      "time": 1797842700,
+      "interval": 900,
+      "temperature_2m": 0.5,
+      "weather_code": 71,
+      "wind_speed_10m": 48.6
+    },
+    "daily_units": {
+      "time": "unixtime",
+      "weather_code": "wmo code",
+      "temperature_2m_max": "°C",
+      "temperature_2m_min": "°C",
+      "precipitation_probability_max": "%",
+      "sunrise": "unixtime",
+      "sunset": "unixtime"
+    },
+    "daily": {
+      "time": [1797807600, 1797894000, 1797980400],
+      "weather_code": [73, 3, 45],
+      "temperature_2m_max": [2.1, 1.5, 3.4],
+      "temperature_2m_min": [-0.3, -0.4, -2.6],
+      "precipitation_probability_max": [100, 11, 56],
+      "sunrise": [1797852129, 1797938560, 1798024982],
+      "sunset": [1797866993, 1797953424, 1798039864]
+    }
+  }
+]
