@@ -3,6 +3,8 @@
  * spellings of the same command. All are lowercase without the leading `/`.
  */
 export const TELEGRAM_COMMANDS = [
+  { name: 'note', aliases: ['n'] },
+  { name: 'deadlines', aliases: ['terminy'] },
   { name: 'start', aliases: [] },
   { name: 'help', aliases: ['pomoc'] },
 ] as const;
