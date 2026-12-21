@@ -23,14 +23,18 @@ Common rules for every backend integration:
 | CORS | `access-control-allow-origin: *` (tested 2026-11-25) — but we call it from the backend to cache |
 
 Endpoints we use:
-- `GET https://api.open-meteo.com/v1/forecast?latitude=<lat1>,<lat2>,<lat3>&longitude=<lon1>,<lon2>,<lon3>&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe/Bratislava&forecast_days=3`
-  - Comma-separated coordinates → **one call for all configured locations**; response is an array in the same order (tested). Real coordinates are never stored in the repository — locations are added in the app (Settings → Weather).
+- `GET https://api.open-meteo.com/v1/forecast?latitude=<lat1>,<lat2>,<lat3>&longitude=<lon1>,<lon2>,<lon3>&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe/Bratislava&timeformat=unixtime&forecast_days=3` (`timezone` = `app_settings.timezone`)
+  - Comma-separated coordinates → **one call for all configured locations**; response is an array in the same order, but the bare object when there is only one location (tested 2026-12-21). Real coordinates are never stored in the repository — locations are added in the app (Settings → Weather).
   - `current` identifiers are the hourly variable names (docs list labels; identifiers confirmed by a live request).
+  - Times are read as `unixtime`: with ISO times the offset of the request applies to the whole response and DST changes are ignored (docs). Every day starts at midnight of that fixed offset, so its calendar date is `time + utc_offset_seconds` (verified over 2026-10-25).
+  - Units are the defaults: °C, km/h, %. On days without a sunrise or sunset (polar regions) both are midnight; we do not handle that.
+  - Quota headers on every answer: `X-RateLimit-Cost` (1 per location: 3 locations cost 3.0), `-Limit` 600, `-Remaining`, `-Window` 60 s. The cost is logged with each refresh. An invalid request gets 400 `{ "error": true, "reason": … }`.
+  - Responses repeat the coordinates: they are neither logged (`isBodyPrivate` of `fetchJson`) nor stored.
   - `forecast_days` 0–16 → F1 weekend forecast available when the race is ≤ 16 days away.
 - `GET https://geocoding-api.open-meteo.com/v1/search?name=<q>&count=5&language=sk&countryCode=SK` — for adding locations in settings. Attribution "location data based on GeoNames" (CC BY).
 - WMO weather codes (0, 1–3, 45/48, 51–57, 61–67, 71–77, 80–86, 95–99) mapped to icons/text in `core-i18n`.
 
-Cache: 30 min (current), 3 h (daily/weekend). Calls/day ≈ 50 → far below limits.
+Cache: 30 min (one request has both the current weather and the days), one `api_cache` entry per location. 48 requests a day × at most 6 locations = 288 calls → far below the limits. Our limiter: burst 10, one token per minute, which stays below the limits per minute, hour, day and month even with 6 locations in every request. Geocoding (P4-01b) needs its own.
 Fallback: last cached forecast with "stale" badge; brief omits weather section with a note if older than 6 h.
 
 ---

@@ -368,3 +368,38 @@ it('describes a pause in whole seconds', () => {
     'Rate limited, retry in 2 s',
   );
 });
+
+describe('headers and private bodies', () => {
+  it.each([
+    ['a success', validReply],
+    ['an error status', reply(503, 'maintenance')],
+  ])('hands over the response headers of %s', async (_case, answer) => {
+    handler = (request, response) => {
+      response.setHeader('x-call-cost', '3');
+      answer(request, response);
+    };
+    const costs: (string | null)[] = [];
+
+    await fetchJson({
+      source: 'open_meteo',
+      url,
+      schema,
+      limiter,
+      onResponseHeaders: (headers) => costs.push(headers.get('x-call-cost')),
+    });
+
+    expect(costs).toEqual(['3']);
+  });
+
+  it.each([
+    ['is logged with the failure', false],
+    ['stays out of the log when it is private', true],
+  ])('a sample of the body %s', async (_case, isBodyPrivate) => {
+    handler = reply(200, '{"place":"home"}');
+
+    await fetchJson({ source: 'open_meteo', url, schema, limiter, isBodyPrivate });
+
+    expect(logged).toHaveLength(1);
+    expect(inspect(logged).includes('home')).toBe(!isBodyPrivate);
+  });
+});
