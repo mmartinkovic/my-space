@@ -866,10 +866,11 @@ Split on 2026-12-20 (size rule) into b1–b3: the countdown formatter, the page 
 #### P2-02b Reminder planner wiring
 Split on 2026-12-20 (size rule) into b1–b3 (proposed by autopilot): the notes of P1-02d and P1-03b2 make the subtask that plans a type add its renderer too, and no subtask wrote the `deadline_reminder` texts. Texts, rendering in the dispatcher (which has to load the deadline), the planner, the hooks into create, update and the inbox conversion, and their tests were about 20 files. Order b1 → b2 → b3, so no planned reminder ever fails with `No renderer for "deadline_reminder"`. "Deps: P2-02b" elsewhere means all three are merged.
 
-#### [ ] P2-02b1 Deadline reminder texts
+#### [x] P2-02b1 Deadline reminder texts
 - **Files:** `packages/core-domain/src/notifications/render/{deadline,deadline.test}.ts`, `packages/core-domain/src/index.ts`, `packages/core-i18n/src/{sk,en}.ts`
 - **Do:** pure `renderDeadlineReminder({ deadline: { title, dueAt, subjectCode }, locale, zone, now })` → `{ title, body, path }`, the same text for Web Push and Telegram, as `renderSystemNotification` does. Text per features/deadlines.md "Rules" ("📚 [PRPR] Zadanie 3 — o 3 dni (pi 28. 11. 23:59)"): the subject code in brackets only when the deadline has a subject, the time left counted from `now` (the send time, which quiet hours may delay, so not from `params.offsetDays`), the due weekday, date and time in `zone`. The push opens `/school`. Record the exact wording (whole days or `formatCountdown` of P2-01b1) under the assumptions of features/deadlines.md.
 - **Done:** table-driven tests: sk and en, with and without a subject, due in 3 days, tomorrow and later today, a DST change between `now` and `dueAt`.
+- **Notes (done 2026-12-21):** the title is "📚 [PRPR] Zadanie 3", the body "O 3 dni (pi 28. 11. 23:59)". The time left is in whole calendar days in `zone` ("Dnes", "Zajtra", "O 3 dni") instead of `formatCountdown`, whose "o 3 d 15 h" would be wrong as soon as the message is read later. A deadline already due says "Po termíne", which only a race in the dispatcher can reach (assumptions in features/deadlines.md). Texts in `notifications.deadline` of the dictionary. The due time needed a new formatter, `formatWeekdayDateTime` in `core-i18n` (short weekday, date without the year, time). Also touched: `packages/core-i18n/src/{format,format.test,index}.ts`, features/deadlines.md.
 - **Ctx:** features/deadlines.md "Rules", features/notifications.md "Rules". **Deps:** P2-01b1, P1-03b2
 
 #### [ ] P2-02b2 Deadline reminders in the dispatcher

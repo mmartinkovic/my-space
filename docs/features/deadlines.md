@@ -11,7 +11,7 @@
 - **Reminder schedule** (`core-domain/reminders`): for each offset N in `reminder_offsets_days ?? settings.deadline_reminder_offsets_days`, reminder at local date `(due local date − N days)` at `settings.deadline_reminder_time` (08:00), converted to UTC. Skip a reminder if its time is in the past at planning time or not before `due_at`. `expires_at = due_at`.
 - Re-planning on create/update (due date, offsets, status): pending reminders not in the new desired set → cancelled; new ones inserted; sent ones untouched.
 - Marking done cancels pending reminders; re-opening re-plans.
-- Reminder text: "📚 [PRPR] Zadanie 3 — o 3 dni (pi 28. 11. 23:59)".
+- Reminder text: title "📚 [PRPR] Zadanie 3", body "O 3 dni (pi 28. 11. 23:59)".
 
 ## Edge cases
 - Deadline created 2 days before due with offsets {3,1} → only D-1 is planned.
@@ -29,6 +29,11 @@
 ## Assumptions (P2-01b1, 2026-12-20)
 - The countdown reads "o 2 d 4 h" and "1 d po termíne" in Slovak.
 - "now" also covers the first minute after the due time.
+
+## Assumptions (P2-02b1, 2026-12-21)
+- The reminder text (`renderDeadlineReminder`) names the deadline in the title (without a subject "📚 Zadanie 3") and the time left with the due time in the body, in English "In 3 days (Fri 28 Nov, 23:59)". Both channels get the same text, and the push opens `/school`.
+- The time left is in whole calendar days in `app_settings.timezone`, counted from the send time: "Dnes", "Zajtra", "O 2 dni". It is not the countdown of the list ("o 3 d 15 h"), which would be wrong as soon as the message is read later.
+- A reminder rendered at or after the due time says "Po termíne". The dispatcher expires reminders at `due_at`, so only a race can show it.
 
 ## Acceptance criteria
 - [x] Unit tests for reminder computation (offsets, past skipping, DST, custom per-deadline offsets, empty array = none).
