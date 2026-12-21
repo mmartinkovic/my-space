@@ -919,9 +919,10 @@ P2-03a (inbox backend) was split on 2026-12-14 (size rule) into a1–a3: the tab
 - **Ctx:** features/inbox.md. **Deps:** P2-03a3, P0-07a
 
 ### P2-04 Telegram capture & school commands
-#### [ ] P2-04 `/note`, plain text, `/deadlines`
+#### [x] P2-04 `/note`, plain text, `/deadlines`
 - **Files:** `packages/core-domain/src/telegram-commands/**`, `apps/backend/src/modules/telegram/commands/**`
 - **Done:** parser tests (sk/en aliases); integration: note created once per update; replies localised.
+- **Notes (done 2026-12-21):** the catalogue has `note` (`/n`) and `deadlines` (`/terminy`) in front of `start` and `help`, so `/help` and the bot menu lead with them; the owner runs `telegram:set-webhook` again. `modules/telegram/commands/`: `captureNote` stores the item with `createInboxRepository(tx)` in the transaction that records the update, dated by the message; `listUpcomingDeadlines` reads the deadlines with their subject codes. Both return a `Reply` (`reply.ts`), a function of `{ locale, dictionary }` that the router calls after the commit; P5-05 can reuse it. `telegramDeadlinesEnd` (core-domain) ends the list with the 14th local day after today; overdue deadlines lead it (assumptions in features/telegram-bot.md). `readTimezone` moved from `notifications/system.ts` to `modules/settings/timezone.ts`. `createTelegramRouter` now needs a `clock`. Also touched: `modules/telegram/{router.ts,router.int.test.ts,setup.test.ts}`, `main.ts`, `core-domain/src/index.ts`, `core-i18n/src/{sk,en}.ts`, features/telegram-bot.md.
 - **Ctx:** features/telegram-bot.md "Commands". **Deps:** P1-04b2, P2-03a2
 
 ---

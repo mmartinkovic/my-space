@@ -568,13 +568,23 @@ export const sk = {
   telegram: {
     /** One description per command of the core-domain catalogue, at most 256 characters. */
     commands: {
+      note: 'Uloží text do schránky; stačí aj správa bez príkazu',
+      deadlines: 'Ukáže otvorené termíny na najbližších 14 dní',
       start: 'Spustí bota a ukáže zoznam príkazov',
       help: 'Ukáže zoznam príkazov',
     },
     commandList: 'Príkazy',
     unknownCommand: ({ name }: CommandName) =>
       `Príkaz /${name} nepoznám. Zoznam príkazov ukáže /help.`,
-    notACommand: 'Správy bez príkazu zatiaľ nespracúvam. Zoznam príkazov ukáže /help.',
+    note: {
+      saved: 'Uložené do schránky.',
+      empty: 'Za /note napíš text, ktorý sa má uložiť, alebo ho pošli bez príkazu.',
+      tooLong: 'Text je príliš dlhý, nič sa neuložilo. Rozdeľ ho na viac správ.',
+    },
+    deadlines: {
+      title: 'Termíny na najbližších 14 dní',
+      empty: 'Na najbližších 14 dní nemáš žiadny otvorený termín.',
+    },
   },
   /** Sport events in notifications (features/notifications.md, features/spoiler-mode.md). */
   sports: {

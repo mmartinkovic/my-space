@@ -19,7 +19,7 @@ Source facts: [DATA-SOURCES.md §6](../DATA-SOURCES.md#6-telegram-bot-api).
 | `/expense <amount> <category> [note]` (`/e`, `/vydavok`) | `/expense 4,50 jedlo obed` | Expense today; reply with confirmation + "↩️ Undo" button |
 | `/income <amount> <category> [note]` (`/prijem`) | `/income 120 brigada` | Income today |
 | `/today` (`/dnes`) | | Today's brief (re-rendered now) |
-| `/deadlines` (`/terminy`) | | Open deadlines next 14 days |
+| `/deadlines` (`/terminy`) | | Overdue and open deadlines of the next 14 days |
 | `/budget` (`/rozpocet`) | | This month: spent vs limit per category |
 | `/start` | | Command list (the "Start" button of a new chat sends it) |
 | `/help` (`/pomoc`) | | Command list |
@@ -40,8 +40,10 @@ Parsing lives in `core-domain/telegram-commands` (pure, unit-tested): amount acc
 ## Assumptions
 - `/pomoc` is the Slovak alias of `/help`; `/start` has none (P1-04b1).
 - A message that starts with `/` and a name is always a command, so a typo such as `/ntoe` gets the unknown-command hint and is not saved as a note. A `/` alone or followed by a space is plain text (P1-04b1).
-- `/start` and `/help` give the same reply: a bold heading and one line per command with its aliases and description (`telegram.commands` in core-i18n, reused by `setMyCommands`). Until `/note` exists (P2-04), plain text gets a hint to send `/help` and is not stored. Messages without text and button presses get no reply (P1-04b2).
+- `/start` and `/help` give the same reply: a bold heading and one line per command with its aliases and description (`telegram.commands` in core-i18n, reused by `setMyCommands`). Messages without text and button presses get no reply (P1-04b2).
 - The language of a reply is read after the commit, so a reply always uses the current `app_settings.locale` (P1-04b2).
+- `/deadlines` starts with the overdue open deadlines, as the app's list does. The 14 days are calendar days in the owner's time zone, so the list ends with the whole 14th day after today. Text after the command is ignored. A list too long for one message ends with "+N more" (P2-04).
+- A note is dated by when its message was sent, not when Telegram delivered it. `/note` without a text and a text over 4000 characters are not stored; the reply says why (P2-04).
 - `telegram:whoami` shows the id and the time of the newest private message, and warns when other private chats wrote too, because anyone can write to a bot. It prints no names: a sender chooses them freely (P1-04b3).
 - The bot menu lists each command once, under its name; aliases work but are not listed. It is sent without `language_code`, so a change of the app language needs `telegram:set-webhook` again (P1-04b3).
 - The two CLIs do not touch `data_source_status`; a failed call is printed with Telegram's description (P1-04b3).

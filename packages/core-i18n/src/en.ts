@@ -437,12 +437,22 @@ export const en = {
   },
   telegram: {
     commands: {
+      note: 'Saves the text to the inbox; a message without a command works too',
+      deadlines: 'Shows the open deadlines of the next 14 days',
       start: 'Starts the bot and shows the command list',
       help: 'Shows the command list',
     },
     commandList: 'Commands',
     unknownCommand: ({ name }) => `I don't know the command /${name}. Send /help for the list.`,
-    notACommand: "I don't handle messages without a command yet. Send /help for the list.",
+    note: {
+      saved: 'Saved to the inbox.',
+      empty: 'Write the text to save after /note, or send it without a command.',
+      tooLong: 'The text is too long, nothing was saved. Split it into several messages.',
+    },
+    deadlines: {
+      title: 'Deadlines of the next 14 days',
+      empty: 'You have no open deadline in the next 14 days.',
+    },
   },
   sports: {
     f1Sessions: {

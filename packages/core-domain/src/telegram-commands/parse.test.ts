@@ -22,6 +22,13 @@ describe('TELEGRAM_COMMANDS', () => {
 
 describe('parseTelegramMessage', () => {
   it.each([
+    ['/note kúpiť lístky', 'note', 'kúpiť lístky'],
+    ['/n https://example.com/a?b=1', 'note', 'https://example.com/a?b=1'],
+    ['/N@SomeBot\nprvý riadok\ndruhý', 'note', 'prvý riadok\ndruhý'],
+    ['/note', 'note', ''],
+    ['/deadlines', 'deadlines', ''],
+    ['/terminy', 'deadlines', ''],
+    ['/Terminy', 'deadlines', ''],
     ['/start', 'start', ''],
     ['/help', 'help', ''],
     ['/pomoc', 'help', ''],
@@ -52,6 +59,7 @@ describe('parseTelegramMessage', () => {
     ['/help/start', 'help/start'],
     ['//help', '/help'],
     ['/poznámka', 'poznámka'],
+    ['/ntoe kúpiť lístky', 'ntoe'],
     ['/<b>', '<b>'],
     ['/constructor', 'constructor'],
   ])('reports %j as the unknown command %j', (text, name) => {

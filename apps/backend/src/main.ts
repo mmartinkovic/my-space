@@ -191,6 +191,7 @@ const app = buildApp({
             client: telegram,
             chatId: config.telegramWebhook.allowedChatId,
             readLocale: createLocaleReader(database.db),
+            clock,
           }),
         }
       : undefined,

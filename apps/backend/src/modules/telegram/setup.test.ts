@@ -196,10 +196,26 @@ describe('setTelegramWebhook', () => {
       readLocale: () => Promise.resolve(locale),
     });
 
-  it.each<[Locale, string, string]>([
-    ['sk', 'Spustí bota a ukáže zoznam príkazov', 'Ukáže zoznam príkazov'],
-    ['en', 'Starts the bot and shows the command list', 'Shows the command list'],
-  ])('registers the webhook and the command menu in %s', async (locale, start, help) => {
+  it.each<[Locale, Record<'note' | 'deadlines' | 'start' | 'help', string>]>([
+    [
+      'sk',
+      {
+        note: 'Uloží text do schránky; stačí aj správa bez príkazu',
+        deadlines: 'Ukáže otvorené termíny na najbližších 14 dní',
+        start: 'Spustí bota a ukáže zoznam príkazov',
+        help: 'Ukáže zoznam príkazov',
+      },
+    ],
+    [
+      'en',
+      {
+        note: 'Saves the text to the inbox; a message without a command works too',
+        deadlines: 'Shows the open deadlines of the next 14 days',
+        start: 'Starts the bot and shows the command list',
+        help: 'Shows the command list',
+      },
+    ],
+  ])('registers the webhook and the command menu in %s', async (locale, descriptions) => {
     const output = await run({ locale });
 
     expect(botApi.received).toEqual([
@@ -216,8 +232,10 @@ describe('setTelegramWebhook', () => {
         path: `/bot${token}/setMyCommands`,
         body: {
           commands: [
-            { command: 'start', description: start },
-            { command: 'help', description: help },
+            { command: 'note', description: descriptions.note },
+            { command: 'deadlines', description: descriptions.deadlines },
+            { command: 'start', description: descriptions.start },
+            { command: 'help', description: descriptions.help },
           ],
         },
       },
